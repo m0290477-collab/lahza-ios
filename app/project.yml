@@ -1,0 +1,114 @@
+name: Lahza
+options:
+  bundleIdPrefix: com.irqus
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: 3ATUP5SK5M
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    VERSIONING_SYSTEM: apple-generic
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    ENABLE_PREVIEWS: NO
+    SWIFT_EMIT_LOC_STRINGS: NO
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Lahza:
+    type: application
+    platform: iOS
+    sources:
+      - path: Lahza
+      - path: Shared
+    dependencies:
+      - target: LahzaCapture
+        embed: true
+      - target: LahzaWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza
+        PRODUCT_NAME: Lahza
+        INFOPLIST_FILE: Lahza/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Lahza
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
+        INFOPLIST_KEY_NSCameraUsageDescription: "Lahza uses the camera to take photos and videos."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Lahza records sound only while you record video."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lahza saves the photos and videos you take to your library. It never reads your photos."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+      configs:
+        Release:
+          OTHER_SWIFT_FLAGS: "$(inherited) -Xfrontend -disable-concrete-type-metadata-mangled-name-accessors"
+  LahzaCapture:
+    type: extensionkit-extension
+    platform: iOS
+    sources:
+      - path: LahzaCapture
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza.capture
+        PRODUCT_NAME: LahzaCapture
+        INFOPLIST_FILE: LahzaCapture/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Lahza
+        INFOPLIST_KEY_NSCameraUsageDescription: "Lahza uses the camera to take photos and videos."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Lahza records sound only while you record video."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lahza saves the photos you take to your library. It never reads your photos."
+        SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CAPTURE_EXTENSION"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+  LahzaWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LahzaWidgets
+      - path: Shared/Intent
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza.widgets
+        PRODUCT_NAME: LahzaWidgets
+        INFOPLIST_FILE: LahzaWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Lahza
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+  LahzaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: LahzaUITests
+    dependencies:
+      - target: Lahza
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Lahza
+schemes:
+  Lahza:
+    build:
+      targets:
+        Lahza: all
+        LahzaUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - LahzaUITests
+    archive:
+      config: Release

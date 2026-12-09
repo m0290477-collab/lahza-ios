@@ -1,0 +1,138 @@
+# Lahza (app/, XcodeGen project generated on the runner) - TestFlight build on GitHub-hosted macOS: fetch signing files, set build number, build IPA,
+# upload to App Store Connect for TestFlight ONLY (never submits for App Review or external testing).
+#
+# Safe for a PUBLIC repo:
+#   - Manual only (workflow_dispatch), and the job runs only when the owner dispatches it.
+#   - Token is read-only. No artifacts are uploaded (no IPA, no logs, no keys).
+#   - Signing values come either from repository secrets (if set) or from ONE per-run input `blob`
+#     (base64 JSON with APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
+#     APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY). The blob is read from the event file on
+#     the runner, never through env/expressions, so it is never echoed in a step header; every value
+#     and every key line is masked before use. Nothing is ever echoed; no `set -x`.
+#   - Delete each release run after it finishes (its log is public on a public repo).
+name: testflight
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number (CFBundleVersion), digits only"
+        required: true
+        default: "1"
+      blob:
+        description: "Signing values: base64 JSON (leave empty if repository secrets are set)"
+        required: false
+        default: ""
+      upload:
+        description: "yes = signed IPA + TestFlight upload; no = unsigned compile check only"
+        required: false
+        default: "yes"
+      runner:
+        description: "Runner label (macos-26 or macos-15)"
+        required: false
+        default: "macos-26"
+permissions:
+  contents: read
+concurrency:
+  group: lahza-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    # Only the owner can dispatch; never run for anyone else even if triggers change.
+    if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 75
+    env:
+      BUNDLE_ID: com.irqus.lahza
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Signing values
+        if: inputs.upload != 'no'
+        env:
+          S_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          S_KEYID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          S_P8: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          S_CERT: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, sys
+          names = ["APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_KEY_IDENTIFIER",
+                   "APP_STORE_CONNECT_PRIVATE_KEY", "CERTIFICATE_PRIVATE_KEY"]
+          raw = (json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("inputs") or {}).get("blob", "").strip()
+          if raw:
+              print(f"::add-mask::{raw}")
+              d = json.loads(base64.b64decode(raw))
+          else:
+              d = dict(zip(names, [os.environ.get(k, "") for k in ("S_ISSUER", "S_KEYID", "S_P8", "S_CERT")]))
+          missing = [k for k in names if not d.get(k, "").strip()]
+          if missing:
+              print("Missing signing values: " + ", ".join(missing)); sys.exit(1)
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              for k in names:
+                  v = d[k]
+                  if "\n" not in v.strip():
+                      print(f"::add-mask::{v.strip()}")
+                  for line in v.splitlines():
+                      if line.strip() and "BEGIN" not in line and "END" not in line:
+                          print(f"::add-mask::{line.strip()}")
+                  f.write(f"{k}<<__LAHZA_EOF__\n{v}\n__LAHZA_EOF__\n")
+          print("signing values loaded (" + ("per-run input" if raw else "repository secrets") + ")")
+          PY
+      - name: Xcode + tools
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          python3 -m pip install --quiet --break-system-packages codemagic-cli-tools || python3 -m pip install --quiet codemagic-cli-tools
+      - name: Generate Xcode project (XcodeGen)
+        run: |
+          curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
+          XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          "$XG" generate --spec app/project.yml
+          ls app
+      - name: Compile check (no signing, no upload)
+        if: inputs.upload == 'no'
+        run: |
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > /tmp/compile.log 2>&1 || {
+            echo "==== COMPILE ERRORS ===="
+            grep -E "error:" /tmp/compile.log | sort -u | head -150
+            echo "==== OTHER FAILURE LINES ===="
+            grep -n -i -E "error|failed|fatal|exit code|Command .* failed" /tmp/compile.log | grep -v -E "warning:|-Werror|error-limit|errors-only" | sort -u | head -60
+            echo "==== LOG TAIL ===="
+            tail -60 /tmp/compile.log | cut -c1-400
+            exit 1
+          }
+          echo "compile ok"
+      - name: Signing
+        if: inputs.upload != 'no'
+        run: |
+          set -e
+          keychain initialize
+          for B in "$BUNDLE_ID" "$BUNDLE_ID.capture" "$BUNDLE_ID.widgets"; do
+            app-store-connect fetch-signing-files "$B" --type IOS_APP_STORE --create --strict-match-identifier
+          done
+          keychain add-certificates
+          xcode-project use-profiles --project app/Lahza.xcodeproj
+      - name: Build number
+        env:
+          LAHZA_BUILD: ${{ inputs.build }}
+        run: |
+          [[ "$LAHZA_BUILD" =~ ^[0-9]{1,5}$ ]] || { echo "build must be digits"; exit 1; }
+          cd app && agvtool new-version -all "$LAHZA_BUILD"
+      - name: Build IPA
+        if: inputs.upload != 'no'
+        run: |
+          xcode-project build-ipa --project app/Lahza.xcodeproj --scheme Lahza || {
+            echo "==== COMPILE ERRORS ===="
+            grep -h -E "error:|: error" /tmp/xcodebuild_logs/*.log | sort -u | head -120
+            exit 1
+          }
+      - name: Upload to App Store Connect (TestFlight only, no review submission)
+        if: inputs.upload != 'no'
+        run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"
+      - name: Clean up keychain and keys
+        if: always()
+        run: |
+          rm -rf build/ios/ipa ~/Library/MobileDevice/Provisioning\ Profiles/* 2>/dev/null || true
+          keychain use-login 2>/dev/null || true

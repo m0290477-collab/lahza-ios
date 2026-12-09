@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "لحظة";
+"NSCameraUsageDescription" = "تستخدم لحظة الكاميرا لالتقاط الصور والفيديو.";
+"NSMicrophoneUsageDescription" = "تسجّل لحظة الصوت فقط أثناء تسجيل الفيديو.";
+"NSPhotoLibraryAddUsageDescription" = "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك، ولا تقرأ صورك أبداً.";

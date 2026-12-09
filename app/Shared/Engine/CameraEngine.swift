@@ -1,0 +1,373 @@
+import AVFoundation
+import Combine
+import CoreImage
+import UIKit
+
+enum CaptureMode: String { case photo, video }
+
+enum ManualParam: String, CaseIterable, Identifiable {
+    case shutter, iso, wb, focus, ev
+    var id: String { rawValue }
+}
+
+struct LensOption: Identifiable, Equatable {
+    let id: String
+    let label: String
+    let deviceType: AVCaptureDevice.DeviceType
+    let position: AVCaptureDevice.Position
+    let zoom: CGFloat
+}
+
+struct ExposureReadout: Equatable {
+    var shutter: Double = 1.0 / 120.0
+    var iso: Float = 100
+    var kelvin: Float = 5200
+    var lensPosition: Float = 0.6
+    var bias: Float = 0
+}
+
+/// The camera: AVFoundation session, live look pipeline, manual controls, stills and video.
+final class CameraEngine: NSObject, ObservableObject {
+    // Published state (main thread)
+    @Published var authorized: Bool?
+    @Published var running = false
+    @Published var lenses: [LensOption] = []
+    @Published var lensIndex = 0
+    @Published var mode: CaptureMode = .photo
+    @Published var manual = false
+    @Published var readout = ExposureReadout()
+    @Published var histogram = [Float](repeating: 0, count: 64)
+    @Published var isRecording = false
+    @Published var recordSeconds = 0
+    @Published var flash: AVCaptureDevice.FlashMode = .off
+    @Published var flashAvailable = false
+    @Published var rawSupported = false
+    @Published var rawEnabled = false
+    @Published var macroSupported = false
+    @Published var macroOn = false
+    @Published var capturing = false
+    @Published var micDenied = false
+
+    // Settings pushed in from the UI
+    var useHEIF = true
+    var soundsOn = true
+    var lookID = "natural" { didSet { let id = lookID; dataQueue.async { self.processor.lookID = id } } }
+    var onCaptured: ((CapturedMedia) -> Void)?
+    var onShutterFired: (() -> Void)?
+    var onLookFromControl: ((Int) -> Void)?
+
+    let isDemo: Bool
+    let processor = FrameProcessor()
+    let renderer = PreviewRenderer()
+    let session = AVCaptureSession()
+
+    let sessionQueue = DispatchQueue(label: "lahza.session")
+    let dataQueue = DispatchQueue(label: "lahza.data", qos: .userInteractive)
+    let photoOutput = AVCapturePhotoOutput()
+    let videoOutput = AVCaptureVideoDataOutput()
+    let audioOutput = AVCaptureAudioDataOutput()
+    var videoInput: AVCaptureDeviceInput?
+    var audioInput: AVCaptureDeviceInput?
+    var device: AVCaptureDevice?
+    var rotation: AVCaptureDevice.RotationCoordinator?
+    var inFlight: [Int64: PhotoCaptureDelegate] = [:]
+    var recorder: Recorder?
+    var demo: DemoSource?
+    var readoutTimer: Timer?
+    var recordTimer: Timer?
+    var configured = false
+    var manualValues: [ManualParam: Double] = [:]
+    /// Latest un-looked frame (for look thumbnails). Written on the data queue.
+    var lastRaw: CIImage?
+    private var frameCount = 0
+
+    override init() {
+        isDemo = LaunchArgs.demo
+        super.init()
+        processor.onHistogram = { [weak self] h in
+            DispatchQueue.main.async { self?.histogram = h }
+        }
+    }
+
+    var currentLens: LensOption? {
+        lenses.indices.contains(lensIndex) ? lenses[lensIndex] : nil
+    }
+
+    // MARK: start / stop
+
+    func start() {
+        if isDemo { startDemo(); return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            authorized = true
+            startSession()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { ok in
+                DispatchQueue.main.async {
+                    self.authorized = ok
+                    if ok { self.startSession() }
+                }
+            }
+        default:
+            authorized = false
+        }
+    }
+
+    func stop() {
+        if isDemo { demo?.stop(); return }
+        sessionQueue.async {
+            if self.session.isRunning { self.session.stopRunning() }
+            DispatchQueue.main.async { self.running = false }
+        }
+        readoutTimer?.invalidate()
+    }
+
+    private func startSession() {
+        let options = discoverLenses()
+        lenses = options
+        if lensIndex >= options.count { lensIndex = options.firstIndex(where: { $0.id == "w" }) ?? 0 }
+        if let first = options.firstIndex(where: { $0.id == "w" }), !configured { lensIndex = first }
+        macroSupported = Self.detectMacro()
+        let lens = currentLens
+        let opts = configOptions()
+        sessionQueue.async {
+            if let l = lens { self.configure(lens: l, opts: opts) }
+            self.configured = true
+            if !self.session.isRunning { self.session.startRunning() }
+            DispatchQueue.main.async { self.running = self.session.isRunning }
+        }
+        startReadoutTimer()
+    }
+
+    private func startDemo() {
+        authorized = true
+        lenses = [
+            LensOption(id: "uw", label: "0.5", deviceType: .builtInUltraWideCamera, position: .back, zoom: 1),
+            LensOption(id: "w", label: "1", deviceType: .builtInWideAngleCamera, position: .back, zoom: 1),
+            LensOption(id: "w2", label: "2", deviceType: .builtInWideAngleCamera, position: .back, zoom: 2),
+            LensOption(id: "tele", label: "5", deviceType: .builtInTelephotoCamera, position: .back, zoom: 1),
+            LensOption(id: "front", label: "F", deviceType: .builtInWideAngleCamera, position: .front, zoom: 1),
+        ]
+        lensIndex = 1
+        rawSupported = true
+        macroSupported = true
+        flashAvailable = true
+        guard demo == nil, let d = DemoSource() else { running = true; return }
+        demo = d
+        d.start(on: dataQueue) { [weak self] img, time in
+            self?.handleFrame(img, time: time)
+        }
+        running = true
+    }
+
+    // MARK: lenses
+
+    func discoverLenses() -> [LensOption] {
+        let back = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
+            mediaType: .video, position: .back).devices
+        let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
+        var out: [LensOption] = []
+        if back.contains(where: { $0.deviceType == .builtInUltraWideCamera }) {
+            out.append(LensOption(id: "uw", label: "0.5", deviceType: .builtInUltraWideCamera, position: .back, zoom: 1))
+        }
+        let tele = Self.teleFactor()
+        if back.contains(where: { $0.deviceType == .builtInWideAngleCamera }) {
+            out.append(LensOption(id: "w", label: "1", deviceType: .builtInWideAngleCamera, position: .back, zoom: 1))
+            if tele == nil || (tele ?? 0) > 2.5 {
+                out.append(LensOption(id: "w2", label: "2", deviceType: .builtInWideAngleCamera, position: .back, zoom: 2))
+            }
+        }
+        if back.contains(where: { $0.deviceType == .builtInTelephotoCamera }), let f = tele {
+            let label = f == f.rounded() ? String(Int(f)) : String(format: "%.1f", Double(f))
+            out.append(LensOption(id: "tele", label: label, deviceType: .builtInTelephotoCamera, position: .back, zoom: 1))
+        }
+        if front != nil {
+            out.append(LensOption(id: "front", label: "F", deviceType: .builtInWideAngleCamera, position: .front, zoom: 1))
+        }
+        return out
+    }
+
+    static func teleFactor() -> CGFloat? {
+        if let tri = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back) {
+            let s = tri.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
+            if s.count >= 2, s[0] > 0 { return (s[1] / s[0]).rounded() }
+        }
+        if let dual = AVCaptureDevice.default(.builtInDualCamera, for: .video, position: .back),
+           let f = dual.virtualDeviceSwitchOverVideoZoomFactors.first {
+            return CGFloat(truncating: f)
+        }
+        if AVCaptureDevice.default(.builtInTelephotoCamera, for: .video, position: .back) != nil { return 2 }
+        return nil
+    }
+
+    static func detectMacro() -> Bool {
+        guard let uw = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) else { return false }
+        return uw.minimumFocusDistance > 0 && uw.minimumFocusDistance <= 40
+    }
+
+    func selectLens(_ index: Int) {
+        guard lenses.indices.contains(index), !isRecording else { return }
+        lensIndex = index
+        if macroOn { macroOn = false }
+        reconfigure()
+    }
+
+    func setMacro(_ on: Bool) {
+        guard macroSupported, !isRecording else { return }
+        macroOn = on
+        reconfigure()
+    }
+
+    func setMode(_ m: CaptureMode) {
+        guard m != mode, !isRecording else { return }
+        mode = m
+        if isDemo {
+            demo?.portraitVideo = (m == .video)
+            return
+        }
+        if m == .video { requestMicIfNeeded() }
+        reconfigure()
+    }
+
+    func setRaw(_ on: Bool) {
+        rawEnabled = on && rawSupported
+        if !isDemo { reconfigure() }
+    }
+
+    func reconfigure() {
+        guard !isDemo, let lens = currentLens else { return }
+        let opts = configOptions()
+        sessionQueue.async { self.configure(lens: lens, opts: opts) }
+    }
+
+    struct ConfigOptions {
+        let video: Bool
+        let macro: Bool
+        let raw: Bool
+        let manual: Bool
+    }
+
+    func configOptions() -> ConfigOptions {
+        ConfigOptions(video: mode == .video, macro: macroOn, raw: rawEnabled, manual: manual)
+    }
+
+    private func requestMicIfNeeded() {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async {
+                    self.micDenied = !ok
+                    self.reconfigure()
+                }
+            }
+        case .authorized: micDenied = false
+        default: micDenied = true
+        }
+    }
+
+    // MARK: session configuration (session queue)
+
+    func configure(lens: LensOption, opts: ConfigOptions) {
+        let macro = opts.macro
+        let wantRaw = opts.raw
+        let video = opts.video
+        let type: AVCaptureDevice.DeviceType = macro ? .builtInUltraWideCamera : lens.deviceType
+        let pos: AVCaptureDevice.Position = macro ? .back : lens.position
+        guard let dev = AVCaptureDevice.default(type, for: .video, position: pos),
+              let input = try? AVCaptureDeviceInput(device: dev) else { return }
+
+        session.beginConfiguration()
+        let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
+        if let old = videoInput { session.removeInput(old); videoInput = nil }
+        if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
+        if session.canAddInput(input) { session.addInput(input); videoInput = input; device = dev }
+        if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
+            session.addOutput(photoOutput)
+        }
+        if !session.outputs.contains(videoOutput), session.canAddOutput(videoOutput) {
+            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
+            session.addOutput(videoOutput)
+        }
+        configureAudio(video: video)
+        configureControls(device: dev)
+        session.commitConfiguration()
+
+        if let c = videoOutput.connection(with: .video) {
+            if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
+            if c.isVideoMirroringSupported {
+                c.automaticallyAdjustsVideoMirroring = false
+                c.isVideoMirrored = (pos == .front)
+            }
+            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
+        }
+        photoOutput.maxPhotoQualityPrioritization = .quality
+        if let dims = dev.activeFormat.supportedMaxPhotoDimensions.last {
+            photoOutput.maxPhotoDimensions = dims
+        }
+        if photoOutput.isAppleProRAWSupported {
+            photoOutput.isAppleProRAWEnabled = wantRaw
+        }
+        let rawOK = !video && (photoOutput.isAppleProRAWSupported || !photoOutput.availableRawPhotoPixelFormatTypes.isEmpty)
+        rotation = AVCaptureDevice.RotationCoordinator(device: dev, previewLayer: nil)
+
+        let zoom: CGFloat = macro ? 2 : lens.zoom
+        if (try? dev.lockForConfiguration()) != nil {
+            dev.videoZoomFactor = max(1, min(zoom, dev.maxAvailableVideoZoomFactor))
+            if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+            if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
+            if dev.isSmoothAutoFocusSupported { dev.isSmoothAutoFocusEnabled = video }
+            dev.unlockForConfiguration()
+        }
+        let flashOK = video ? dev.hasTorch : !photoOutput.supportedFlashModes.filter { $0 != .off }.isEmpty
+        DispatchQueue.main.async {
+            self.rawSupported = rawOK
+            if !rawOK { self.rawEnabled = false }
+            self.flashAvailable = flashOK
+            if !flashOK { self.flash = .off }
+        }
+        if opts.manual { reapplyManual() }
+    }
+
+    private func configureAudio(video: Bool) {
+        if video, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized {
+            if audioInput == nil, let mic = AVCaptureDevice.default(for: .audio),
+               let ain = try? AVCaptureDeviceInput(device: mic), session.canAddInput(ain) {
+                session.addInput(ain)
+                audioInput = ain
+            }
+            if !session.outputs.contains(audioOutput), session.canAddOutput(audioOutput) {
+                audioOutput.setSampleBufferDelegate(self, queue: dataQueue)
+                session.addOutput(audioOutput)
+            }
+        } else {
+            if let ain = audioInput { session.removeInput(ain); audioInput = nil }
+            if session.outputs.contains(audioOutput) { session.removeOutput(audioOutput) }
+        }
+    }
+
+    // MARK: frames
+
+    func handleFrame(_ image: CIImage, time: CMTime) {
+        frameCount &+= 1
+        if frameCount % 15 == 1 { lastRaw = image }
+        let looked = processor.applyLook(image)
+        if let r = recorder { r.appendVideo(looked, time: time) }
+        renderer.push(processor.preview(from: looked))
+    }
+}
+
+extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if output === audioOutput {
+            recorder?.appendAudio(sampleBuffer)
+            return
+        }
+        guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        handleFrame(CIImage(cvPixelBuffer: pb), time: time)
+    }
+}

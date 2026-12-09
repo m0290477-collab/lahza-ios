@@ -1,0 +1,147 @@
+import Foundation
+import SwiftUI
+import UIKit
+
+final class AppSettings: ObservableObject {
+    private let d = UserDefaults.standard
+
+    @Published var theme: MetalTheme { didSet { d.set(theme.rawValue, forKey: "theme") } }
+    @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
+    @Published var haptics: Bool { didSet { d.set(haptics, forKey: "haptics") } }
+    @Published var zebra: Bool { didSet { d.set(zebra, forKey: "zebra") } }
+    @Published var peaking: Bool { didSet { d.set(peaking, forKey: "peaking") } }
+    @Published var histogram: Bool { didSet { d.set(histogram, forKey: "histogram") } }
+    @Published var grid: Bool { didSet { d.set(grid, forKey: "grid") } }
+    @Published var heif: Bool { didSet { d.set(heif, forKey: "heif") } }
+    @Published var raw: Bool { didSet { d.set(raw, forKey: "raw") } }
+    @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "onboarded") } }
+    @Published var lookID: String { didSet { d.set(lookID, forKey: "lookID") } }
+
+    init() {
+        if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bid)
+        }
+        let d = UserDefaults.standard
+        d.register(defaults: ["sounds": true, "haptics": true, "histogram": true, "grid": false,
+                              "heif": true, "zebra": false, "peaking": false, "raw": false])
+        theme = MetalTheme(rawValue: d.string(forKey: "theme") ?? "") ?? .titanium
+        sounds = d.bool(forKey: "sounds")
+        haptics = d.bool(forKey: "haptics")
+        zebra = d.bool(forKey: "zebra")
+        peaking = d.bool(forKey: "peaking")
+        histogram = d.bool(forKey: "histogram")
+        grid = d.bool(forKey: "grid")
+        heif = d.bool(forKey: "heif")
+        raw = d.bool(forKey: "raw")
+        onboarded = d.bool(forKey: "onboarded")
+        lookID = d.string(forKey: "lookID") ?? "natural"
+        if LaunchArgs.has("--onboarded") { onboarded = true }
+        if LaunchArgs.has("--no-onboard") { onboarded = false }
+        if let t = LaunchArgs.value("-theme"), let th = MetalTheme(rawValue: t) { theme = th }
+    }
+}
+
+struct RollItem: Codable, Identifiable, Equatable {
+    let id: UUID
+    let isVideo: Bool
+    let file: String
+    let thumb: String
+    let date: Date
+    let lookID: String
+    var favorite: Bool
+    var assetID: String?
+}
+
+/// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
+final class RollStore: ObservableObject {
+    @Published private(set) var items: [RollItem] = []
+    let dir: URL
+    private let indexURL: URL
+    private var thumbs: [UUID: UIImage] = [:]
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        dir = base.appendingPathComponent("Roll", isDirectory: true)
+        indexURL = dir.appendingPathComponent("index.json")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if LaunchArgs.has("--reset") { clearAll() }
+        if let data = try? Data(contentsOf: indexURL),
+           let list = try? JSONDecoder().decode([RollItem].self, from: data) {
+            items = list
+        }
+    }
+
+    func url(_ item: RollItem) -> URL { dir.appendingPathComponent(item.file) }
+
+    func thumbnail(_ item: RollItem) -> UIImage? {
+        if let t = thumbs[item.id] { return t }
+        let img = UIImage(contentsOfFile: dir.appendingPathComponent(item.thumb).path)
+        thumbs[item.id] = img
+        return img
+    }
+
+    func image(_ item: RollItem) -> UIImage? {
+        guard !item.isVideo else { return thumbnail(item) }
+        return UIImage(contentsOfFile: url(item).path) ?? thumbnail(item)
+    }
+
+    @discardableResult
+    func add(_ media: CapturedMedia) -> RollItem? {
+        let id = UUID()
+        let file = "\(id.uuidString).\(media.fileExtension)"
+        let dest = dir.appendingPathComponent(file)
+        do {
+            if let d = media.data {
+                try d.write(to: dest)
+            } else if let src = media.fileURL {
+                try FileManager.default.copyItem(at: src, to: dest)
+            } else { return nil }
+        } catch { return nil }
+        let thumbName = "\(id.uuidString)_t.jpg"
+        if let t = media.thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
+            try? jpg.write(to: dir.appendingPathComponent(thumbName))
+            thumbs[id] = t
+        }
+        let item = RollItem(id: id, isVideo: media.kind == .video, file: file, thumb: thumbName, date: Date(),
+                            lookID: media.lookID, favorite: false, assetID: nil)
+        items.insert(item, at: 0)
+        trim()
+        save()
+        return item
+    }
+
+    func setAsset(_ id: UUID, _ asset: String?) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].assetID = asset
+        save()
+    }
+
+    func toggleFavorite(_ id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].favorite.toggle()
+        save()
+    }
+
+    func delete(_ id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        let it = items.remove(at: i)
+        try? FileManager.default.removeItem(at: url(it))
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent(it.thumb))
+        thumbs[id] = nil
+        save()
+    }
+
+    private func trim() {
+        while items.count > 300, let last = items.last { delete(last.id) }
+    }
+
+    private func clearAll() {
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        items = []
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(items) { try? data.write(to: indexURL, options: .atomic) }
+    }
+}

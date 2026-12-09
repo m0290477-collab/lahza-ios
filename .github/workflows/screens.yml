@@ -1,0 +1,102 @@
+# Lahza - UI tests + simulator screenshots (Debug simulator build, no signing, no secrets,
+# no App Store Connect). Uploads the test summary and PNG screenshots as a 1-day artifact.
+# Manual only; delete each run after downloading.
+name: screens
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label"
+        required: false
+        default: "macos-26"
+      tests:
+        description: "yes = run UI tests too"
+        required: false
+        default: "yes"
+permissions:
+  contents: read
+concurrency:
+  group: lahza-screens
+  cancel-in-progress: true
+jobs:
+  screens:
+    if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode + XcodeGen
+        run: |
+          X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
+          XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          "$XG" generate --spec app/project.yml
+      - name: Simulator
+        run: |
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[-1])")
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          UDID=$(xcrun simctl create lahza "$DT" "$RT")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          echo "sim $DT $RT"
+      - name: Build for testing
+        run: |
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UDID" \
+            -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 || {
+            echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -150; tail -40 /tmp/build.log | cut -c1-300; exit 1; }
+          echo "build ok"; grep -c "warning:" /tmp/build.log || true
+          mkdir -p out; grep -E "warning:" /tmp/build.log | sort -u | head -80 > out/warnings.txt || true
+      - name: Screenshots
+        run: |
+          APP=$(find build/dd/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "Lahza.app" | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          BID=com.irqus.lahza
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          mkdir -p out/shots
+          shoot() { # name lang scene extra...
+            local name=$1 lang=$2 scene=$3; shift 3
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            sleep 1
+            LOC=en_US; [ "$lang" = ar ] && LOC=ar_IQ
+            xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene "$scene" "$@"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+          }
+          for lang in en ar; do
+            shoot camera "$lang" none --onboarded
+            shoot camera_dusk "$lang" none --onboarded -look baghdad_dusk
+            shoot manual "$lang" manual --onboarded -look silver60
+            shoot aids "$lang" aids --onboarded
+            shoot video "$lang" video --onboarded -look tigris_night
+            shoot looks "$lang" looks --onboarded
+            shoot settings "$lang" settings --onboarded
+            shoot roll "$lang" roll --onboarded
+            shoot brass "$lang" none --onboarded -theme brass -look desert_gold
+            shoot black "$lang" none --onboarded -theme black -look souq_brass
+            shoot onboarding "$lang" none --no-onboard
+          done
+          ls out/shots
+      - name: UI tests
+        if: inputs.tests != 'no'
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          mkdir -p out
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$UDID" -derivedDataPath build/dd \
+            -resultBundlePath out/tests.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 400 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            test-without-building > /tmp/test.log 2>&1; echo "exit $?" | tee out/test_exit.txt
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing " /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          cat out/test_summary.txt
+          mkdir -p out/test_shots
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
+          ls out/test_shots | head -40
+          rm -rf out/tests.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lahza-screens
+          path: out
+          retention-days: 1

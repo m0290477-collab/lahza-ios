@@ -1,0 +1,196 @@
+import AVFoundation
+import CoreImage
+import Photos
+import UIKit
+
+struct CapturedMedia {
+    enum Kind { case photo, video }
+    let kind: Kind
+    let data: Data?
+    let fileURL: URL?
+    let rawURL: URL?
+    let fileExtension: String
+    let lookID: String
+    let thumbnail: UIImage?
+}
+
+/// Saves into the user's library with add-only access (no reading of their photos).
+enum PhotoSaver {
+    static func save(_ media: CapturedMedia, completion: @escaping (String?) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else { completion(nil); return }
+            var placeholder: String?
+            PHPhotoLibrary.shared().performChanges({
+                let req = PHAssetCreationRequest.forAsset()
+                switch media.kind {
+                case .photo:
+                    if let d = media.data {
+                        req.addResource(with: .photo, data: d, options: nil)
+                    }
+                    if let raw = media.rawURL {
+                        let o = PHAssetResourceCreationOptions()
+                        o.shouldMoveFile = false
+                        req.addResource(with: .alternatePhoto, fileURL: raw, options: o)
+                    }
+                case .video:
+                    if let u = media.fileURL {
+                        let o = PHAssetResourceCreationOptions()
+                        o.shouldMoveFile = false
+                        req.addResource(with: .video, fileURL: u, options: o)
+                    }
+                }
+                placeholder = req.placeholderForCreatedAsset?.localIdentifier
+            }, completionHandler: { ok, _ in
+                completion(ok ? placeholder : nil)
+            })
+        }
+    }
+}
+
+/// Writes looked video frames (the same look as the viewfinder) plus microphone audio.
+final class Recorder {
+    let url: URL
+    private let context: CIContext
+    private let transform: CGAffineTransform
+    private let audioSettings: [String: Any]?
+    private var writer: AVAssetWriter?
+    private var videoIn: AVAssetWriterInput?
+    private var audioIn: AVAssetWriterInput?
+    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var started = false
+    private var finished = false
+    private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+
+    init(context: CIContext, transform: CGAffineTransform, audioSettings: [String: Any]?) {
+        self.context = context
+        self.transform = transform
+        self.audioSettings = audioSettings
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-\(UUID().uuidString).mov")
+    }
+
+    private func setup(width: Int, height: Int) {
+        guard let w = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return }
+        let codec: AVVideoCodecType = .hevc
+        let settings: [String: Any] = [
+            AVVideoCodecKey: codec,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(4_000_000, width * height * 6)],
+        ]
+        let vin = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        vin.expectsMediaDataInRealTime = true
+        vin.transform = transform
+        let attrs: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
+        ]
+        let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vin, sourcePixelBufferAttributes: attrs)
+        if w.canAdd(vin) { w.add(vin) }
+        if let a = audioSettings {
+            let ain = AVAssetWriterInput(mediaType: .audio, outputSettings: a)
+            ain.expectsMediaDataInRealTime = true
+            if w.canAdd(ain) { w.add(ain); audioIn = ain }
+        }
+        writer = w
+        videoIn = vin
+        adaptor = ad
+    }
+
+    func appendVideo(_ image: CIImage, time: CMTime) {
+        guard !finished else { return }
+        if writer == nil {
+            setup(width: Int(image.extent.width) / 2 * 2, height: Int(image.extent.height) / 2 * 2)
+        }
+        guard let w = writer, let vin = videoIn, let ad = adaptor else { return }
+        if !started {
+            guard w.startWriting() else { return }
+            w.startSession(atSourceTime: time)
+            started = true
+        }
+        guard vin.isReadyForMoreMediaData, let pool = ad.pixelBufferPool else { return }
+        var pb: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
+        guard let buf = pb else { return }
+        let img = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
+        context.render(img, to: buf, bounds: CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(buf), height: CVPixelBufferGetHeight(buf)), colorSpace: colorSpace)
+        ad.append(buf, withPresentationTime: time)
+    }
+
+    func appendAudio(_ sample: CMSampleBuffer) {
+        guard started, !finished, let a = audioIn, a.isReadyForMoreMediaData else { return }
+        a.append(sample)
+    }
+
+    func finish(_ done: @escaping (URL?) -> Void) {
+        finished = true
+        guard let w = writer, started else { done(nil); return }
+        videoIn?.markAsFinished()
+        audioIn?.markAsFinished()
+        let out = url
+        w.finishWriting {
+            done(w.status == .completed ? out : nil)
+        }
+    }
+
+    static func thumbnail(for url: URL) -> UIImage? {
+        let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        gen.appliesPreferredTrackTransform = true
+        gen.maximumSize = CGSize(width: 360, height: 360)
+        guard let cg = try? gen.copyCGImage(at: .zero, actualTime: nil) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// Simulator / --demo frames: a slow drift over a bundled original scene, so every control works without a camera.
+final class DemoSource {
+    private let base: CIImage
+    private var timer: DispatchSourceTimer?
+    private var t: Double = 0
+    var portraitVideo = false
+
+    init?() {
+        guard let url = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg"),
+              let img = CIImage(contentsOf: url) else { return nil }
+        base = img
+    }
+
+    func start(on queue: DispatchQueue, handler: @escaping (CIImage, CMTime) -> Void) {
+        let tm = DispatchSource.makeTimerSource(queue: queue)
+        tm.schedule(deadline: .now(), repeating: 1.0 / 30.0)
+        tm.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.t += 1.0 / 30.0
+            handler(self.frame(), CMTime(seconds: self.t, preferredTimescale: 600))
+        }
+        tm.resume()
+        timer = tm
+    }
+
+    func stop() {
+        timer?.cancel()
+        timer = nil
+    }
+
+    func frame() -> CIImage {
+        let ext = base.extent
+        let aspect: CGFloat = portraitVideo ? 9.0 / 16.0 : 3.0 / 4.0
+        var cw = ext.width / 1.08
+        var ch = cw / aspect
+        if ch > ext.height / 1.02 { ch = ext.height / 1.02; cw = ch * aspect }
+        let dx = (ext.width - cw) / 2 + CGFloat(sin(t * 0.35)) * (ext.width - cw) * 0.45
+        let dy = (ext.height - ch) / 2 + CGFloat(cos(t * 0.27)) * (ext.height - ch) * 0.35
+        let crop = CGRect(x: ext.minX + dx, y: ext.minY + dy, width: cw, height: ch)
+        let targetW: CGFloat = portraitVideo ? 1080 : 1080
+        let s = targetW / cw
+        return base.cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+            .transformed(by: CGAffineTransform(scaleX: s, y: s))
+    }
+
+    /// Full-size JPEG of the scene (used as a capture in demo mode).
+    func stillJPEG(context: CIContext) -> Data? {
+        let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        return context.jpegRepresentation(of: base, colorSpace: cs, options: [:])
+    }
+}

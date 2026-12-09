@@ -1,0 +1,89 @@
+import CoreImage
+import MetalKit
+import SwiftUI
+
+/// Draws the newest processed frame into an MTKView (aspect fill), on demand.
+final class PreviewRenderer: NSObject, MTKViewDelegate {
+    let device: MTLDevice?
+    private let queue: MTLCommandQueue?
+    private let context: CIContext
+    private let lock = NSLock()
+    private var latest: CIImage?
+    private var pending = false
+    weak var view: MTKView?
+
+    override init() {
+        device = MTLCreateSystemDefaultDevice()
+        queue = device?.makeCommandQueue()
+        if let d = device {
+            context = CIContext(mtlDevice: d, options: [.cacheIntermediates: false])
+        } else {
+            context = CIContext()
+        }
+        super.init()
+    }
+
+    /// Newest frame (any thread).
+    func push(_ image: CIImage) {
+        lock.lock()
+        latest = image
+        let schedule = !pending
+        pending = true
+        lock.unlock()
+        if schedule {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.lock.lock(); self.pending = false; self.lock.unlock()
+                self.view?.draw()
+            }
+        }
+    }
+
+    func snapshot() -> CIImage? {
+        lock.lock(); defer { lock.unlock() }
+        return latest
+    }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in view: MTKView) {
+        guard let image = snapshot(), let drawable = view.currentDrawable,
+              let cb = queue?.makeCommandBuffer() else { return }
+        let size = view.drawableSize
+        guard size.width > 0, size.height > 0, image.extent.width > 0 else { return }
+        let scale = max(size.width / image.extent.width, size.height / image.extent.height)
+        var img = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        img = img.transformed(by: CGAffineTransform(
+            translationX: (size.width - img.extent.width) / 2 - img.extent.origin.x,
+            y: (size.height - img.extent.height) / 2 - img.extent.origin.y))
+        let dest = CIRenderDestination(width: Int(size.width), height: Int(size.height),
+                                       pixelFormat: view.colorPixelFormat, commandBuffer: cb,
+                                       mtlTextureProvider: { drawable.texture })
+        _ = try? context.startTask(toClear: dest)
+        _ = try? context.startTask(toRender: img, to: dest)
+        cb.present(drawable)
+        cb.commit()
+    }
+}
+
+struct PreviewSurface: UIViewRepresentable {
+    let renderer: PreviewRenderer
+
+    func makeUIView(context: Context) -> MTKView {
+        let v = MTKView(frame: .zero, device: renderer.device)
+        v.framebufferOnly = false
+        v.colorPixelFormat = .bgra8Unorm
+        v.isPaused = true
+        v.enableSetNeedsDisplay = false
+        v.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        v.backgroundColor = .black
+        v.delegate = renderer
+        v.isUserInteractionEnabled = false
+        renderer.view = v
+        return v
+    }
+
+    func updateUIView(_ uiView: MTKView, context: Context) {
+        renderer.view = uiView
+    }
+}
