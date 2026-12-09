@@ -100,15 +100,18 @@ final class Recorder {
     func appendVideo(_ image: CIImage, time: CMTime) {
         guard !finished else { return }
         if writer == nil {
-            setup(width: Int(image.extent.width) / 2 * 2, height: Int(image.extent.height) / 2 * 2)
+            let ew = image.extent.width, eh = image.extent.height
+            guard ew.isFinite, eh.isFinite, ew >= 16, eh >= 16 else { return }
+            setup(width: Int(ew) / 2 * 2, height: Int(eh) / 2 * 2)
         }
-        guard let w = writer, let vin = videoIn, let ad = adaptor else { return }
+        guard let w = writer, let vin = videoIn, let ad = adaptor, w.inputs.contains(vin) else { return }
         if !started {
             guard w.startWriting() else { return }
             w.startSession(atSourceTime: time)
             started = true
         }
-        guard vin.isReadyForMoreMediaData, let pool = ad.pixelBufferPool else { return }
+        // Appending to a writer that is no longer .writing raises an Objective-C exception (a crash).
+        guard w.status == .writing, vin.isReadyForMoreMediaData, let pool = ad.pixelBufferPool else { return }
         var pb: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
         guard let buf = pb else { return }
@@ -118,13 +121,14 @@ final class Recorder {
     }
 
     func appendAudio(_ sample: CMSampleBuffer) {
-        guard started, !finished, let a = audioIn, a.isReadyForMoreMediaData else { return }
+        guard started, !finished, let w = writer, w.status == .writing,
+              let a = audioIn, a.isReadyForMoreMediaData else { return }
         a.append(sample)
     }
 
     func finish(_ done: @escaping (URL?) -> Void) {
         finished = true
-        guard let w = writer, started else { done(nil); return }
+        guard let w = writer, started, w.status == .writing else { done(nil); return }
         videoIn?.markAsFinished()
         audioIn?.markAsFinished()
         let out = url

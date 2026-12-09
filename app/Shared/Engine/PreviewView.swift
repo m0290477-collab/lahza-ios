@@ -49,6 +49,9 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
 
     func draw(in view: MTKView) {
         guard let image = snapshot() else { return }
+        let size = view.drawableSize
+        guard size.width > 0, size.height > 0, image.extent.width > 0, image.extent.height > 0,
+              image.extent.width.isFinite, image.extent.height.isFinite else { return }
         guard inFlight.wait(timeout: .now()) == .success else { return }
         guard let drawable = view.currentDrawable, let cb = queue?.makeCommandBuffer() else {
             inFlight.signal()
@@ -56,8 +59,6 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         }
         let sem = inFlight
         cb.addCompletedHandler { _ in sem.signal() }
-        let size = view.drawableSize
-        guard size.width > 0, size.height > 0, image.extent.width > 0 else { return }
         let scale = max(size.width / image.extent.width, size.height / image.extent.height)
         var img = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         img = img.transformed(by: CGAffineTransform(

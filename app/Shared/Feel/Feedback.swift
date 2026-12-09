@@ -146,7 +146,9 @@ final class Feedback {
             guard let url = Bundle.main.url(forResource: f.soundFile, withExtension: "wav"),
                   let file = try? AVAudioFile(forReading: url),
                   let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { continue }
-            if (try? file.read(into: buf)) != nil {
+            // Every node is connected with the first file's format; a buffer in any other format would
+            // trip AVAudioPlayerNode's format assertion (a hard crash), so leave it out.
+            if (try? file.read(into: buf)) != nil, format == nil || file.processingFormat == format {
                 buffers[f] = buf
                 format = format ?? file.processingFormat
             }
@@ -173,6 +175,8 @@ final class Feedback {
         guard audio.isRunning else { return }
         let n = nodes[nextNode % nodes.count]
         nextNode &+= 1
+        // A node detached by an engine reset / audio-route change has no engine; play() on it raises.
+        guard n.engine != nil, audio.isRunning else { return }
         n.stop()
         n.volume = volume
         n.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)

@@ -110,8 +110,9 @@ final class LahzaUITests: XCTestCase {
         shot("09_roll_detail")
         tap("roll.fav")
         tap("roll.delete")
-        let confirm = app.buttons["roll.delete.confirm"]
-        let byLabel = app.buttons["Remove from roll"]
+        // The confirmation dialog exposes the button more than once; take the first match.
+        let confirm = app.buttons["roll.delete.confirm"].firstMatch
+        let byLabel = app.buttons["Remove from roll"].firstMatch
         if confirm.waitForExistence(timeout: 3) { confirm.tap() } else if byLabel.waitForExistence(timeout: 2) { byLabel.tap() }
         usleep(500_000)
         let close = el("roll.detail.close")

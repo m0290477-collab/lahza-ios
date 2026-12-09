@@ -74,6 +74,7 @@ final class CameraEngine: NSObject, ObservableObject {
     var recorder: Recorder?
     var demo: DemoSource?
     var readoutTimer: Timer?
+    var readoutPending = false
     var recordTimer: Timer?
     var configured = false
     var manualValues: [ManualParam: Double] = [:]
@@ -279,9 +280,14 @@ final class CameraEngine: NSObject, ObservableObject {
 
         session.beginConfiguration()
         let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
-        if let old = videoInput { session.removeInput(old); videoInput = nil }
+        let old = videoInput
+        if let old { session.removeInput(old); videoInput = nil }
         if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
-        if session.canAddInput(input) { session.addInput(input); videoInput = input; device = dev }
+        if session.canAddInput(input) {
+            session.addInput(input); videoInput = input; device = dev
+        } else if let old, session.canAddInput(old) {
+            session.addInput(old); videoInput = old // this lens can't be used right now; keep the previous one
+        }
         if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
             session.addOutput(photoOutput)
         }
@@ -292,7 +298,7 @@ final class CameraEngine: NSObject, ObservableObject {
             session.addOutput(videoOutput)
         }
         configureAudio(video: video)
-        configureControls(device: dev)
+        if device === dev { configureControls(device: dev) }
         session.commitConfiguration()
 
         if let c = videoOutput.connection(with: .video) {
@@ -304,11 +310,15 @@ final class CameraEngine: NSObject, ObservableObject {
             if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
         }
         photoOutput.maxPhotoQualityPrioritization = .quality
-        if let dims = dev.activeFormat.supportedMaxPhotoDimensions.last {
+        guard device === dev else { return } // input could not be added; keep the old state
+        if session.outputs.contains(photoOutput),
+           let dims = dev.activeFormat.supportedMaxPhotoDimensions.max(by: { $0.width * $0.height < $1.width * $1.height }) {
             photoOutput.maxPhotoDimensions = dims
         }
         if photoOutput.isAppleProRAWSupported {
             photoOutput.isAppleProRAWEnabled = wantRaw
+        } else if photoOutput.isAppleProRAWEnabled {
+            photoOutput.isAppleProRAWEnabled = false
         }
         let rawOK = !video && (photoOutput.isAppleProRAWSupported || !photoOutput.availableRawPhotoPixelFormatTypes.isEmpty)
         rotation = AVCaptureDevice.RotationCoordinator(device: dev, previewLayer: nil)

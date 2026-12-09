@@ -73,27 +73,43 @@ extension CameraEngine {
             let f = dev.activeFormat
             let minS = CMTimeGetSeconds(f.minExposureDuration)
             let maxS = CMTimeGetSeconds(f.maxExposureDuration)
-            let s = max(minS, min(maxS, manualValues[.shutter] ?? CMTimeGetSeconds(dev.exposureDuration)))
-            let iso = max(f.minISO, min(f.maxISO, Float(manualValues[.iso] ?? Double(dev.iso))))
-            dev.setExposureModeCustom(duration: CMTime(seconds: s, preferredTimescale: 1_000_000), iso: iso, completionHandler: nil)
+            guard minS.isFinite, maxS.isFinite, maxS >= minS, f.maxISO >= f.minISO else { return }
+            var want = manualValues[.shutter] ?? CMTimeGetSeconds(dev.exposureDuration)
+            if !want.isFinite { want = minS }
+            // Clamp in CMTime, not seconds: rounding seconds to a timescale can land just outside the
+            // format's range, and setExposureModeCustom throws NSRangeException for that.
+            var d = CMTime(seconds: max(minS, min(maxS, want)), preferredTimescale: 1_000_000_000)
+            if CMTimeCompare(d, f.minExposureDuration) < 0 { d = f.minExposureDuration }
+            if CMTimeCompare(d, f.maxExposureDuration) > 0 { d = f.maxExposureDuration }
+            var isoWant = Float(manualValues[.iso] ?? Double(dev.iso))
+            if !isoWant.isFinite { isoWant = f.minISO }
+            let iso = max(f.minISO, min(f.maxISO, isoWant))
+            dev.setExposureModeCustom(duration: d, iso: iso, completionHandler: nil)
         case .wb:
             guard manual, dev.isWhiteBalanceModeSupported(.locked) else { return }
-            let k = Float(manualValues[.wb] ?? 5200)
+            let k = Float(max(2000, min(10000, manualValues[.wb] ?? 5200)))
             let tt = AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: k, tint: 0)
-            var g = dev.deviceWhiteBalanceGains(for: tt)
-            let m = dev.maxWhiteBalanceGain
-            g.redGain = max(1, min(m, g.redGain))
-            g.greenGain = max(1, min(m, g.greenGain))
-            g.blueGain = max(1, min(m, g.blueGain))
+            let g = Self.validGains(dev.deviceWhiteBalanceGains(for: tt), device: dev)
             dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
         case .focus:
             guard manual, dev.isLockingFocusWithCustomLensPositionSupported else { return }
-            let lp = Float(max(0, min(1, manualValues[.focus] ?? 0.6)))
+            var lpWant = manualValues[.focus] ?? 0.6
+            if !lpWant.isFinite { lpWant = 0.6 }
+            let lp = Float(max(0, min(1, lpWant)))
             dev.setFocusModeLocked(lensPosition: lp, completionHandler: nil)
         case .ev:
-            let v = Float(manualValues[.ev] ?? 0)
+            var v = Float(manualValues[.ev] ?? 0)
+            if !v.isFinite { v = 0 }
+            guard dev.maxExposureTargetBias >= dev.minExposureTargetBias else { return }
             dev.setExposureTargetBias(max(dev.minExposureTargetBias, min(dev.maxExposureTargetBias, v)), completionHandler: nil)
         }
+    }
+
+    /// White-balance gains AVFoundation will accept: each channel finite and within 1...maxWhiteBalanceGain.
+    static func validGains(_ gains: AVCaptureDevice.WhiteBalanceGains, device: AVCaptureDevice) -> AVCaptureDevice.WhiteBalanceGains {
+        let m = max(1, device.maxWhiteBalanceGain.isFinite ? device.maxWhiteBalanceGain : 1)
+        func c(_ v: Float) -> Float { v.isFinite ? max(1, min(m, v)) : 1 }
+        return AVCaptureDevice.WhiteBalanceGains(redGain: c(gains.redGain), greenGain: c(gains.greenGain), blueGain: c(gains.blueGain))
     }
 
     private func backToAuto() {
@@ -111,16 +127,50 @@ extension CameraEngine {
         }
     }
 
+    /// Reads the live device values on the session queue (where the device is swapped on lens changes),
+    /// then publishes them on main. Skips a tick while the previous read is still queued.
     private func pollReadout() {
-        guard let d = device else { return }
-        var r = readout
-        r.shutter = CMTimeGetSeconds(d.exposureDuration)
-        r.iso = d.iso
-        let tt = d.temperatureAndTintValues(for: d.deviceWhiteBalanceGains)
-        r.kelvin = tt.temperature
-        r.lensPosition = d.lensPosition
-        r.bias = d.exposureTargetBias
-        if r != readout { readout = r }
+        guard !readoutPending else { return }
+        readoutPending = true
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let live = self.device.map { Self.liveReadout($0) }
+            DispatchQueue.main.async {
+                self.readoutPending = false
+                guard let live else { return }
+                var r = self.readout
+                if let v = live.shutter { r.shutter = v }
+                if let v = live.iso { r.iso = v }
+                if let v = live.kelvin { r.kelvin = v }
+                if let v = live.lensPosition { r.lensPosition = v }
+                if let v = live.bias { r.bias = v }
+                if r != self.readout { self.readout = r }
+            }
+        }
+    }
+
+    struct LiveReadout {
+        var shutter: Double?
+        var iso: Float?
+        var kelvin: Float?
+        var lensPosition: Float?
+        var bias: Float?
+    }
+
+    static func liveReadout(_ d: AVCaptureDevice) -> LiveReadout {
+        var out = LiveReadout()
+        let sh = CMTimeGetSeconds(d.exposureDuration)
+        if sh.isFinite, sh > 0 { out.shutter = sh }
+        if d.iso.isFinite, d.iso > 0 { out.iso = d.iso }
+        // The live gains AVFoundation reports can sit outside 1...maxWhiteBalanceGain (seen on iPhone 17
+        // Pro Max, iOS 27.3), and temperatureAndTintValues(for:) raises NSInvalidArgumentException for
+        // those. That uncaught exception killed builds 1-2 a few seconds after launch. Clamp first.
+        let g = validGains(d.deviceWhiteBalanceGains, device: d)
+        let tt = d.temperatureAndTintValues(for: g)
+        if tt.temperature.isFinite, tt.temperature > 0 { out.kelvin = max(1000, min(20000, tt.temperature)) }
+        if d.lensPosition.isFinite { out.lensPosition = d.lensPosition }
+        if d.exposureTargetBias.isFinite { out.bias = d.exposureTargetBias }
+        return out
     }
 
     // MARK: values on the exposure ring
@@ -226,19 +276,21 @@ extension CameraEngine {
 
     func configureControls(device: AVCaptureDevice) {
         guard session.supportsControls else { return }
+        // The controls delegate has to be set before any control is added.
+        session.setControlsDelegate(self, queue: sessionQueue)
         for c in session.controls { session.removeControl(c) }
         let bias = AVCaptureSystemExposureBiasSlider(device: device)
         if session.canAddControl(bias) { session.addControl(bias) }
         let zoom = AVCaptureSystemZoomSlider(device: device)
         if session.canAddControl(zoom) { session.addControl(zoom) }
         let names = LookLibrary.shared.looks.map { $0.name }
+        guard !names.isEmpty else { return }
         let picker = AVCaptureIndexPicker(L("control.look"), symbolName: "camera.filters", localizedIndexTitles: names)
-        picker.selectedIndex = LookLibrary.shared.index(of: lookID)
+        picker.selectedIndex = max(0, min(names.count - 1, LookLibrary.shared.index(of: lookID)))
         picker.setActionQueue(DispatchQueue.main) { [weak self] i in
             self?.onLookFromControl?(i)
         }
         if session.canAddControl(picker) { session.addControl(picker) }
-        session.setControlsDelegate(self, queue: sessionQueue)
     }
 }
 
