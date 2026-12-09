@@ -272,7 +272,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     /// Invisible floor + wall that only catch the camera's soft shadow.
     private func catcher() {
         let floor = SCNNode(geometry: SCNPlane(width: 30, height: 30))
-        floor.eulerAngles.x = -.pi / 2
+        floor.eulerAngles.x = -Float.pi / 2
         floor.position = SCNVector3(0, -2.02, 0)
         let wall = SCNNode(geometry: SCNPlane(width: 30, height: 30))
         wall.position = SCNVector3(0, 0, -1.4)
@@ -454,13 +454,13 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let torus = SCNTorus(ringRadius: 0.35, pipeRadius: 0.075)
         torus.ringSegmentCount = 64
         let shutterRing = node(torus, paint(Self.sky), SCNVector3(0, -0.98, faceZ + 0.02))
-        shutterRing.eulerAngles.x = .pi / 2
+        shutterRing.eulerAngles.x = Float.pi / 2
 
         // 7 look dial
         let dialCyl = SCNCylinder(radius: 0.25, height: 0.2)
         dialCyl.radialSegmentCount = 48
         let dial = node(dialCyl, paint(Self.cream, rough: 0.5), SCNVector3(0.74, -0.96, faceZ + 0.1))
-        dial.eulerAngles.x = .pi / 2
+        dial.eulerAngles.x = Float.pi / 2
         let dialRim = SCNTorus(ringRadius: 0.25, pipeRadius: 0.035)
         dial.addChildNode(node(dialRim, paint(Self.cream, rough: 0.5), SCNVector3(0, 0.1, 0)))
         let dot = node(SCNSphere(radius: 0.045), paint(Self.coral), SCNVector3(0, 0.11, -0.15))
@@ -472,7 +472,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let gear = node(SCNSphere(radius: 0.13), paint(Self.sky), SCNVector3(-0.74, 1.62, faceZ + 0.01))
         gear.scale = SCNVector3(1, 1, 0.5)
         let pill = node(SCNCapsule(capRadius: 0.1, height: 0.46), paint(Self.sky), SCNVector3(0.68, 1.62, faceZ + 0.03))
-        pill.eulerAngles.z = .pi / 2
+        pill.eulerAngles.z = Float.pi / 2
         pill.addChildNode(node(SCNSphere(radius: 0.085), paint(Self.cream), SCNVector3(0, -0.11, 0.06)))
 
         // 9 print slot lip + drawer tab
@@ -483,7 +483,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         // 10 strap: metal lug + braided rope
         let lugTorus = SCNTorus(ringRadius: 0.09, pipeRadius: 0.026)
         let lug = node(lugTorus, paint(Self.silver, rough: 0.25, metal: 0.9, coat: 0), SCNVector3(-1.17, 0.95, 0.02))
-        lug.eulerAngles = SCNVector3(0, .pi / 2, .pi / 2)
+        lug.eulerAngles = SCNVector3(0, Float.pi / 2, Float.pi / 2)
         let rope = SCNNode()
         cam.addChildNode(rope)
         let beads = ropeBeads()
@@ -500,9 +500,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         enter(ring, from: SCNVector3(-5.5, 1.5, 1.5), rot: SCNVector3(0, 3.6, 0.6), at: 0.92, dur: 0.36, land: .snap)
         pop(glass, at: 1.36, dur: 0.24, land: .pop)
         enter(bump, from: SCNVector3(0.6, 5, 0.5), rot: SCNVector3(0, 0, -0.7), at: 1.6, dur: 0.3, land: .snap)
-        enter(shutterRing, from: SCNVector3(5, -2.5, 2), rot: SCNVector3(.pi / 2, 0, 2.4), at: 1.94, dur: 0.3, land: nil)
+        enter(shutterRing, from: SCNVector3(5, -2.5, 2), rot: SCNVector3(Float.pi / 2, 0, 2.4), at: 1.94, dur: 0.3, land: nil)
         enter(shutterDome, from: SCNVector3(5.4, -2.2, 2.5), rot: SCNVector3(0, 0, 0), at: 1.98, dur: 0.3, land: .lensPop)
-        enter(dial, from: SCNVector3(5, 0.8, 1), rot: SCNVector3(.pi / 2, 0, 4), at: 2.22, dur: 0.28, land: .knob)
+        enter(dial, from: SCNVector3(5, 0.8, 1), rot: SCNVector3(Float.pi / 2, 0, 4), at: 2.22, dur: 0.28, land: .knob)
         pop(album, at: 2.52, dur: 0.2, land: .pop)
         pop(pill, at: 2.66, dur: 0.2, land: .pop)
         pop(gear, at: 2.8, dur: 0.18, land: .pop)
@@ -573,7 +573,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
             if !nrm.x.isFinite { nrm = [1, 0, 0] }
             let bin = simd_cross(tan, nrm)
             for s in 0..<2 {
-                let th = Float(i) * 0.85 + Float(s) * .pi
+                let th: Float = Float(i) * 0.85 + Float(s) * Float.pi
                 let o: SIMD3<Float> = (nrm * cos(th) + bin * sin(th)) * 0.03
                 let n = SCNNode(geometry: g)
                 n.position = SCNVector3(p.x + o.x, p.y + o.y, p.z + o.z)
