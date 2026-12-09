@@ -202,7 +202,7 @@ struct LensPlate: View {
     var body: some View {
         Text(verbatim: engine.macroOn ? L("macro") : (engine.currentLens?.position == .front ? L("lens.front") : L("lens.back")))
             .font(.system(size: 9.5, weight: .bold, design: .rounded))
-            .tracking(0.8)
+            .latinTracking(0.8)
             .engraved(settings.theme, soft: true)
             .frame(height: 20)
     }

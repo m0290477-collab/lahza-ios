@@ -7,13 +7,15 @@ struct PlateBackground: View {
 
     var body: some View {
         ZStack {
-            if let img = TextureStore.image(theme.plate) {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Color(uiColor: theme.body)
-            }
+            Color(uiColor: theme.body)
+                .overlay {
+                    if let img = TextureStore.image(theme.plate) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .clipped()
             LinearGradient(colors: [Color.white.opacity(theme == .black ? 0.06 : 0.22), .clear, Color.black.opacity(0.28)],
                            startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [.clear, Color.black.opacity(0.35)], center: .center, startRadius: 200, endRadius: 700)
@@ -23,7 +25,12 @@ struct PlateBackground: View {
     }
 }
 
+/// Letter-spacing breaks Arabic joining, so tracking is only used for Latin scripts.
+let isArabicUI: Bool = (Bundle.main.preferredLocalizations.first ?? "en").hasPrefix("ar")
+
 extension View {
+    func latinTracking(_ t: CGFloat) -> some View { tracking(isArabicUI ? 0 : t) }
+
     /// Text cut into the metal: ink with a one-pixel highlight below.
     func engraved(_ theme: MetalTheme, soft: Bool = false) -> some View {
         foregroundStyle(soft ? theme.inkSoft : theme.ink)

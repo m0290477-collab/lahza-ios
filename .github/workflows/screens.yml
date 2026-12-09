@@ -84,6 +84,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 40
         run: |
+          set +e
           mkdir -p out
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$UDID" -derivedDataPath build/dd \
             -resultBundlePath out/tests.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 400 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \

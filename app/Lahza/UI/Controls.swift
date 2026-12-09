@@ -17,12 +17,12 @@ struct ParamStrip: View {
                 HStack(spacing: 8) {
                     Text(verbatim: L("mode.auto"))
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .tracking(1.5)
+                        .latinTracking(1.5)
                         .engraved(settings.theme)
                     Text(verbatim: "·").engraved(settings.theme, soft: true)
                     Text(verbatim: L("ring.exposure"))
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .tracking(1.0)
+                        .latinTracking(1.0)
                         .engraved(settings.theme, soft: true)
                 }
                 .frame(maxWidth: .infinity)
@@ -45,7 +45,7 @@ struct ParamChip: View {
             VStack(spacing: 1) {
                 Text(verbatim: L("param.\(param.rawValue)"))
                     .font(.system(size: 9, weight: .heavy, design: .rounded))
-                    .tracking(0.8)
+                    .latinTracking(0.8)
                 Text(verbatim: CameraEngine.label(param, engine.manualValue(param)))
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .lineLimit(1)

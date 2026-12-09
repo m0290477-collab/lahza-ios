@@ -25,8 +25,10 @@ struct RootView: View {
 
     var body: some View {
         CameraScreen()
+            .statusBarHidden(true)
             .fullScreenCover(isPresented: $model.showOnboarding) {
                 OnboardingView()
+                    .statusBarHidden(true)
                     .environmentObject(model)
                     .environmentObject(settings)
             }

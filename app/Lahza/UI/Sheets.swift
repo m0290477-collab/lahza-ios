@@ -49,9 +49,9 @@ struct SheetHeader: View {
 struct PanelTitle: View {
     let key: String
     var body: some View {
-        Text(verbatim: L(key).uppercased())
+        Text(verbatim: isArabicUI ? L(key) : L(key).uppercased())
             .font(.system(size: 11, weight: .heavy, design: .rounded))
-            .tracking(1.2)
+            .latinTracking(1.2)
             .opacity(0.7)
     }
 }

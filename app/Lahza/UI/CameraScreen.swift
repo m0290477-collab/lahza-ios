@@ -12,6 +12,7 @@ struct CameraScreen: View {
                 PlateBackground(theme: settings.theme)
                 CameraStack(width: geo.size.width - 24)
                     .padding(.horizontal, 12)
+                    .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .onCameraCaptureEvent { event in
