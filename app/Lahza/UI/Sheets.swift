@@ -165,6 +165,7 @@ struct AidsSettingsPanel: View {
 
 struct FeelPanel: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         EngravedPanel {
@@ -172,6 +173,22 @@ struct FeelPanel: View {
             SettingToggle(key: "settings.sounds", isOn: $settings.sounds, id: "toggle.sounds")
             SettingToggle(key: "settings.haptics", isOn: $settings.haptics, id: "toggle.haptics")
             Text(verbatim: L("settings.feel.note")).font(.footnote).opacity(0.7)
+            Button {
+                Feedback.shared.play(.button)
+                model.showSettings = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { model.showOnboarding = true }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "film").font(.system(size: 15, weight: .semibold))
+                    Text(verbatim: L("settings.replay")).font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                    Image(systemName: "play.fill").font(.system(size: 12)).opacity(0.7)
+                }
+                .padding(.horizontal, 12).frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.replay")
         }
     }
 }

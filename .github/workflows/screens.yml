@@ -86,6 +86,21 @@ jobs:
             shoot onboarding "$lang" none 7 --no-onboard
           done
           ls out/shots
+      - name: Intro recording
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          set +e
+          BID=com.irqus.lahza
+          xcrun simctl terminate "$UDID" "$BID" 2>/dev/null; sleep 1
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force out/intro_raw.mp4 > /tmp/rec.log 2>&1 &
+          RP=$!
+          sleep 2
+          xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
+          sleep 21
+          kill -INT $RP; wait $RP
+          cat /tmp/rec.log | tail -3; ls -la out/intro_raw.mp4
       - name: UI tests
         if: inputs.tests != 'no'
         continue-on-error: true

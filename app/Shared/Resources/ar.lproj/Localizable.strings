@@ -52,11 +52,15 @@
 "onb.begin" = "حمّل الفيلم وابدأ";
 "onb.camera.s" = "لترى من خلال العدسة وتلتقط الصور والفيديو.";
 "onb.camera.t" = "الكاميرا";
+"onb.colour.next" = "هذا";
+"onb.colour.t" = "اختر لون الجلد";
+"onb.load.t" = "حمّل الفيلم";
 "onb.mic.s" = "فقط عند تسجيل الفيديو، لصوته.";
 "onb.mic.t" = "الميكروفون";
 "onb.photos.s" = "لحظة تضيف ما تلتقطه فقط، ولا تقرأ مكتبة صورك أبداً.";
 "onb.photos.t" = "الحفظ في الصور";
 "onb.privacy" = "لا حسابات، لا تتبّع، لا إنترنت. كل شيء يبقى على جهازك.";
+"onb.skip" = "تخطَّ";
 "onb.tagline" = "كاميرا فيلم للّحظة.";
 "param.ev" = "EV";
 "param.focus" = "التركيز";
@@ -95,6 +99,7 @@
 "settings.privacyLink" = "سياسة الخصوصية";
 "settings.raw" = "RAW (ProRAW إن توفّر)";
 "settings.raw.note" = "عند تفعيل RAW تحفظ لحظة ملف RAW مع صورة بالطابع الذي اخترته. لا معالجة بالذكاء الاصطناعي.";
+"settings.replay" = "إعادة المقدمة";
 "settings.sounds" = "الأصوات الميكانيكية";
 "settings.support" = "الدعم";
 "settings.title" = "الإعدادات";

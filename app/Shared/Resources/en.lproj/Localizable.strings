@@ -52,11 +52,15 @@
 "onb.begin" = "Load film & begin";
 "onb.camera.s" = "To see through the lens and take photos and video.";
 "onb.camera.t" = "Camera";
+"onb.colour.next" = "This one";
+"onb.colour.t" = "Choose your leather";
+"onb.load.t" = "Load the film";
 "onb.mic.s" = "Only when you record video, for its sound.";
 "onb.mic.t" = "Microphone";
 "onb.photos.s" = "Lahza only adds what you shoot. It never reads your library.";
 "onb.photos.t" = "Save to Photos";
 "onb.privacy" = "No accounts, no tracking, no network. Everything stays on your device.";
+"onb.skip" = "Skip";
 "onb.tagline" = "A film camera for the moment.";
 "param.ev" = "EV";
 "param.focus" = "FOCUS";
@@ -95,6 +99,7 @@
 "settings.privacyLink" = "Privacy policy";
 "settings.raw" = "RAW (ProRAW where available)";
 "settings.raw.note" = "With RAW on, Lahza saves the RAW file next to a photo with your look applied. No AI processing is added.";
+"settings.replay" = "Replay intro";
 "settings.sounds" = "Mechanical sounds";
 "settings.support" = "Support";
 "settings.title" = "Settings";

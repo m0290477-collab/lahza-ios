@@ -222,11 +222,45 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Build 6 intro: the camera assembles by itself, then the leather carousel, then load film.
+    func testIntroAndReplay() {
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--no-onboard", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        sleep(2)
+        shot("14_intro_assembling")
+        let next = el("onb.colour.next")
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "the intro should reach the leather carousel by itself")
+        shot("15_intro_colour")
+        tap("onb.colour.nextPage")
+        tap("onb.colour.nextPage")
+        app.swipeLeft()
+        usleep(600_000)
+        tap("onb.colour.prev")
+        tap("onb.colour.next")
+        shot("16_intro_load")
+        tap("onb.begin")
+        sleep(2)
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 6), "camera opens after loading film")
+        // replay from Settings, skip, finish
+        tap("btn.settings")
+        app.swipeUp()
+        tap("settings.replay")
+        sleep(2)
+        tap("onb.skip")
+        tap("onb.colour.next")
+        tap("onb.begin")
+        sleep(2)
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 6))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testArabicAndOnboarding() {
         app.launchArguments = ["--ui-testing", "--demo", "--reset", "--no-onboard", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_IQ"]
         app.launch()
         sleep(3)
         shot("10_onboarding_ar")
+        tapIfPresent("onb.skip")
+        tap("onb.colour.next")
         tap("onb.begin")
         sleep(2)
         shot("11_camera_ar")
