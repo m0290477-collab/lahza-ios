@@ -56,27 +56,27 @@ jobs:
           BID=com.irqus.lahza
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
           mkdir -p out/shots
-          shoot() { # name lang scene extra...
-            local name=$1 lang=$2 scene=$3; shift 3
+          shoot() { # name lang scene wait extra...
+            local name=$1 lang=$2 scene=$3 wait=$4; shift 4
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
             sleep 1
             LOC=en_US; [ "$lang" = ar ] && LOC=ar_IQ
             xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene "$scene" "$@"
-            sleep 8
+            sleep "$wait"
             xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
           }
           for lang in en ar; do
-            shoot camera "$lang" none --onboarded
-            shoot camera_dusk "$lang" none --onboarded -look baghdad_dusk
-            shoot manual "$lang" manual --onboarded -look silver60
-            shoot aids "$lang" aids --onboarded
-            shoot video "$lang" video --onboarded -look tigris_night
-            shoot looks "$lang" looks --onboarded
-            shoot settings "$lang" settings --onboarded
-            shoot roll "$lang" roll --onboarded
-            shoot brass "$lang" none --onboarded -theme brass -look desert_gold
-            shoot black "$lang" none --onboarded -theme black -look souq_brass
-            shoot onboarding "$lang" none --no-onboard
+            shoot camera "$lang" none 8 --onboarded
+            shoot shots "$lang" shots 9 --onboarded -look baghdad_dusk
+            shoot manual "$lang" manual 8 --onboarded -look silver60
+            shoot aids "$lang" aids 8 --onboarded
+            shoot rec "$lang" rec 10 --onboarded -look tigris_night
+            shoot looks "$lang" looks 8 --onboarded
+            shoot settings "$lang" settings 8 --onboarded
+            shoot roll "$lang" roll 16 --onboarded
+            shoot tan "$lang" none 8 --onboarded -theme tan -look desert_gold
+            shoot olive "$lang" none 8 --onboarded -theme olive -look palm_grove
+            shoot onboarding "$lang" none 7 --no-onboard
           done
           ls out/shots
       - name: UI tests

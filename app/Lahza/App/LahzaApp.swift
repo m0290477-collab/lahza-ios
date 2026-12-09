@@ -3,7 +3,12 @@ import SwiftUI
 
 @main
 struct LahzaApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model: AppModel
+
+    init() {
+        Engrave.registerFonts()
+        _model = StateObject(wrappedValue: AppModel())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -44,6 +49,7 @@ struct RootView: View {
         guard !didLaunch else { return }
         didLaunch = true
         model.feel.prepare()
+        TiltLight.shared.start()
         if settings.onboarded { model.engine.start() }
         applyScene()
     }
@@ -57,13 +63,21 @@ struct RootView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             switch scene {
             case "manual":
-                model.toggleManual()
-                model.selectParam(.iso)
+                model.setManualMode(true, sound: false)
+                model.selectSetParam(.iso)
+                model.speedRotor.setIndex(8, animated: true)
                 settings.zebra = true
             case "aids":
                 settings.zebra = true
                 settings.peaking = true
                 settings.grid = true
+                model.showAids = true
+            case "rec":
+                model.setMode(.video)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { model.fireShutter() }
+            case "shots":
+                model.fireShutter()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { model.fireShutter() }
             case "settings": model.showSettings = true
             case "looks": model.showLooks = true
             case "roll":

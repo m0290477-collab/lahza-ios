@@ -67,7 +67,7 @@ struct LockedCaptureView: View {
     }
 
     private func flip() {
-        Feedback.shared.play(.turret)
+        Feedback.shared.play(.lensClunk)
         guard !engine.lenses.isEmpty else { return }
         let front = engine.lenses.firstIndex(where: { $0.position == .front })
         let back = engine.lenses.firstIndex(where: { $0.id == "w" }) ?? 0
@@ -103,7 +103,7 @@ struct LockedControls: View {
     var body: some View {
         HStack {
             Button {
-                Feedback.shared.play(.dialTick)
+                Feedback.shared.play(.filterClick)
                 look(lookIndex + 1)
             } label: {
                 Image(systemName: "camera.filters").font(.system(size: 20, weight: .semibold))
@@ -111,7 +111,7 @@ struct LockedControls: View {
             }
             Spacer()
             Circle()
-                .fill(LinearGradient(colors: [Color(red: 0.97, green: 0.85, blue: 0.56), Color(red: 0.70, green: 0.52, blue: 0.24)],
+                .fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.62), Color(white: 0.88), Color(white: 0.45)],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 2).padding(6))
                 .frame(width: 84, height: 84)

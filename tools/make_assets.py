@@ -362,4 +362,5 @@ def make_icon_and_demo():
     print("icon ok")
 
 if __name__ == "__main__":
-    make_looks(); make_sounds(); make_textures(); make_icon_and_demo()
+    # Build 4: sounds, textures and the icon now come from tools/make_retro.py (retro film-camera identity).
+    make_looks()

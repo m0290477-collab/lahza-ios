@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// Glue between the camera engine, the 3D controls, feel, settings and the roll.
+/// Glue between the camera engine, the film-camera controls, feel, settings and the roll.
 final class AppModel: ObservableObject {
     let engine = CameraEngine()
     let settings = AppSettings()
@@ -11,24 +11,35 @@ final class AppModel: ObservableObject {
     let feel = Feedback.shared
 
     @Published var lookIndex: Int
-    @Published var param: ManualParam = .shutter
+    /// What the SET knob adjusts in Manual (ASA, TEMP or EV). In Auto it is always EV.
+    @Published var setParam: ManualParam = .ev
     @Published var showSettings = false
     @Published var showLooks = false
     @Published var showRoll = false
     @Published var showOnboarding = false
+    @Published var showAids = false
     @Published var blink = false
     @Published var focusPoint: CGPoint?
-    @Published var ringValues: [Double] = []
+    @Published var setValues: [Double] = []
+    /// Frames shot this session (the mechanical counter).
+    @Published var frameCount = 0
+    /// Manual advance: the next frame needs the lever before the shutter will fire.
+    @Published var needsAdvance = false
+    /// Bumped to make the lever swing on its own (auto advance).
+    @Published var autoAdvance = 0
+    /// Bumped to make the lever twitch when the shutter is blocked.
+    @Published var leverNudge = 0
+    @Published var shutterDown = false
 
-    // 3D parts and their physical rotors
-    let dialPart: FilmDialPart
-    let ringPart: RingPart
-    let shutterPart: ShutterPart
-    let turretPart: TurretPart
-    let leverPart: LeverPart
-    let dialRotor: DetentRotor
-    let ringRotor = DetentRotor(count: 19, index: 9)
-    let turretRotor = DetentRotor(count: 5, index: 1, wraps: true)
+    static let speedStops: [Double] = [1, 1.0 / 2, 1.0 / 4, 1.0 / 8, 1.0 / 15, 1.0 / 30, 1.0 / 60, 1.0 / 125, 1.0 / 250, 1.0 / 500, 1.0 / 1000]
+    static let speedLabels = ["1", "2", "4", "8", "15", "30", "60", "125", "250", "500", "1000"]
+    static let focusStops: [Double] = stride(from: 0.0, through: 1.0001, by: 0.05).map { min(1, $0) }
+
+    let speedRotor = DetentRotor(count: AppModel.speedStops.count, index: 7)
+    let focusRotor = DetentRotor(count: AppModel.focusStops.count, index: 12)
+    let lookRotor: DetentRotor
+    let setRotor = DetentRotor(count: 19, index: 9)
+    let lensRotor = DetentRotor(count: 1, index: 0)
 
     private var bag = Set<AnyCancellable>()
     let looks = LookLibrary.shared.looks
@@ -37,20 +48,14 @@ final class AppModel: ObservableObject {
         let s = settings
         let li = LookLibrary.shared.index(of: s.lookID)
         lookIndex = li
-        dialPart = FilmDialPart(theme: s.theme, count: LookLibrary.shared.looks.count)
-        ringPart = RingPart(theme: s.theme)
-        shutterPart = ShutterPart(theme: s.theme)
-        turretPart = TurretPart(theme: s.theme, count: 5)
-        leverPart = LeverPart(theme: s.theme)
-        dialRotor = DetentRotor(count: LookLibrary.shared.looks.count, index: li)
-        dialPart.setPosition(Double(li))
+        lookRotor = DetentRotor(count: LookLibrary.shared.looks.count, index: li, wraps: true)
         showOnboarding = !s.onboarded
         wire()
         applySettings()
-        refreshRing()
+        refreshSet()
     }
 
-    var currentParam: ManualParam { engine.manual ? param : .ev }
+    var currentSetParam: ManualParam { engine.manual ? setParam : .ev }
     var look: Look { LookLibrary.shared.look(at: lookIndex) }
 
     // MARK: wiring
@@ -62,47 +67,50 @@ final class AppModel: ObservableObject {
         engine.onShutterFired = { [weak self] in
             f.play(.shutterFire)
             self?.blinkOnce()
+            self?.frameExposed()
         }
         engine.onLookFromControl = { [weak self] i in self?.selectLook(i, animated: true, sound: false) }
 
-        dialRotor.onPosition = { [weak self] p in self?.dialPart.setPosition(p) }
-        dialRotor.onStep = { [weak self] i, k in
-            f.play(.dialTick, intensity: k)
+        speedRotor.onStep = { [weak self] i, k in
+            f.play(.speedClick, intensity: k)
+            self?.applySpeed(i)
+        }
+        speedRotor.onLimit = { f.play(.endStop) }
+
+        focusRotor.onStep = { [weak self] i, k in
+            f.play(.focusTick, intensity: k)
+            self?.applyFocus(i)
+        }
+        focusRotor.onLimit = { f.play(.endStop) }
+
+        lookRotor.onStep = { [weak self] i, k in
+            f.play(.filterClick, intensity: k)
             self?.applyLook(i)
         }
-        dialRotor.onLimit = { f.play(.endStop) }
 
-        ringRotor.onPosition = { [weak self] p in self?.ringPart.setPosition(p) }
-        ringRotor.onStep = { [weak self] i, k in
-            f.play(.ringTick, intensity: k)
-            self?.applyRing(i)
+        setRotor.onStep = { [weak self] i, k in
+            f.play(.setClick, intensity: k)
+            self?.applySet(i)
         }
-        ringRotor.onLimit = { f.play(.endStop) }
+        setRotor.onLimit = { f.play(.endStop) }
 
-        turretRotor.onPosition = { [weak self] p in self?.turretPart.setPosition(p) }
-        turretRotor.onStep = { _, k in f.play(.turret, intensity: k) }
-        turretRotor.onSettle = { [weak self] i in
+        lensRotor.onStep = { _, k in f.play(.lensClunk, intensity: k) }
+        lensRotor.onLimit = { f.play(.endStop) }
+        lensRotor.onSettle = { [weak self] i in
             guard let self, i != self.engine.lensIndex else { return }
             self.engine.selectLens(i)
         }
 
         engine.$lenses.receive(on: DispatchQueue.main).sink { [weak self] lenses in
             guard let self, !lenses.isEmpty else { return }
-            self.turretPart.setCount(lenses.count)
-            self.turretRotor.setCount(lenses.count, index: self.engine.lensIndex)
-            self.turretPart.setPosition(Double(self.engine.lensIndex))
+            self.lensRotor.setCount(lenses.count, index: self.engine.lensIndex)
         }.store(in: &bag)
         engine.$lensIndex.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] i in
-            guard let self, self.turretRotor.index != i else { return }
-            self.turretRotor.setIndex(i, animated: true)
+            guard let self, self.lensRotor.index != i else { return }
+            self.lensRotor.setIndex(i, animated: true)
         }.store(in: &bag)
-        engine.$isRecording.receive(on: DispatchQueue.main).sink { [weak self] rec in
-            guard let self else { return }
-            self.shutterPart.setVideo(self.engine.mode == .video, recording: rec)
-        }.store(in: &bag)
-        engine.$mode.receive(on: DispatchQueue.main).sink { [weak self] m in
-            guard let self else { return }
-            self.shutterPart.setVideo(m == .video, recording: self.engine.isRecording)
+        engine.$readout.receive(on: DispatchQueue.main).sink { [weak self] r in
+            self?.followMeter(r)
         }.store(in: &bag)
 
         settings.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -124,9 +132,43 @@ final class AppModel: ObservableObject {
             p.histogramOn = h
         }
         if s.raw != engine.rawEnabled, engine.rawSupported { engine.setRaw(s.raw) }
+        if !s.manualAdvance && needsAdvance { needsAdvance = false }
     }
 
-    // MARK: looks
+    /// In Auto the shutter dial and focus knob show what the camera chose.
+    private func followMeter(_ r: ExposureReadout) {
+        guard !engine.manual else { return }
+        let si = CameraEngine.nearestIndex(Self.speedStops, r.shutter, log: true)
+        if !speedRotor.isActive { speedRotor.follow(si) }
+        let fi = CameraEngine.nearestIndex(Self.focusStops, Double(r.lensPosition), log: false)
+        if !focusRotor.isActive { focusRotor.follow(fi) }
+    }
+
+    // MARK: shutter-speed dial / focus knob (turning either one switches to Manual)
+
+    private func ensureManual() {
+        guard !engine.manual else { return }
+        setManualMode(true, sound: true)
+    }
+
+    private func applySpeed(_ i: Int) {
+        guard Self.speedStops.indices.contains(i) else { return }
+        ensureManual()
+        engine.setManual(.shutter, value: Self.speedStops[i])
+    }
+
+    private func applyFocus(_ i: Int) {
+        guard Self.focusStops.indices.contains(i) else { return }
+        ensureManual()
+        engine.setManual(.focus, value: Self.focusStops[i])
+    }
+
+    var speedLabel: String {
+        let i = speedRotor.index
+        return Self.speedLabels.indices.contains(i) ? Self.speedLabels[i] : "125"
+    }
+
+    // MARK: looks (FILTER / FILM ring)
 
     private func applyLook(_ i: Int) {
         guard i != lookIndex else { return }
@@ -138,8 +180,8 @@ final class AppModel: ObservableObject {
     }
 
     func selectLook(_ i: Int, animated: Bool, sound: Bool = true) {
-        if sound { feel.play(.dialTick) }
-        dialRotor.setIndex(i, animated: animated)
+        if sound { feel.play(.filterClick) }
+        lookRotor.setIndex(i, animated: animated)
         applyLook(i)
     }
 
@@ -148,54 +190,55 @@ final class AppModel: ObservableObject {
         Task { try? await LahzaCaptureIntent.updateAppContext(ctx) }
     }
 
-    // MARK: exposure ring
+    // MARK: SET knob (ASA / TEMP / EV)
 
-    func refreshRing() {
-        let p = currentParam
+    func refreshSet() {
+        let p = currentSetParam
         let values = engine.ringValues(for: p)
-        ringValues = values
-        let idx = CameraEngine.nearestIndex(values, engine.manualValue(p), log: p == .shutter || p == .iso)
-        ringRotor.setCount(values.count, index: idx)
-        ringPart.setTicks(values.indices.map { Self.isMajor(p, values, $0) })
-        ringPart.setPosition(Double(idx))
+        setValues = values
+        let idx = CameraEngine.nearestIndex(values, engine.manualValue(p), log: p == .iso)
+        setRotor.setCount(values.count, index: idx)
     }
 
-    static func isMajor(_ p: ManualParam, _ v: [Double], _ i: Int) -> Bool {
-        let x = v[i]
-        switch p {
-        case .shutter: return true
-        case .iso: return [25.0, 50, 100, 200, 400, 800, 1600, 3200, 6400, 12800].contains(x) || i == 0
-        case .wb: return Int(x) % 1000 == 0
-        case .focus: return i % 2 == 0
-        case .ev: return abs(x - x.rounded()) < 0.01
-        }
+    private func applySet(_ i: Int) {
+        guard setValues.indices.contains(i) else { return }
+        engine.setManual(currentSetParam, value: setValues[i])
     }
 
-    private func applyRing(_ i: Int) {
-        guard ringValues.indices.contains(i) else { return }
-        engine.setManual(currentParam, value: ringValues[i])
+    func selectSetParam(_ p: ManualParam) {
+        guard p == .iso || p == .wb || p == .ev else { return }
+        if !engine.manual && p != .ev { setManualMode(true, sound: true) }
+        guard p != setParam else { refreshSet(); return }
+        feel.play(.button, intensity: 0.7)
+        setParam = p
+        refreshSet()
     }
 
-    func selectParam(_ p: ManualParam) {
-        guard p != param else { return }
-        feel.play(.slide, intensity: 0.6)
-        param = p
-        refreshRing()
-    }
+    // MARK: AUTO / MAN
 
-    func toggleManual() {
-        let on = !engine.manual
-        feel.play(.lever)
-        leverPart.setManual(on)
+    func toggleManual() { setManualMode(!engine.manual, sound: true) }
+
+    func setManualMode(_ on: Bool, sound: Bool) {
+        guard on != engine.manual else { return }
+        if sound { feel.play(.toggle) }
         engine.setManualMode(on)
-        refreshRing()
+        if on {
+            if !speedRotor.isActive {
+                speedRotor.setIndex(CameraEngine.nearestIndex(Self.speedStops, engine.manualValue(.shutter), log: true), animated: true)
+            }
+            engine.setManual(.shutter, value: Self.speedStops[max(0, min(Self.speedStops.count - 1, speedRotor.index))])
+        } else {
+            setParam = .ev
+        }
+        refreshSet()
     }
 
-    // MARK: lens / mode / capture
+    // MARK: lens / mode / aids
 
     func nextLens() {
-        guard !engine.lenses.isEmpty else { return }
-        turretRotor.step(1)
+        guard engine.lenses.count > 1 else { feel.play(.endStop); return }
+        let next = (lensRotor.index + 1) % engine.lenses.count
+        if next == 0 { lensRotor.setIndex(0, animated: true); feel.play(.lensClunk); engine.selectLens(0) } else { lensRotor.step(1) }
     }
 
     func setMode(_ m: CaptureMode) {
@@ -205,13 +248,21 @@ final class AppModel: ObservableObject {
         if m == .video { engine.flash = .off }
     }
 
-    func shutterDown() {
-        shutterPart.setPressed(true)
+    func toggleAids() {
+        feel.play(.dof)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { showAids.toggle() }
+    }
+
+    // MARK: shutter + film advance
+
+    func pressShutter() {
+        guard !shutterDown else { return }
+        shutterDown = true
         feel.play(.shutterDown)
     }
 
-    func shutterUp(fire: Bool) {
-        shutterPart.setPressed(false)
+    func releaseShutter(fire: Bool) {
+        shutterDown = false
         guard fire else { return }
         fireShutter()
     }
@@ -222,8 +273,45 @@ final class AppModel: ObservableObject {
             feel.play(starting ? .recStart : .recStop)
             engine.toggleRecording()
             feel.muted = engine.isRecording
+            if !starting { frameExposed() }
+            return
+        }
+        if needsAdvance {
+            feel.play(.shutterLocked)
+            leverNudge &+= 1
+            return
+        }
+        engine.capturePhoto()
+    }
+
+    /// After every exposure: count it, then advance the film (by itself, or by the lever).
+    private func frameExposed() {
+        if settings.manualAdvance && engine.mode == .photo {
+            needsAdvance = true
         } else {
-            engine.capturePhoto()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                self.feel.play(.leverWind)
+                self.autoAdvance &+= 1
+                self.bumpCounter(after: 0.16)
+            }
+        }
+    }
+
+    /// The lever finished a full stroke by hand.
+    func leverStrokeCompleted() {
+        feel.play(.leverReturn)
+        if needsAdvance {
+            needsAdvance = false
+            bumpCounter(after: 0.02)
+        }
+    }
+
+    private func bumpCounter(after: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+            self.feel.play(.counterTick)
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
+                self.frameCount = (self.frameCount + 1) % 100
+            }
         }
     }
 
@@ -246,16 +334,10 @@ final class AppModel: ObservableObject {
 
     // MARK: theme
 
-    func setTheme(_ t: MetalTheme) {
+    func setTheme(_ t: LeatherTheme) {
         guard t != settings.theme else { return }
         feel.play(.theme)
-        settings.theme = t
-        for p in [dialPart, ringPart, shutterPart, turretPart, leverPart] as [DeckPart] { p.applyTheme(t) }
-        refreshRing()
-        dialPart.setPosition(dialRotor.position)
-        turretPart.setPosition(turretRotor.position)
-        leverPart.setManual(engine.manual, animated: false)
-        shutterPart.setVideo(engine.mode == .video, recording: engine.isRecording)
+        withAnimation(.easeInOut(duration: 0.35)) { settings.theme = t }
     }
 
     // MARK: demo content for screenshots

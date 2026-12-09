@@ -5,7 +5,9 @@ import UIKit
 final class AppSettings: ObservableObject {
     private let d = UserDefaults.standard
 
-    @Published var theme: MetalTheme { didSet { d.set(theme.rawValue, forKey: "theme") } }
+    @Published var theme: LeatherTheme { didSet { d.set(theme.rawValue, forKey: "leather") } }
+    /// Off: the film winds itself after every shot (with the lever animation). On: wind it with the lever.
+    @Published var manualAdvance: Bool { didSet { d.set(manualAdvance, forKey: "manualAdvance") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var haptics: Bool { didSet { d.set(haptics, forKey: "haptics") } }
     @Published var zebra: Bool { didSet { d.set(zebra, forKey: "zebra") } }
@@ -23,8 +25,9 @@ final class AppSettings: ObservableObject {
         }
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": true, "grid": false,
-                              "heif": true, "zebra": false, "peaking": false, "raw": false])
-        theme = MetalTheme(rawValue: d.string(forKey: "theme") ?? "") ?? .titanium
+                              "heif": true, "zebra": false, "peaking": false, "raw": false, "manualAdvance": false])
+        theme = LeatherTheme.from(d.string(forKey: "leather"))
+        manualAdvance = d.bool(forKey: "manualAdvance")
         sounds = d.bool(forKey: "sounds")
         haptics = d.bool(forKey: "haptics")
         zebra = d.bool(forKey: "zebra")
@@ -37,7 +40,8 @@ final class AppSettings: ObservableObject {
         lookID = d.string(forKey: "lookID") ?? "natural"
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
-        if let t = LaunchArgs.value("-theme"), let th = MetalTheme(rawValue: t) { theme = th }
+        if let t = LaunchArgs.value("-theme"), let th = LeatherTheme(rawValue: t) { theme = th }
+        if LaunchArgs.has("--manual-advance") { manualAdvance = true }
     }
 }
 

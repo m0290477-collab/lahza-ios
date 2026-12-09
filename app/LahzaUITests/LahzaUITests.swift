@@ -1,6 +1,7 @@
 import XCTest
 
-/// Taps every control in demo mode (simulator, bundled scene instead of a camera) and records screenshots.
+/// Taps every control of the film-camera body in demo mode (simulator, bundled scene instead of a
+/// camera) and records screenshots.
 final class LahzaUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -35,38 +36,104 @@ final class LahzaUITests: XCTestCase {
         usleep(350_000)
     }
 
+    /// Controls that only exist on some hardware (macro, RAW).
+    private func tapIfPresent(_ id: String) {
+        let e = el(id)
+        if e.waitForExistence(timeout: 2) { e.tap(); usleep(300_000) }
+    }
+
+    private func value(_ id: String) -> String {
+        (el(id).value as? String) ?? ""
+    }
+
+    /// Pull the film-advance lever through its full stroke (tip swings up around the hub).
+    private func pullLever() {
+        let tip = el("lever.advance")
+        XCTAssertTrue(tip.waitForExistence(timeout: 5), "missing lever.advance")
+        let start = tip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: -72, dy: -134))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
+        usleep(600_000)
+    }
+
     func testCameraControls() {
         launch()
         shot("01_camera")
-        tap("dial.look")
-        tap("dial.look")
-        el("dial.look").swipeLeft()
-        tap("ring.exposure")
-        el("ring.exposure").swipeLeft()
-        el("ring.exposure").swipeRight()
-        tap("turret.lens")
-        tap("turret.lens")
+        // top deck
+        tap("dial.shutter")
+        tap("dial.shutter")
+        el("dial.shutter").swipeDown()
+        usleep(500_000)
         tap("btn.flash")
-        tap("btn.macro")
-        tap("btn.macro")
-        tap("btn.raw")
+        tap("btn.flash")
+        tap("btn.flash")
+        tapIfPresent("btn.macro")
+        tapIfPresent("btn.macro")
+        tapIfPresent("btn.raw")
+        tapIfPresent("btn.raw")
+        // knobs and rings
+        tap("knob.focus")
+        el("knob.focus").swipeLeft()
+        tap("dial.look")
+        tap("dial.look")
+        el("dial.look").swipeRight()
+        tap("knob.set")
+        el("knob.set").swipeUp()
+        tap("turret.lens")
+        el("turret.lens").swipeUp()
+        usleep(600_000)
+        // shutter + auto advance: the counter goes to 1
+        let before = Int(value("btn.roll")) ?? 0
         tap("btn.shutter")
         sleep(2)
+        XCTAssertEqual(Int(value("btn.roll")), before + 1, "frame counter should advance after a shot")
         shot("02_after_shot")
+        // lever by hand (decorative in auto mode, must not block)
+        pullLever()
+        tap("lever.advance")
+        // AUTO/MAN + SET parameters
         tap("lever.mode")
-        for p in ["shutter", "iso", "wb", "focus", "ev"] { tap("chip.\(p)") }
-        el("ring.exposure").swipeLeft()
+        for p in ["iso", "wb", "ev"] { tap("set.\(p)") }
+        for p in ["chip.iso", "chip.wb", "chip.ev"] { tap(p) }
+        el("knob.set").swipeDown()
+        tap("dial.shutter")
         shot("03_manual")
         tap("lever.mode")
+        // depth-of-field button opens the aids
+        tap("btn.dof")
+        for a in ["aid.histogram", "aid.zebra", "aid.peaking", "aid.grid"] { tap(a) }
+        shot("03b_aids")
+        for a in ["aid.zebra", "aid.peaking", "aid.grid"] { tap(a) }
+        tap("btn.dof")
+        // cine: record state
         tap("switch.capture")
         tap("btn.shutter")
         sleep(3)
+        XCTAssertEqual(value("led.rec"), "On")
         shot("04_recording")
         tap("btn.shutter")
         sleep(2)
         tap("switch.capture")
-        let focus = el("vf.preview")
-        if focus.waitForExistence(timeout: 3) { focus.tap() }
+        let vf = el("vf.preview")
+        if vf.waitForExistence(timeout: 3) { vf.tap() }
+        XCTAssertTrue(el("meter.light").exists)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testManualAdvance() {
+        launch(["--manual-advance"])
+        let start = Int(value("btn.roll")) ?? 0
+        tap("btn.shutter")
+        sleep(2)
+        XCTAssertEqual(Int(value("btn.roll")), start, "manual advance: counter waits for the lever")
+        tap("btn.shutter") // blocked until the lever is pulled; must not crash
+        sleep(1)
+        pullLever()
+        if Int(value("btn.roll")) == start { tap("lever.advance"); sleep(1) }
+        XCTAssertEqual(Int(value("btn.roll")), start + 1, "lever stroke advances the frame")
+        tap("btn.shutter")
+        sleep(2)
+        shot("13_manual_advance")
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -79,9 +146,11 @@ final class LahzaUITests: XCTestCase {
         tap("looks.close")
         tap("btn.settings")
         shot("06_settings")
-        tap("theme.brass")
+        tap("theme.tan")
+        tap("theme.olive")
         tap("theme.black")
-        tap("theme.titanium")
+        let adv = el("toggle.advance")
+        if adv.waitForExistence(timeout: 3) { adv.tap(); usleep(250_000); adv.tap() }
         for t in ["toggle.histogram", "toggle.zebra", "toggle.peaking", "toggle.grid"] {
             let e = el(t)
             if e.waitForExistence(timeout: 3) { e.tap(); usleep(250_000) }
@@ -131,6 +200,9 @@ final class LahzaUITests: XCTestCase {
         shot("11_camera_ar")
         tap("dial.look")
         tap("lever.mode")
+        tap("knob.focus")
+        tap("btn.shutter")
+        sleep(2)
         shot("12_manual_ar")
         XCTAssertEqual(app.state, .runningForeground)
     }

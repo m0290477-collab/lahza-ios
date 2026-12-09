@@ -1,20 +1,18 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import UIKit
 
+/// The whole screen is the camera body: leather, chrome trim, top deck, viewfinder window, lower deck.
 struct CameraScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                PlateBackground(theme: settings.theme)
-                CameraStack(width: geo.size.width - 24)
-                    .padding(.horizontal, 12)
-                    .frame(width: geo.size.width, height: geo.size.height)
-            }
+            CameraBody(size: geo.size, insets: Insets.current)
         }
+        .ignoresSafeArea()
         .onCameraCaptureEvent { event in
             if event.phase == .ended { model.fireShutter() }
         }
@@ -24,14 +22,16 @@ struct CameraScreen: View {
                 .environmentObject(settings)
                 .environmentObject(model.engine)
                 .presentationDetents([.medium, .large])
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { LeatherBody(theme: settings.theme) }
+                .presentationCornerRadius(26)
         }
         .sheet(isPresented: $model.showLooks) {
             LookPickerSheet()
                 .environmentObject(model)
                 .environmentObject(settings)
-                .presentationDetents([.height(340)])
-                .presentationBackground(.ultraThinMaterial)
+                .presentationDetents([.height(360)])
+                .presentationBackground { LeatherBody(theme: settings.theme) }
+                .presentationCornerRadius(26)
         }
         .fullScreenCover(isPresented: $model.showRoll) {
             RollView()
@@ -42,122 +42,58 @@ struct CameraScreen: View {
     }
 }
 
-struct CameraStack: View {
-    let width: CGFloat
-
-    var body: some View {
-        VStack(spacing: 8) {
-            TopBar()
-            ViewfinderView()
-                .frame(maxHeight: .infinity)
-            ParamStrip()
-            ExposureRingView(width: width)
-            DeckRow(width: width)
-                .padding(.bottom, 4)
-        }
-        .padding(.top, 2)
+enum Insets {
+    static var current: UIEdgeInsets {
+        let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        var i = w?.safeAreaInsets ?? UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        if i.top < 20 { i.top = 24 }
+        return i
     }
 }
 
-// MARK: top bar
-
-struct TopBar: View {
-    @EnvironmentObject var model: AppModel
+struct CameraBody: View {
+    let size: CGSize
+    let insets: UIEdgeInsets
     @EnvironmentObject var settings: AppSettings
-    @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button { model.showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38))
-                .accessibilityIdentifier("btn.settings")
-                .accessibilityLabel(L("a11y.settings"))
-            FlashButton()
-            if engine.macroSupported && engine.mode == .photo {
-                Button { model.feel.play(.slide); engine.setMacro(!engine.macroOn) } label: { Image(systemName: "camera.macro") }
-                    .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38, lit: engine.macroOn))
-                    .accessibilityIdentifier("btn.macro")
-                    .accessibilityLabel(L("macro"))
+        let w = size.width
+        let u = min(1.12, max(0.8, w / 402))
+        let topH = insets.top + 126 * u
+        let lowerH = 128 * u + 146 * u + max(8, insets.bottom * 0.45)
+        ZStack(alignment: .top) {
+            LeatherBody(theme: settings.theme)
+            VStack(spacing: 0) {
+                TopDeck(u: u, width: w, top: insets.top).frame(height: topH)
+                ChromeBar().frame(height: 5 * u)
+                ViewfinderWindow(u: u)
+                    .padding(.horizontal, 14 * u)
+                    .padding(.vertical, 9 * u)
+                    .frame(maxHeight: .infinity)
+                ChromeBar().frame(height: 5 * u)
+                VStack(spacing: 0) {
+                    LowerDeckTop(u: u, width: w)
+                    KnobRow(u: u, width: w)
+                }
+                .frame(height: lowerH, alignment: .top)
             }
-            Spacer(minLength: 4)
-            if engine.rawSupported && engine.mode == .photo {
-                RawChip()
-            }
-            ModeLeverView()
+            BodyEdges(u: u)
         }
-        .frame(height: 50)
-    }
-}
-
-struct FlashButton: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var settings: AppSettings
-    @EnvironmentObject var engine: CameraEngine
-
-    private var icon: String {
-        switch engine.flash {
-        case .on: return "bolt.fill"
-        case .auto: return "bolt.badge.automatic.fill"
-        default: return "bolt.slash"
-        }
-    }
-
-    var body: some View {
-        Button {
-            model.feel.play(.slide, intensity: 0.7)
-            engine.cycleFlash()
-        } label: { Image(systemName: icon) }
-            .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38, lit: engine.flash != .off))
-            .opacity(engine.flashAvailable ? 1 : 0.4)
-            .accessibilityIdentifier("btn.flash")
-            .accessibilityLabel(L("a11y.flash"))
-    }
-}
-
-struct RawChip: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var settings: AppSettings
-
-    var body: some View {
-        Button {
-            model.feel.play(.slide, intensity: 0.7)
-            settings.raw.toggle()
-        } label: {
-            Text(verbatim: "RAW")
-                .font(.system(size: 12, weight: .heavy, design: .rounded))
-                .foregroundStyle(settings.raw ? settings.theme.accentColor : settings.theme.ink)
-                .padding(.horizontal, 8)
-                .frame(height: 28)
-                .background(Capsule().fill(Color.black.opacity(settings.raw ? 0.55 : 0.12)))
-                .overlay(Capsule().strokeBorder(settings.theme.highlight, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("btn.raw")
-    }
-}
-
-struct ModeLeverView: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var settings: AppSettings
-    @EnvironmentObject var engine: CameraEngine
-
-    var body: some View {
-        HStack(spacing: 2) {
-            Text(verbatim: "A").font(.system(size: 13, weight: .black, design: .rounded))
-                .engraved(settings.theme, soft: engine.manual)
-            SceneHost(part: model.leverPart)
-                .frame(width: 58, height: 42)
-            Text(verbatim: "M").font(.system(size: 13, weight: .black, design: .rounded))
-                .engraved(settings.theme, soft: !engine.manual)
-        }
+        .frame(width: size.width, height: size.height)
         .environment(\.layoutDirection, .leftToRight)
-        .contentShape(Rectangle())
-        .onTapGesture { model.toggleManual() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(L("a11y.lever"))
-        .accessibilityValue(engine.manual ? L("mode.manual") : L("mode.auto"))
-        .accessibilityIdentifier("lever.mode")
-        .accessibilityAction { model.toggleManual() }
+    }
+}
+
+/// Chrome edges of the body on both sides.
+struct BodyEdges: View {
+    let u: CGFloat
+    var body: some View {
+        HStack {
+            ChromeBar(vertical: true).frame(width: 5 * u)
+            Spacer()
+            ChromeBar(vertical: true).frame(width: 5 * u)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }

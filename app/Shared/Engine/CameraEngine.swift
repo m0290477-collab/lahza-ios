@@ -37,6 +37,8 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published var manual = false
     @Published var readout = ExposureReadout()
     @Published var histogram = [Float](repeating: 0, count: 64)
+    /// Exposure error in stops for the light-meter needle (0 = correct, + = over).
+    @Published var meterEV: Float = 0
     @Published var isRecording = false
     @Published var recordSeconds = 0
     @Published var flash: AVCaptureDevice.FlashMode = .off
@@ -87,6 +89,14 @@ final class CameraEngine: NSObject, ObservableObject {
         super.init()
         processor.onHistogram = { [weak self] h in
             DispatchQueue.main.async { self?.histogram = h }
+        }
+        processor.onMeter = { [weak self] mean in
+            // display-referred mean vs. a mid-grey of ~0.45, in approximate stops
+            let ev = max(-3, min(3, 2.2 * log2(max(0.01, mean) / 0.45)))
+            DispatchQueue.main.async {
+                guard let self, ev.isFinite, abs(ev - self.meterEV) > 0.04 else { return }
+                self.meterEV = ev
+            }
         }
     }
 

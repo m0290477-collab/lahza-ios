@@ -3,21 +3,31 @@ import CoreHaptics
 import QuartzCore
 import UIKit
 
-/// Every control has its own haptic pattern and its own synthesized mechanical sound.
+/// Every control of the film camera has its own haptic pattern and its own synthesized mechanical sound.
 enum Feel: String, CaseIterable {
-    case dialTick, ringTick, turret, lever, shutterDown, shutterFire, recStart, recStop, slide, theme, endStop
+    case speedClick, focusTick, filterClick, setClick, lensClunk, toggle, leverRatchet, leverWind, leverReturn,
+         counterTick, shutterDown, shutterFire, shutterLocked, recStart, recStop, slide, dof, button, theme, endStop
 
     var soundFile: String {
         switch self {
-        case .dialTick: return "dial_tick"
-        case .ringTick: return "ring_tick"
-        case .turret: return "turret_clunk"
-        case .lever: return "lever_snap"
+        case .speedClick: return "speed_click"
+        case .focusTick: return "focus_tick"
+        case .filterClick: return "filter_click"
+        case .setClick: return "set_click"
+        case .lensClunk: return "lens_clunk"
+        case .toggle: return "toggle_flip"
+        case .leverRatchet: return "lever_ratchet"
+        case .leverWind: return "lever_wind"
+        case .leverReturn: return "lever_return"
+        case .counterTick: return "counter_tick"
         case .shutterDown: return "shutter_down"
         case .shutterFire: return "shutter_fire"
+        case .shutterLocked: return "shutter_locked"
         case .recStart: return "rec_start"
         case .recStop: return "rec_stop"
         case .slide: return "switch_slide"
+        case .dof: return "dof_lever"
+        case .button: return "button_click"
         case .theme: return "theme_swap"
         case .endStop: return "end_stop"
         }
@@ -26,15 +36,30 @@ enum Feel: String, CaseIterable {
     /// (time, intensity, sharpness, continuous duration or 0 for a transient)
     var events: [(Double, Float, Float, Double)] {
         switch self {
-        case .dialTick: return [(0, 0.8, 0.9, 0)]
-        case .ringTick: return [(0, 0.55, 0.55, 0)]
-        case .turret: return [(0, 0.55, 0.45, 0), (0.034, 1.0, 0.7, 0), (0.036, 0.35, 0.1, 0.05)]
-        case .lever: return [(0, 1.0, 0.95, 0), (0.004, 0.35, 0.25, 0.07)]
+        case .speedClick: return [(0, 0.85, 0.95, 0)]
+        case .focusTick: return [(0, 0.35, 0.25, 0), (0.002, 0.15, 0.05, 0.02)]
+        case .filterClick: return [(0, 0.75, 0.7, 0), (0.01, 0.2, 0.3, 0.03)]
+        case .setClick: return [(0, 0.6, 0.8, 0)]
+        case .lensClunk: return [(0, 0.5, 0.45, 0), (0.03, 1.0, 0.55, 0), (0.032, 0.35, 0.1, 0.05)]
+        case .toggle: return [(0, 0.2, 0.2, 0.016), (0.018, 1.0, 0.9, 0), (0.022, 0.3, 0.3, 0.05)]
+        case .leverRatchet: return [(0, 0.5, 1.0, 0)]
+        case .leverWind:
+            var e: [(Double, Float, Float, Double)] = []
+            var t = 0.0
+            for k in 0..<11 { e.append((t, 0.35 + 0.04 * Float(k), 1.0, 0)); t += 0.0125 + 0.0012 * Double(k) }
+            e.append((t + 0.004, 1.0, 0.5, 0))
+            e.append((t + 0.10, 0.6, 0.6, 0))
+            return e
+        case .leverReturn: return [(0, 0.2, 0.2, 0.04), (0.045, 0.8, 0.6, 0)]
+        case .counterTick: return [(0, 0.3, 1.0, 0)]
         case .shutterDown: return [(0, 0.45, 0.3, 0)]
-        case .shutterFire: return [(0, 1.0, 0.85, 0), (0.008, 0.45, 0.1, 0.035), (0.048, 0.75, 0.55, 0)]
+        case .shutterFire: return [(0, 1.0, 0.8, 0), (0.004, 0.6, 0.1, 0.03), (0.042, 0.7, 0.75, 0), (0.075, 0.85, 0.35, 0), (0.08, 0.3, 0.1, 0.05)]
+        case .shutterLocked: return [(0, 0.9, 0.05, 0), (0.01, 0.4, 0.0, 0.03)]
         case .recStart: return [(0, 0.9, 0.6, 0), (0.02, 0.3, 0.2, 0.08)]
         case .recStop: return [(0, 0.3, 0.2, 0.06), (0.05, 0.9, 0.6, 0)]
         case .slide: return [(0, 0.2, 0.15, 0.07), (0.07, 0.8, 0.8, 0)]
+        case .dof: return [(0, 0.7, 0.8, 0), (0.01, 0.25, 0.6, 0.06), (0.07, 0.5, 0.7, 0)]
+        case .button: return [(0, 0.55, 0.75, 0)]
         case .theme: return [(0, 0.2, 0.1, 0.12), (0.12, 1.0, 0.5, 0), (0.13, 0.4, 0.1, 0.06)]
         case .endStop: return [(0, 1.0, 0.05, 0), (0.01, 0.5, 0.0, 0.03)]
         }
@@ -67,7 +92,7 @@ final class Feedback {
 
     func play(_ f: Feel, intensity: Float = 1) {
         let now = CACurrentMediaTime()
-        if let last = lastPlay[f], now - last < 0.018 { return }
+        if let last = lastPlay[f], now - last < (f == .leverRatchet || f == .counterTick ? 0.012 : 0.018) { return }
         lastPlay[f] = now
         if hapticsOn { haptic(f, intensity: intensity) }
         if soundsOn && !muted { sound(f, volume: 0.35 + 0.65 * intensity) }
@@ -129,7 +154,7 @@ final class Feedback {
 
     private func fallback(_ f: Feel) {
         switch f {
-        case .shutterFire, .lever, .turret, .endStop: UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        case .shutterFire, .toggle, .lensClunk, .leverWind, .endStop, .shutterLocked: UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         default: UISelectionFeedbackGenerator().selectionChanged()
         }
     }
@@ -154,7 +179,7 @@ final class Feedback {
             }
         }
         guard let fmt = format else { return }
-        for _ in 0..<6 {
+        for _ in 0..<8 {
             let n = AVAudioPlayerNode()
             audio.attach(n)
             audio.connect(n, to: audio.mainMixerNode, format: fmt)

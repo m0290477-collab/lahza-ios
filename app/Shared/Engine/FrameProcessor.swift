@@ -17,6 +17,8 @@ final class FrameProcessor {
     var histogramOn = true
     var demoExposure: Float = 0
     var onHistogram: (([Float]) -> Void)?
+    /// Mean frame brightness (0...1, display-referred), for the analog light-meter needle.
+    var onMeter: ((Float) -> Void)?
 
     private var filter: CIFilter?
     private var frame = 0
@@ -44,7 +46,7 @@ final class FrameProcessor {
     /// Preview = looked frame + aids. Also feeds the histogram every few frames.
     func preview(from looked: CIImage) -> CIImage {
         frame &+= 1
-        if histogramOn && frame % 4 == 0 { measure(looked) }
+        if frame % 4 == 0 { measure(looked) }  // also feeds the light meter
         var out = looked
         if peaking { out = addPeaking(out) }
         if zebra { out = addZebra(out) }
@@ -113,6 +115,9 @@ final class FrameProcessor {
         }
         let norm = lum.map { min(1, sqrt($0 / peak)) }
         onHistogram?(norm)
+        var sum: Float = 0, weighted: Float = 0
+        for i in 0..<64 { sum += lum[i]; weighted += lum[i] * (Float(i) + 0.5) / 64 }
+        if sum > 0, weighted.isFinite { onMeter?(weighted / sum) }
     }
 
     /// Bakes the look into a captured still, keeping its metadata. Returns nil to keep the original.
