@@ -43,10 +43,12 @@ jobs:
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           echo "sim $DT $RT"
       - name: Build for testing
+        id: build
         run: |
+          mkdir -p out
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UDID" \
             -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 || {
-            echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -150; tail -40 /tmp/build.log | cut -c1-300; exit 1; }
+            echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -150; grep -E "error:" -A3 /tmp/build.log | head -400 > out/build_errors.txt; tail -40 /tmp/build.log | cut -c1-300; exit 1; }
           echo "build ok"; grep -c "warning:" /tmp/build.log || true
           mkdir -p out; grep -E "warning:" /tmp/build.log | sort -u | head -80 > out/warnings.txt || true
       - name: Screenshots
@@ -85,7 +87,7 @@ jobs:
           done
           ls out/shots
       - name: Intro recording
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -122,7 +124,7 @@ jobs:
           ls out/test_shots | head -40
           rm -rf out/tests.xcresult
       - name: Other sizes (SE, Pro Max)
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 30
         run: |
