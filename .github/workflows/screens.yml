@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lahza-screens
+  group: lahza-screens-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   screens:
@@ -118,7 +118,7 @@ jobs:
           ls out/test_shots | head -40
           rm -rf out/tests.xcresult
       - name: Other sizes (SE, Pro Max)
-        if: always()
+        if: always() && inputs.tests != 'no'
         continue-on-error: true
         timeout-minutes: 30
         run: |
