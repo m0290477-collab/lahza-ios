@@ -64,6 +64,9 @@ jobs:
             xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene "$scene" "$@"
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+            # a first frame can still be the white launch placeholder on a cold simulator: take it again
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
           }
           for lang in en ar; do
             shoot camera "$lang" none 8 --onboarded
@@ -73,7 +76,7 @@ jobs:
             shoot rec "$lang" rec 10 --onboarded -look tigris_night
             shoot looks "$lang" looks 8 --onboarded
             shoot settings "$lang" settings 8 --onboarded
-            shoot roll "$lang" roll 16 --onboarded
+            shoot roll "$lang" roll 20 --onboarded
             shoot tan "$lang" none 8 --onboarded -theme tan -look desert_gold
             shoot olive "$lang" none 8 --onboarded -theme olive -look palm_grove
             shoot onboarding "$lang" none 7 --no-onboard

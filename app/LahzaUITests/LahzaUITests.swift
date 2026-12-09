@@ -51,7 +51,7 @@ final class LahzaUITests: XCTestCase {
         let tip = el("lever.advance")
         XCTAssertTrue(tip.waitForExistence(timeout: 5), "missing lever.advance")
         let start = tip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: -72, dy: -134))
+        let end = start.withOffset(CGVector(dx: -66, dy: -150))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
         usleep(600_000)
     }

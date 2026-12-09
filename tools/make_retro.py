@@ -67,7 +67,7 @@ def env_studio(r):
 def env_axial(r):
     """Rotation-invariant studio (function of the angle from the view axis only): dark/bright rings."""
     a = np.arccos(np.clip(r[..., 2], -1, 1))
-    e = (0.03 + 0.36 * np.exp(-(a / 0.30) ** 2) + 2.2 * np.exp(-((a - 0.72) / 0.10) ** 2)
+    e = (0.03 + 0.46 * np.exp(-(a / 0.30) ** 2) + 2.2 * np.exp(-((a - 0.72) / 0.10) ** 2)
          + 0.9 * np.exp(-((a - 1.35) / 0.12) ** 2) + 0.25 * np.exp(-((a - 2.0) / 0.2) ** 2))
     return e[..., None] * np.array([1.0, 0.975, 0.94])
 
@@ -165,7 +165,7 @@ def leather_height(n, cells, seed):
 
 def make_leather():
     n = 768                     # 256 pt tile at 3x
-    h, edge = leather_height(n, 3400, 11)
+    h, edge = leather_height(n, 5200, 11)
     hy, hx = np.gradient(h * 9.0)
     # periodic gradient fix
     hx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 4.5
@@ -178,7 +178,7 @@ def make_leather():
     crease = np.clip(edge / 0.16, 0, 1) ** 0.8
     occl = 0.62 + 0.38 * crease
     themes = {
-        "black": (np.array([0.040, 0.038, 0.036]), 0.10),
+        "black": (np.array([0.030, 0.029, 0.027]), 0.09),
         "tan": (np.array([0.36, 0.19, 0.085]), 0.07),
         "olive": (np.array([0.150, 0.155, 0.085]), 0.08),
     }
@@ -219,8 +219,9 @@ def make_speed_dial():
     items = []
     for i, s in enumerate(SPEEDS):
         a = math.radians(-90 + i * SPEED_STEP_DEG)
-        rr = 0.66 * R
-        items.append((s, "BarlowCondensed-SemiBold", int(0.105 * n) if len(s) < 4 else int(0.092 * n),
+        rr = 0.655 * R
+        fs = {1: 0.105, 2: 0.105, 3: 0.090, 4: 0.074}[len(s)]
+        items.append((s, "BarlowCondensed-SemiBold", int(fs * n),
                       n / 2 + rr * math.cos(a), n / 2 + rr * math.sin(a), -math.degrees(a) - 90, "mm"))
     tm = text_mask(n, items)
     dots = np.zeros_like(rad)
@@ -280,12 +281,12 @@ def make_ring(name, out, inner_frac, label=None, knurled=False, teeth=110):
     if label:
         items = []
         txt = label
-        fnt_px = int(0.075 * n)
+        fnt_px = int(0.082 * n)
         rr = (inner_frac + 1) / 2 * R
-        span = 0.054 * len(txt) * 1.9  # radians spread
+        span = 0.058 * len(txt) * 1.9  # radians spread
         for i, ch in enumerate(txt):
             a = -math.pi / 2 - span / 2 + span * (i + 0.5) / len(txt)
-            items.append((ch, "BarlowCondensed-SemiBold", fnt_px, n / 2 + rr * math.cos(a), n / 2 + rr * math.sin(a),
+            items.append((ch, "BarlowCondensed-Bold", fnt_px, n / 2 + rr * math.cos(a), n / 2 + rr * math.sin(a),
                           -math.degrees(a) - 90, "mm"))
         tm = text_mask(n, items)
         h -= tm * 1.0

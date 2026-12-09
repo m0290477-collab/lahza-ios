@@ -8,8 +8,8 @@ struct LowerDeckTop: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DOFButton(u: u).position(x: 186 * u, y: 24 * u)
-            CineSwitch(u: u).position(x: 172 * u, y: 92 * u)
+            DOFButton(u: u).position(x: 194 * u, y: 24 * u)
+            CineSwitch(u: u).position(x: 184 * u, y: 96 * u)
             RecordLED(u: u).position(x: width - 30 * u, y: 20 * u)
             LightMeter(u: u).position(x: width - 124 * u, y: 74 * u)
             ModeToggle(u: u).position(x: width - 30 * u, y: 80 * u)
@@ -26,7 +26,7 @@ struct ShutterAssembly: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
-    static let rest: Double = 34          // lever at rest, degrees (clockwise from 3 o'clock)
+    static let rest: Double = 44          // lever at rest, degrees (clockwise from 3 o'clock)
     static let stroke: Double = 125       // full stroke (lever swings up and away)
 
     @State private var angle: Double = ShutterAssembly.rest

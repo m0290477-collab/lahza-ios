@@ -10,21 +10,26 @@ struct ViewfinderWindow: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        ZStack {
-            ChromeBezel(radius: 16 * u)
-            RoundedRectangle(cornerRadius: 11 * u, style: .continuous)
-                .fill(RetroColor.gasket)
-                .padding(6 * u)
-                .shadow(color: .black, radius: 0)
-            GeometryReader { g in
+        GeometryReader { g in
+            let inset = 10 * u
+            let aspect: CGFloat = engine.mode == .video ? 9.0 / 16.0 : 3.0 / 4.0
+            let pw = min(g.size.width - 2 * inset, (g.size.height - 2 * inset) * aspect)
+            let ph = pw / aspect
+            ZStack {
+                ChromeBezel(radius: 16 * u)
+                RoundedRectangle(cornerRadius: 11 * u, style: .continuous)
+                    .fill(RetroColor.gasket)
+                    .padding(6 * u)
                 ViewfinderView(u: u)
-                    .frame(width: g.size.width, height: g.size.height)
+                    .frame(width: pw, height: ph)
+                if model.showAids {
+                    VStack { Spacer(); AidsPanel(u: u).padding(.bottom, 16 * u) }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
-            .padding(9 * u)
-            if model.showAids {
-                VStack { Spacer(); AidsPanel(u: u).padding(.bottom, 16 * u) }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            .frame(width: pw + 2 * inset, height: ph + 2 * inset)
+            .position(x: g.size.width / 2, y: g.size.height / 2)
+            .animation(.spring(response: 0.4, dampingFraction: 0.82), value: engine.mode)
         }
     }
 }

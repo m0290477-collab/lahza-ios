@@ -11,7 +11,7 @@ struct TopDeck: View {
         let counter = 84 * u
         ZStack(alignment: .topLeading) {
             SpeedDial(size: dial)
-                .position(x: 16 * u + dial / 2, y: max(top - 6 * u, 30) + dial / 2)
+                .position(x: 16 * u + dial / 2, y: max(top - 10 * u, 28) + dial / 2)
             BrandPlate(u: u)
                 .position(x: (16 * u + dial + width - 16 * u - counter) / 2, y: top + 16 * u)
             TopButtons(u: u)

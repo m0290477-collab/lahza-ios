@@ -7,7 +7,7 @@ struct KnobRow: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LensBarrel(u: u).position(x: 22 * u, y: 70 * u)
+            LensBarrel(u: u).position(x: 30 * u, y: 66 * u)
             FocusKnob(u: u).position(x: 102 * u, y: 62 * u)
             FilterRing(u: u).position(x: width / 2 + 10 * u, y: 66 * u)
             SetKnob(u: u).position(x: width - 74 * u, y: 62 * u)
@@ -121,7 +121,7 @@ struct FilterRing: View {
             ZStack {
                 RoundShadow().frame(width: d * 1.1, height: d * 1.1).offset(y: d * 0.05)
                 ChromeArt(name: "ring_filter.png").frame(width: d, height: d)
-                RoundKnob(rotor: model.lookRotor, size: d * 0.70, degPerStep: 45, art: "knob_filter.png")
+                RoundKnob(rotor: model.lookRotor, size: d * 0.66, degPerStep: 45, art: "knob_filter.png")
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("dial.look")
                     .accessibilityLabel(L("a11y.dial"))
@@ -168,9 +168,12 @@ struct LensBarrel: View {
     @State private var lastY: CGFloat?
 
     var body: some View {
-        let w = 58 * u, h = 152 * u
-        BarrelBody(rotor: model.lensRotor, labels: lensLabels, width: w, height: h)
-            .frame(width: w, height: h)
+        let w = 50 * u, h = 128 * u
+        VStack(spacing: 5 * u) {
+            BarrelBody(rotor: model.lensRotor, labels: lensLabels, width: w, height: h)
+                .frame(width: w, height: h)
+            EngravedLabel(text: "LENS", size: 10 * u)
+        }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 3)
                 .onChanged { v in

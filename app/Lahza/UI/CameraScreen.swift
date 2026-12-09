@@ -35,6 +35,7 @@ struct CameraScreen: View {
         }
         .fullScreenCover(isPresented: $model.showRoll) {
             RollView()
+                .statusBarHidden(true)
                 .environmentObject(model)
                 .environmentObject(model.roll)
                 .environmentObject(settings)
@@ -59,7 +60,7 @@ struct CameraBody: View {
     var body: some View {
         let w = size.width
         let u = min(1.12, max(0.8, w / 402))
-        let topH = insets.top + 126 * u
+        let topH = insets.top + 140 * u
         let lowerH = 128 * u + 146 * u + max(8, insets.bottom * 0.45)
         ZStack(alignment: .top) {
             LeatherBody(theme: settings.theme)
@@ -77,7 +78,7 @@ struct CameraBody: View {
                 }
                 .frame(height: lowerH, alignment: .top)
             }
-            BodyEdges(u: u)
+            BodyEdges(u: u, lugY: (topH + 5 * u + size.height - lowerH - 5 * u) / 2)
         }
         .frame(width: size.width, height: size.height)
         .environment(\.layoutDirection, .leftToRight)
@@ -87,13 +88,35 @@ struct CameraBody: View {
 /// Chrome edges of the body on both sides.
 struct BodyEdges: View {
     let u: CGFloat
+    let lugY: CGFloat
     var body: some View {
-        HStack {
-            ChromeBar(vertical: true).frame(width: 5 * u)
-            Spacer()
-            ChromeBar(vertical: true).frame(width: 5 * u)
+        ZStack(alignment: .topLeading) {
+            HStack {
+                ChromeBar(vertical: true).frame(width: 5 * u)
+                Spacer()
+                ChromeBar(vertical: true).frame(width: 5 * u)
+            }
+            HStack {
+                StrapLug(u: u)
+                Spacer()
+                StrapLug(u: u).scaleEffect(x: -1, y: 1)
+            }
+            .offset(y: lugY - 17 * u)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+}
+
+/// Chrome strap lug on the side of the body, as on a real camera.
+struct StrapLug: View {
+    let u: CGFloat
+    var body: some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 4 * u).fill(LinearGradient(stops: ChromeGradient.stops, startPoint: .top, endPoint: .bottom))
+                .frame(width: 13 * u, height: 34 * u)
+            Capsule().fill(Color.black.opacity(0.75)).frame(width: 4 * u, height: 16 * u).offset(x: 6 * u)
+        }
+        .shadow(color: .black.opacity(0.6), radius: 2, x: 1, y: 2)
     }
 }
