@@ -7,12 +7,12 @@ struct KnobRow: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LensBarrel(u: u).position(x: 30 * u, y: 66 * u)
-            FocusKnob(u: u).position(x: 102 * u, y: 62 * u)
-            FilterRing(u: u).position(x: width / 2 + 10 * u, y: 66 * u)
-            SetKnob(u: u).position(x: width - 74 * u, y: 62 * u)
+            LensBarrel(u: u).position(x: 30 * u, y: 60 * u)
+            FocusKnob(u: u).position(x: 102 * u, y: 54 * u)
+            FilterRing(u: u).position(x: width / 2 + 10 * u, y: 60 * u)
+            SetKnob(u: u).position(x: width - 74 * u, y: 54 * u)
         }
-        .frame(width: width, height: 146 * u)
+        .frame(width: width, height: 136 * u)
     }
 }
 
@@ -116,7 +116,7 @@ struct FilterRing: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let d = 124 * u
+        let d = 118 * u
         VStack(spacing: 2 * u) {
             ZStack {
                 RoundShadow().frame(width: d * 1.1, height: d * 1.1).offset(y: d * 0.05)
@@ -168,7 +168,7 @@ struct LensBarrel: View {
     @State private var lastY: CGFloat?
 
     var body: some View {
-        let w = 50 * u, h = 128 * u
+        let w = 48 * u, h = 116 * u
         VStack(spacing: 5 * u) {
             BarrelBody(rotor: model.lensRotor, labels: lensLabels, width: w, height: h)
                 .frame(width: w, height: h)

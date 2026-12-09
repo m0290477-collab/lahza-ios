@@ -9,13 +9,13 @@ struct LowerDeckTop: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             DOFButton(u: u).position(x: 194 * u, y: 24 * u)
-            CineSwitch(u: u).position(x: 184 * u, y: 96 * u)
+            CineSwitch(u: u).position(x: 184 * u, y: 92 * u)
             RecordLED(u: u).position(x: width - 30 * u, y: 20 * u)
-            LightMeter(u: u).position(x: width - 124 * u, y: 74 * u)
-            ModeToggle(u: u).position(x: width - 30 * u, y: 80 * u)
-            ShutterAssembly(u: u).position(x: 72 * u, y: 70 * u)
+            LightMeter(u: u).position(x: width - 124 * u, y: 70 * u)
+            ModeToggle(u: u).position(x: width - 30 * u, y: 76 * u)
+            ShutterAssembly(u: u).position(x: 72 * u, y: 66 * u)
         }
-        .frame(width: width, height: 128 * u)
+        .frame(width: width, height: 122 * u)
     }
 }
 

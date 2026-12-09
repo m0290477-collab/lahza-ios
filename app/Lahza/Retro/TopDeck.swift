@@ -7,7 +7,7 @@ struct TopDeck: View {
     let top: CGFloat
 
     var body: some View {
-        let dial = 136 * u
+        let dial = 130 * u
         let counter = 84 * u
         ZStack(alignment: .topLeading) {
             SpeedDial(size: dial)

@@ -154,9 +154,12 @@ struct DataStrip: View {
             if engine.isRecording {
                 RecordTime(seconds: engine.recordSeconds, u: u)
             }
-            field("SHUTTER", CameraEngine.label(.shutter, r.shutter), id: "readout.shutter", param: nil)
+            let compact = engine.mode == .video
+            field(compact ? "" : "SHUTTER", CameraEngine.label(.shutter, r.shutter), id: "readout.shutter", param: nil)
             field("ASA", CameraEngine.label(.iso, Double(r.iso)), id: "chip.iso", param: .iso)
-            field("TEMP", CameraEngine.label(.wb, Double(r.kelvin)), id: "chip.wb", param: .wb)
+            if !compact {
+                field("TEMP", CameraEngine.label(.wb, Double(r.kelvin)), id: "chip.wb", param: .wb)
+            }
             field("EV", CameraEngine.label(.ev, Double(r.bias)), id: "chip.ev", param: .ev)
             if engine.rawEnabled && engine.mode == .photo {
                 Text(verbatim: "RAW").font(Engrave.font(12 * u, .bold)).foregroundStyle(RetroColor.amber)
@@ -173,7 +176,7 @@ struct DataStrip: View {
     private func field(_ label: String, _ value: String, id: String, param: ManualParam?) -> some View {
         let active = param != nil && engine.manual && model.setParam == param
         return HStack(spacing: 3 * u) {
-            Text(verbatim: label).font(Engrave.font(12 * u, .medium)).foregroundStyle(Color.white.opacity(0.72))
+            if !label.isEmpty { Text(verbatim: label).font(Engrave.font(12 * u, .medium)).foregroundStyle(Color.white.opacity(0.72)) }
             Text(verbatim: value).font(Engrave.font(13.5 * u, .bold)).foregroundStyle(active ? RetroColor.amber : Color.white)
         }
         .contentShape(Rectangle())

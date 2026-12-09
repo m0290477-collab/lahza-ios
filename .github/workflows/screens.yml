@@ -64,9 +64,13 @@ jobs:
             xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene "$scene" "$@"
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
-            # a first frame can still be the white launch placeholder on a cold simulator: take it again
-            sleep 3
-            xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+            # a cold simulator can still show the blank launch placeholder: retake while the PNG is tiny
+            for k in 1 2 3; do
+              sz=$(stat -f%z "out/shots/${name}_${lang}.png" 2>/dev/null || echo 0)
+              [ "$sz" -gt 300000 ] && break
+              echo "retake ${name}_${lang} ($sz bytes)"; sleep 5
+              xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+            done
           }
           for lang in en ar; do
             shoot camera "$lang" none 8 --onboarded

@@ -60,8 +60,8 @@ struct CameraBody: View {
     var body: some View {
         let w = size.width
         let u = min(1.12, max(0.8, w / 402))
-        let topH = insets.top + 140 * u
-        let lowerH = 128 * u + 146 * u + max(8, insets.bottom * 0.45)
+        let topH = insets.top + 134 * u
+        let lowerH = 122 * u + 136 * u + max(10, insets.bottom * 0.85)
         ZStack(alignment: .top) {
             LeatherBody(theme: settings.theme)
             VStack(spacing: 0) {

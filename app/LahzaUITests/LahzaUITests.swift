@@ -140,6 +140,7 @@ final class LahzaUITests: XCTestCase {
     func testSheets() {
         launch()
         tap("btn.lookName")
+        if !el("looks.card.natural").waitForExistence(timeout: 4) { tap("btn.lookName") }
         shot("05_looks")
         tap("looks.card.tigris_night")
         tap("looks.card.silver60")

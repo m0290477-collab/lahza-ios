@@ -17,7 +17,7 @@ final class FrameProcessor {
     var histogramOn = true
     var demoExposure: Float = 0
     var onHistogram: (([Float]) -> Void)?
-    /// Mean frame brightness (0...1, display-referred), for the analog light-meter needle.
+    /// Mean frame brightness (0...1, linear light), for the analog light-meter needle.
     var onMeter: ((Float) -> Void)?
 
     private var filter: CIFilter?

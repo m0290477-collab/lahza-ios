@@ -91,8 +91,8 @@ final class CameraEngine: NSObject, ObservableObject {
             DispatchQueue.main.async { self?.histogram = h }
         }
         processor.onMeter = { [weak self] mean in
-            // display-referred mean vs. a typical well-exposed mean of ~0.36, in approximate stops
-            let ev = max(-3, min(3, 2.2 * log2(max(0.01, mean) / 0.36)))
+            // the histogram is measured in linear light: mean vs. 18% grey, in stops
+            let ev = max(-3, min(3, log2(max(0.005, mean) / 0.18)))
             DispatchQueue.main.async {
                 guard let self, ev.isFinite, abs(ev - self.meterEV) > 0.04 else { return }
                 self.meterEV = ev
