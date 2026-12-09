@@ -36,7 +36,7 @@ jobs:
           "$XG" generate --spec app/project.yml
       - name: Simulator
         run: |
-          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[-1])")
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];p=[x['identifier'] for x in d if x['name']=='iPhone 17 Pro'];print((p or c)[-1])")
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
           UDID=$(xcrun simctl create lahza "$DT" "$RT")
           echo "UDID=$UDID" >> $GITHUB_ENV
@@ -102,6 +102,46 @@ jobs:
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
           ls out/test_shots | head -40
           rm -rf out/tests.xcresult
+      - name: Other sizes (SE, Pro Max)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set +e
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          APP=$(find build/dd/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "Lahza.app" | head -1)
+          BID=com.irqus.lahza
+          mkdir -p out/sizes
+          for tag in se promax; do
+            DT=$(xcrun simctl list devicetypes -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devicetypes']; n=[x['name'] for x in d]
+          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
+          c=[x['identifier'] for w in want for x in d if x['name']==w]
+          print(c[0] if c else '')")
+            [ -z "$DT" ] && { echo "no device type for $tag"; continue; }
+            U=$(xcrun simctl create "lz-$tag" "$DT" "$RT") || { echo "create failed $tag"; continue; }
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+            echo "$tag $DT $U"
+            xcrun simctl install "$U" "$APP"
+            for lang in en ar; do
+              LOC=en_US; [ "$lang" = ar ] && LOC=ar_IQ
+              xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
+              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene none
+              sleep 9
+              xcrun simctl io "$U" screenshot "out/sizes/${tag}_camera_${lang}.png" > /dev/null 2>&1
+            done
+            xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
+            xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene rec -look tigris_night
+            sleep 11
+            xcrun simctl io "$U" screenshot "out/sizes/${tag}_rec_en.png" > /dev/null 2>&1
+            xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap \
+              test-without-building > /tmp/test_$tag.log 2>&1; echo "$tag layout exit $?" | tee -a out/sizes/layout.txt
+            grep -E "Test Case .*(passed|failed)|error:|overlaps|leaves the screen" /tmp/test_$tag.log | cut -c1-400 >> out/sizes/layout.txt
+            xcrun simctl shutdown "$U"
+          done
+          cat out/sizes/layout.txt; ls out/sizes
       - name: Crash logs
         if: always()
         run: |

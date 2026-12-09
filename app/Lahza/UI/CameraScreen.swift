@@ -59,29 +59,58 @@ struct CameraBody: View {
 
     var body: some View {
         let w = size.width
-        let u = min(1.12, max(0.8, w / 402))
-        let topH = insets.top + 134 * u
-        let lowerH = 122 * u + 136 * u + max(10, insets.bottom * 0.85)
+        let m = BodyMetrics(size: size, insets: insets)
+        let u = m.u
         ZStack(alignment: .top) {
             LeatherBody(theme: settings.theme)
             VStack(spacing: 0) {
-                TopDeck(u: u, width: w, top: insets.top).frame(height: topH)
+                TopDeck(m: m).frame(height: m.topH)
                 ChromeBar().frame(height: 5 * u)
                 ViewfinderWindow(u: u)
-                    .padding(.horizontal, 14 * u)
-                    .padding(.vertical, 9 * u)
+                    .padding(.horizontal, m.margin - 6 * u)
+                    .padding(.vertical, 6 * u)
                     .frame(maxHeight: .infinity)
                 ChromeBar().frame(height: 5 * u)
                 VStack(spacing: 0) {
-                    LowerDeckTop(u: u, width: w)
-                    KnobRow(u: u, width: w)
+                    LowerDeckTop(m: m)
+                    KnobRow(m: m)
                 }
-                .frame(height: lowerH, alignment: .top)
+                .frame(height: m.lowerH, alignment: .top)
             }
-            BodyEdges(u: u, lugY: (topH + 5 * u + size.height - lowerH - 5 * u) / 2)
+            BodyEdges(u: u, lugY: (m.topH + 5 * u + size.height - m.lowerH - 5 * u) / 2)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: w, height: size.height)
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// One layout grid for the whole body: a single scale `u` (from width and height, so an SE and a
+/// Pro Max both fit), one side margin for every deck, and fixed row heights.
+struct BodyMetrics {
+    let width: CGFloat
+    let top: CGFloat
+    let u: CGFloat
+    let margin: CGFloat
+    let dial: CGFloat
+    let counter: CGFloat
+    let dialTop: CGFloat
+    let topH: CGFloat
+    let rowA: CGFloat
+    let rowB: CGFloat
+    let lowerH: CGFloat
+
+    init(size: CGSize, insets: UIEdgeInsets) {
+        width = size.width
+        top = insets.top
+        u = min(1.12, max(0.76, min(size.width / 402, size.height / 874)))
+        margin = 18 * u
+        dial = 108 * u
+        counter = 74 * u
+        dialTop = max(insets.top - 10 * u, 10 * u)
+        topH = max(dialTop + dial, insets.top + 82 * u) + 8 * u
+        rowA = 100 * u
+        rowB = 128 * u
+        lowerH = rowA + rowB + max(6 * u, insets.bottom * 0.8)
     }
 }
 

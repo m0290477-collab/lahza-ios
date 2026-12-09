@@ -11,7 +11,7 @@ struct ViewfinderWindow: View {
 
     var body: some View {
         GeometryReader { g in
-            let inset = 10 * u
+            let inset = 8 * u
             let aspect: CGFloat = engine.mode == .video ? 9.0 / 16.0 : 3.0 / 4.0
             let pw = min(g.size.width - 2 * inset, (g.size.height - 2 * inset) * aspect)
             let ph = pw / aspect
@@ -19,7 +19,7 @@ struct ViewfinderWindow: View {
                 ChromeBezel(radius: 16 * u)
                 RoundedRectangle(cornerRadius: 11 * u, style: .continuous)
                     .fill(RetroColor.gasket)
-                    .padding(6 * u)
+                    .padding(5 * u)
                 ViewfinderView(u: u)
                     .frame(width: pw, height: ph)
                 if model.showAids {
@@ -131,7 +131,6 @@ struct ViewfinderLayers: View {
                 HStack(alignment: .bottom) {
                     if settings.histogram { HistogramView(bins: engine.histogram, u: u) }
                     Spacer()
-                    LookBadge(u: u)
                 }
             }
             .padding(8 * u)
@@ -150,7 +149,7 @@ struct DataStrip: View {
 
     var body: some View {
         let r = engine.readout
-        HStack(spacing: 10 * u) {
+        HStack(spacing: 9 * u) {
             if engine.isRecording {
                 RecordTime(seconds: engine.recordSeconds, u: u)
             }
@@ -168,16 +167,17 @@ struct DataStrip: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.horizontal, 10 * u)
-        .frame(height: 24 * u)
-        .background(Capsule().fill(Color.black.opacity(0.42)))
+        .frame(height: 22 * u)
+        .background(Capsule().fill(Color.black.opacity(0.5)))
+        .padding(.horizontal, 6 * u)
         .environment(\.layoutDirection, .leftToRight)
     }
 
     private func field(_ label: String, _ value: String, id: String, param: ManualParam?) -> some View {
-        let active = param != nil && engine.manual && model.setParam == param
+        let active = param != nil && model.currentSetParam == param
         return HStack(spacing: 3 * u) {
-            if !label.isEmpty { Text(verbatim: label).font(Engrave.font(12 * u, .medium)).foregroundStyle(Color.white.opacity(0.72)) }
-            Text(verbatim: value).font(Engrave.font(13.5 * u, .bold)).foregroundStyle(active ? RetroColor.amber : Color.white)
+            if !label.isEmpty { Text(verbatim: label).font(Engrave.font(10.5 * u, .medium)).foregroundStyle(Color.white.opacity(0.6)) }
+            Text(verbatim: value).font(Engrave.font(13 * u, .bold)).monospacedDigit().foregroundStyle(active ? RetroColor.amber : Color.white)
         }
         .contentShape(Rectangle())
         .onTapGesture { if let p = param { model.selectSetParam(p) } }
@@ -202,19 +202,6 @@ struct RecordTime: View {
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("vf.recording")
         .accessibilityLabel(L("a11y.recLamp"))
-    }
-}
-
-struct LookBadge: View {
-    let u: CGFloat
-    @EnvironmentObject var model: AppModel
-    var body: some View {
-        Text(verbatim: model.look.name)
-            .font(.system(size: 11 * u, weight: .semibold))
-            .foregroundStyle(Color.white.opacity(0.92))
-            .padding(.horizontal, 8 * u)
-            .frame(height: 21 * u)
-            .background(Capsule().fill(Color.black.opacity(0.45)))
     }
 }
 
@@ -254,7 +241,7 @@ struct GridOverlay: View {
                     p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y))
                 }
             }
-            .stroke(Color.white.opacity(0.28), lineWidth: 0.6)
+            .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
         }
         .allowsHitTesting(false)
     }

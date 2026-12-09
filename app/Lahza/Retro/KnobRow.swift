@@ -1,18 +1,28 @@
 import SwiftUI
 
-/// Lower plate, row 2: lens barrel at the body edge, FOCUS knob, FILTER/FILM ring (the looks), SET knob.
+/// Lower plate, row B (equal gaps, same side margin): lens barrel, FOCUS knob, FILTER · FILM ring
+/// (the looks), SET knob. Every knob carries its own readout in its centre: FOCUS shows AF or the
+/// manual focus position, SET shows the value it is setting; the ring's single look indicator is the
+/// name plate under it (tap it for the looks sheet).
 struct KnobRow: View {
-    let u: CGFloat
-    let width: CGFloat
+    let m: BodyMetrics
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            LensBarrel(u: u).position(x: 30 * u, y: 60 * u)
-            FocusKnob(u: u).position(x: 102 * u, y: 54 * u)
-            FilterRing(u: u).position(x: width / 2 + 10 * u, y: 60 * u)
-            SetKnob(u: u).position(x: width - 74 * u, y: 54 * u)
+        let u = m.u
+        let ring = FilterRing.diameter(u)
+        let knob = FocusKnob.diameter(u)
+        HStack(alignment: .top, spacing: 0) {
+            LensBarrel(u: u).padding(.top, max(0, (ring - knob) / 2 + knob - LensBarrel.height(u)))
+            Spacer(minLength: 6 * u)
+            FocusKnob(u: u).padding(.top, (ring - knob) / 2)
+            Spacer(minLength: 6 * u)
+            FilterRing(u: u)
+            Spacer(minLength: 6 * u)
+            SetKnob(u: u).padding(.top, (ring - knob) / 2)
         }
-        .frame(width: width, height: 136 * u)
+        .padding(.horizontal, m.margin)
+        .padding(.top, 2 * u)
+        .frame(width: m.width, height: m.rowB, alignment: .top)
     }
 }
 
@@ -23,17 +33,25 @@ struct FocusKnob: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
+    static func diameter(_ u: CGFloat) -> CGFloat { 68 * u }
+
     var body: some View {
-        let d = 74 * u
-        VStack(spacing: 6 * u) {
-            RoundKnob(rotor: model.focusRotor, size: d, degPerStep: 15)
+        let d = Self.diameter(u)
+        VStack(spacing: 7 * u) {
+            RoundKnob(rotor: model.focusRotor, size: d, degPerStep: 15, readout: { i in focusText(i) }, u: u)
                 .accessibilityElement(children: .ignore)
                 .accessibilityIdentifier("knob.focus")
                 .accessibilityLabel(L("a11y.focus"))
-                .accessibilityValue(CameraEngine.label(.focus, AppModel.focusStops[model.focusRotor.index]))
+                .accessibilityValue(engine.manual ? focusText(model.focusRotor.index) : L("mode.auto"))
                 .accessibilityAddTraits(.isButton)
-            EngravedLabel(text: engine.manual ? "FOCUS" : "FOCUS · AF", size: 10 * u)
+            EngravedLabel(text: "FOCUS", size: 10 * u)
         }
+    }
+
+    /// AF while the camera focuses itself; the focus scale position (near 0 … ∞) once turned.
+    private func focusText(_ i: Int) -> String {
+        guard engine.manual else { return "AF" }
+        return AppModel.focusStops.indices.contains(i) ? CameraEngine.label(.focus, AppModel.focusStops[i]) : "AF"
     }
 }
 
@@ -43,20 +61,20 @@ struct SetKnob: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let d = 74 * u
-        VStack(spacing: 6 * u) {
-            RoundKnob(rotor: model.setRotor, size: d, degPerStep: 14)
+        let d = FocusKnob.diameter(u)
+        VStack(spacing: 4 * u) {
+            RoundKnob(rotor: model.setRotor, size: d, degPerStep: 14, readout: { i in setText(i) }, u: u)
                 .accessibilityElement(children: .ignore)
                 .accessibilityIdentifier("knob.set")
                 .accessibilityLabel(L("a11y.set"))
-                .accessibilityValue(currentLabel)
+                .accessibilityValue(setText(model.setRotor.index))
                 .accessibilityAddTraits(.isButton)
             SetParamPicker(u: u)
         }
     }
 
-    private var currentLabel: String {
-        let v = model.setValues, i = model.setRotor.index
+    private func setText(_ i: Int) -> String {
+        let v = model.setValues
         return v.indices.contains(i) ? CameraEngine.label(model.currentSetParam, v[i]) : ""
     }
 }
@@ -68,7 +86,7 @@ struct SetParamPicker: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        HStack(spacing: 5 * u) {
+        HStack(spacing: 4 * u) {
             item(.iso, "ASA")
             item(.wb, "TEMP")
             item(.ev, "EV")
@@ -80,7 +98,7 @@ struct SetParamPicker: View {
         let on = model.currentSetParam == p
         return EngravedLabel(text: t, size: 10 * u, color: on ? RetroColor.amber : nil)
             .padding(.vertical, 3 * u)
-            .padding(.horizontal, 1 * u)
+            .padding(.horizontal, 2 * u)
             .background(Color.black.opacity(0.001))
             .contentShape(Rectangle())
             .onTapGesture { model.selectSetParam(p) }
@@ -97,12 +115,29 @@ struct RoundKnob: View {
     let size: CGFloat
     let degPerStep: Double
     var art = "knob_ribbed.png"
+    /// Value shown in the (non-turning) centre cap for the current detent, if any. Evaluated here so it
+    /// follows the rotor as it turns.
+    var readout: ((Int) -> String)? = nil
+    var u: CGFloat = 1
 
     var body: some View {
+        let text = readout?(rotor.index) ?? ""
         ZStack {
             RoundShadow().frame(width: size * 1.16, height: size * 1.16).offset(y: size * 0.06)
             RotorArt(rotor: rotor, name: art, degPerStep: degPerStep)
             ChromeSheen(strength: 0.8).frame(width: size, height: size)
+            if !text.isEmpty {
+                Text(verbatim: text)
+                    .font(Engrave.font(13 * u, .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(RetroColor.amber)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: size * 0.48, height: size * 0.3)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .environment(\.layoutDirection, .leftToRight)
+                    .allowsHitTesting(false)
+            }
         }
         .frame(width: size, height: size)
         .rotary(rotor, degPerStep: degPerStep, size: size)
@@ -115,9 +150,11 @@ struct FilterRing: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
+    static func diameter(_ u: CGFloat) -> CGFloat { 104 * u }
+
     var body: some View {
-        let d = 118 * u
-        VStack(spacing: 2 * u) {
+        let d = Self.diameter(u)
+        VStack(spacing: 3 * u) {
             ZStack {
                 RoundShadow().frame(width: d * 1.1, height: d * 1.1).offset(y: d * 0.05)
                 ChromeArt(name: "ring_filter.png").frame(width: d, height: d)
@@ -127,10 +164,6 @@ struct FilterRing: View {
                     .accessibilityLabel(L("a11y.dial"))
                     .accessibilityValue(model.look.name)
                     .accessibilityAddTraits(.isButton)
-                Text(verbatim: model.look.code)
-                    .font(Engrave.font(11 * u, .bold))
-                    .foregroundStyle(RetroColor.amber.opacity(0.9))
-                    .allowsHitTesting(false)
             }
             .frame(width: d, height: d)
             LookCaption(u: u)
@@ -148,9 +181,10 @@ struct LookCaption: View {
                 ControlCaption(text: model.look.name, size: 11.5 * u)
                 Image(systemName: "chevron.up").font(.system(size: 7 * u, weight: .bold)).opacity(0.55)
             }
-            .padding(.horizontal, 8 * u)
-            .frame(height: 20 * u)
-            .background(Capsule().fill(Color.black.opacity(0.28)))
+            .padding(.horizontal, 10 * u)
+            .frame(height: 21 * u)
+            .frame(maxWidth: 128 * u)
+            .background(Capsule().fill(Color.black.opacity(0.32)))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("btn.lookName")
@@ -167,9 +201,11 @@ struct LensBarrel: View {
     @EnvironmentObject var engine: CameraEngine
     @State private var lastY: CGFloat?
 
+    static func height(_ u: CGFloat) -> CGFloat { 84 * u }
+
     var body: some View {
-        let w = 48 * u, h = 116 * u
-        VStack(spacing: 5 * u) {
+        let w = 40 * u, h = Self.height(u)
+        VStack(spacing: 7 * u) {
             BarrelBody(rotor: model.lensRotor, labels: lensLabels, width: w, height: h)
                 .frame(width: w, height: h)
             EngravedLabel(text: "LENS", size: 10 * u)

@@ -1,25 +1,31 @@
 import SwiftUI
 
-/// Top plate: chrome shutter-speed dial, brand, small push buttons, mechanical frame counter.
+/// Top plate on one grid: chrome shutter-speed dial (left), mechanical frame counter (right), both on
+/// the same centre line and the same side margin; the brand and the push buttons share the column
+/// between them, buttons evenly spaced.
 struct TopDeck: View {
-    let u: CGFloat
-    let width: CGFloat
-    let top: CGFloat
+    let m: BodyMetrics
 
     var body: some View {
-        let dial = 130 * u
-        let counter = 84 * u
+        let u = m.u
+        let cy = m.dialTop + m.dial / 2
+        let gap = 12 * u
+        let colX0 = m.margin + m.dial + gap
+        let colX1 = m.width - m.margin - m.counter - gap
+        let colW = max(60, colX1 - colX0)
         ZStack(alignment: .topLeading) {
-            SpeedDial(size: dial)
-                .position(x: 16 * u + dial / 2, y: max(top - 10 * u, 28) + dial / 2)
-            BrandPlate(u: u)
-                .position(x: (16 * u + dial + width - 16 * u - counter) / 2, y: top + 16 * u)
-            TopButtons(u: u)
-                .position(x: (16 * u + dial + width - 16 * u - counter) / 2, y: top + 66 * u)
-            FrameCounter(size: counter, u: u)
-                .position(x: width - 18 * u - counter / 2, y: top + 30 * u)
+            SpeedDial(size: m.dial)
+                .position(x: m.margin + m.dial / 2, y: cy)
+            FrameCounter(size: m.counter, u: u)
+                .position(x: m.width - m.margin - m.counter / 2, y: cy + 6 * u)
+            VStack(spacing: 10 * u) {
+                BrandPlate(u: u)
+                TopButtons(u: u, width: colW)
+            }
+            .frame(width: colW)
+            .position(x: colX0 + colW / 2, y: m.top + 50 * u)
         }
-        .frame(width: width)
+        .frame(width: m.width)
     }
 }
 
@@ -99,30 +105,33 @@ struct BrandPlate: View {
 
 struct TopButtons: View {
     let u: CGFloat
+    let width: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
-    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        HStack(alignment: .top, spacing: 4 * u) {
+        HStack(alignment: .top, spacing: 0) {
             PushButton(u: u, caption: "FLASH", id: "btn.flash", a11y: L("a11y.flash"), lit: engine.flash != .off,
                        dim: !engine.flashAvailable || engine.mode == .video) {
-                engine.cycleFlash()
+                if engine.flashAvailable && engine.mode == .photo { engine.cycleFlash() } else { model.feel.play(.endStop) }
             } label: { Image(systemName: flashIcon) }
+                .frame(maxWidth: .infinity)
             if engine.macroSupported && engine.mode == .photo {
                 PushButton(u: u, caption: "MACRO", id: "btn.macro", a11y: L("macro"), lit: engine.macroOn) {
                     engine.setMacro(!engine.macroOn)
                 } label: { Image(systemName: "camera.macro") }
+                    .frame(maxWidth: .infinity)
             }
-            if engine.rawSupported && engine.mode == .photo {
-                PushButton(u: u, caption: "RAW", id: "btn.raw", a11y: "RAW", lit: settings.raw) {
-                    settings.raw.toggle()
-                } label: { Text(verbatim: "R").font(Engrave.font(13 * u, .bold)) }
-            }
+            PushButton(u: u, caption: "AIDS", id: "btn.dof", a11y: L("a11y.aids"), lit: model.showAids, feel: .dof) {
+                model.toggleAids()
+            } label: { Image(systemName: "viewfinder") }
+                .frame(maxWidth: .infinity)
             PushButton(u: u, caption: "MENU", id: "btn.settings", a11y: L("a11y.settings")) {
                 model.showSettings = true
             } label: { Image(systemName: "line.3.horizontal") }
+                .frame(maxWidth: .infinity)
         }
+        .frame(width: width)
     }
 
     private var flashIcon: String {
@@ -141,20 +150,21 @@ struct PushButton<Label: View>: View {
     let a11y: String
     var lit = false
     var dim = false
+    var feel: Feel = .button
     let action: () -> Void
     @ViewBuilder var label: Label
 
     var body: some View {
-        VStack(spacing: 2 * u) {
+        VStack(spacing: 3 * u) {
             Button(action: action) { label }
-                .buttonStyle(ChromeButtonStyle(size: 31 * u, lit: lit))
+                .buttonStyle(ChromeButtonStyle(size: 32 * u, lit: lit, feel: feel))
                 .opacity(dim ? 0.55 : 1)
                 .accessibilityIdentifier(id)
                 .accessibilityLabel(a11y)
                 .accessibilityValue(lit ? L("a11y.on") : L("a11y.off"))
-            EngravedLabel(text: caption, size: 7.5 * u)
+            EngravedLabel(text: caption, size: 8 * u)
         }
-        .frame(width: 34 * u)
+        .frame(width: 40 * u)
     }
 }
 
@@ -166,25 +176,26 @@ struct FrameCounter: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 3 * u) {
+        VStack(spacing: 4 * u) {
             ZStack {
                 RoundShadow().frame(width: size * 1.12, height: size * 1.12).offset(y: size * 0.05)
-                Circle().fill(RetroColor.cream).frame(width: size * 0.82, height: size * 0.82)
+                // the window behind the bezel: black, with a cream number drum lit like a cylinder
+                Circle().fill(RetroColor.gasket).frame(width: size * 0.8, height: size * 0.8)
+                RoundedRectangle(cornerRadius: size * 0.03, style: .continuous)
+                    .fill(LinearGradient(stops: [
+                        .init(color: Color(red: 0.55, green: 0.52, blue: 0.46), location: 0),
+                        .init(color: RetroColor.cream, location: 0.3),
+                        .init(color: RetroColor.cream, location: 0.62),
+                        .init(color: Color(red: 0.50, green: 0.47, blue: 0.42), location: 1),
+                    ], startPoint: .top, endPoint: .bottom))
+                    .frame(width: size * 0.36, height: size * 0.36)
                 CounterDigits(value: model.frameCount, size: size)
-                Triangle().fill(Color.black.opacity(0.85))
-                    .frame(width: size * 0.07, height: size * 0.09)
-                    .rotationEffect(.degrees(90))
-                    .offset(x: size * 0.235)
-                RoundedRectangle(cornerRadius: size * 0.05)
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.38), .clear, Color.black.opacity(0.18)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: size * 0.40, height: size * 0.33)
                 ChromeArt(name: "counter_bezel.png")
-                ChromeSheen(strength: 0.6).frame(width: size * 0.9, height: size * 0.9)
+                ChromeSheen(strength: 0.5).frame(width: size * 0.9, height: size * 0.9)
                     .mask(Art.view("counter_bezel.png").resizable())
             }
             .frame(width: size, height: size)
-            EngravedLabel(text: "FRAME", size: 7.5 * u)
+            EngravedLabel(text: "FRAME", size: 8 * u)
         }
         .background(Color.black.opacity(0.001))
         .contentShape(Rectangle())
@@ -207,12 +218,12 @@ struct CounterDigits: View {
 
     var body: some View {
         Text(verbatim: String(format: "%02d", value))
-            .font(Engrave.font(size * 0.27, .bold))
+            .font(Engrave.font(size * 0.25, .bold))
             .monospacedDigit()
             .foregroundStyle(Color(white: 0.08))
             .contentTransition(.numericText(value: Double(value)))
             .environment(\.layoutDirection, .leftToRight)
-            .frame(width: size * 0.40, height: size * 0.33)
+            .frame(width: size * 0.36, height: size * 0.36)
             .clipped()
     }
 }

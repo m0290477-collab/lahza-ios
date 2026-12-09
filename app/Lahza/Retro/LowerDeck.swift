@@ -1,21 +1,25 @@
 import SwiftUI
 
-/// Lower plate, row 1: film-advance lever around the shutter release, depth-of-field button, PHOTO/CINE
-/// switch, record LED, amber light meter and the AUTO/MAN toggle.
+/// Lower plate, row A (one row, equal gaps, same side margin as the rest of the body): shutter release
+/// with its film-advance lever (the lever rests level, in its own reserved space), amber light meter,
+/// PHOTO/CINE switch (with the REC lamp) and AUTO/MAN switch.
 struct LowerDeckTop: View {
-    let u: CGFloat
-    let width: CGFloat
+    let m: BodyMetrics
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            DOFButton(u: u).position(x: 194 * u, y: 24 * u)
-            CineSwitch(u: u).position(x: 184 * u, y: 92 * u)
-            RecordLED(u: u).position(x: width - 30 * u, y: 20 * u)
-            LightMeter(u: u).position(x: width - 124 * u, y: 70 * u)
-            ModeToggle(u: u).position(x: width - 30 * u, y: 76 * u)
-            ShutterAssembly(u: u).position(x: 72 * u, y: 66 * u)
+        let u = m.u
+        HStack(alignment: .center, spacing: 0) {
+            ShutterAssembly(u: u)
+                .frame(width: ShutterAssembly.footprint(u), alignment: .leading)
+            Spacer(minLength: 8 * u)
+            LightMeter(u: u)
+            Spacer(minLength: 8 * u)
+            CineToggle(u: u)
+            Spacer(minLength: 8 * u).frame(maxWidth: 16 * u)
+            ModeToggle(u: u)
         }
-        .frame(width: width, height: 122 * u)
+        .padding(.horizontal, m.margin)
+        .frame(width: m.width, height: m.rowA)
     }
 }
 
@@ -26,15 +30,20 @@ struct ShutterAssembly: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
-    static let rest: Double = 44          // lever at rest, degrees (clockwise from 3 o'clock)
-    static let stroke: Double = 125       // full stroke (lever swings up and away)
+    static let rest: Double = 4           // lever at rest, degrees (clockwise from 3 o'clock): lies level
+    static let stroke: Double = 115       // full stroke (lever swings up and away)
+    static func collar(_ u: CGFloat) -> CGFloat { 88 * u }
+    static func leverLength(_ u: CGFloat) -> CGFloat { 94 * u }
+    static let pivot: CGFloat = 60.0 / 330.0
+    /// Width the assembly needs at rest: collar half + the lever reaching out to its tip.
+    static func footprint(_ u: CGFloat) -> CGFloat { collar(u) / 2 + leverLength(u) * (1 - pivot) + 2 * u }
 
     @State private var angle: Double = ShutterAssembly.rest
     @State private var dragging = false
     @State private var lastRatchet: Double = 0
 
     var body: some View {
-        let collar = 112 * u
+        let collar = Self.collar(u)
         ZStack {
             lever
             RoundShadow().frame(width: collar * 1.1, height: collar * 1.1).offset(y: collar * 0.05)
@@ -48,12 +57,12 @@ struct ShutterAssembly: View {
     }
 
     private var lever: some View {
-        let len = 116 * u, thick = len * 120 / 330
-        let pivot = 60.0 / 330.0
+        let len = Self.leverLength(u), thick = len * 120 / 330
+        let pivot = Self.pivot
         return ZStack {
             ChromeArt(name: "lever_arm.png").frame(width: len, height: thick)
             Circle().fill(Color.white.opacity(0.001))
-                .frame(width: 50 * u, height: 50 * u)
+                .frame(width: 44 * u, height: 44 * u)
                 .offset(x: len * (1 - pivot) - len / 2 - 6 * u)
                 .gesture(leverDrag)
                 .accessibilityElement()
@@ -72,9 +81,9 @@ struct ShutterAssembly: View {
     private var leverDrag: some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .named("shutterAsm"))
             .onChanged { v in
-                let c = CGPoint(x: 56 * u, y: 56 * u)
+                let c = CGPoint(x: Self.collar(u) / 2, y: Self.collar(u) / 2)
                 var a = screenAngle(v.location, c) * 180 / .pi
-                if a > Self.rest + 60 { a -= 360 }
+                if a > Self.rest + 120 { a -= 360 }
                 let clamped = max(Self.rest - Self.stroke, min(Self.rest, a))
                 if !dragging { dragging = true; lastRatchet = Self.rest }
                 // a pawl clicks every 11 degrees of forward travel
@@ -120,7 +129,7 @@ struct ShutterCap: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let d = 74 * u
+        let d = 60 * u
         let down = model.shutterDown
         ZStack {
             Circle().fill(Color.black.opacity(0.75)).frame(width: d * 0.98, height: d * 0.98)
@@ -154,70 +163,32 @@ struct ShutterCap: View {
     }
 }
 
-// MARK: depth-of-field button (opens the viewfinder aids)
+// MARK: PHOTO / CINE switch (same chrome toggle plate as AUTO/MAN) with the REC lamp
 
-struct DOFButton: View {
-    let u: CGFloat
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        HStack(spacing: 6 * u) {
-            Button { model.toggleAids() } label: { Circle().fill(Color.clear) }
-                .buttonStyle(ChromeButtonStyle(size: 30 * u, lit: model.showAids, feel: .dof))
-                .accessibilityIdentifier("btn.dof")
-                .accessibilityLabel(L("a11y.aids"))
-            VStack(alignment: .leading, spacing: 0) {
-                EngravedLabel(text: "DEPTH OF FIELD", size: 8.5 * u)
-                EngravedLabel(text: "PREVIEW · AIDS", size: 8.5 * u)
-            }
-        }
-        .fixedSize()
-    }
-}
-
-// MARK: PHOTO / CINE slide switch
-
-struct CineSwitch: View {
+struct CineToggle: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
         let video = engine.mode == .video
-        let w = 70 * u, h = 22 * u
-        VStack(spacing: 3 * u) {
-            ZStack(alignment: video ? .trailing : .leading) {
-                Capsule().fill(RetroColor.gasket)
-                    .overlay(Capsule().strokeBorder(LinearGradient(stops: ChromeGradient.stops, startPoint: .top, endPoint: .bottom),
-                                                    lineWidth: 2 * u))
-                    .shadow(color: .black.opacity(0.6), radius: 1.5, y: 1)
-                Art.view("toggle_bat.png").resizable()
-                    .frame(width: 30 * u, height: 18 * u)
-                    .padding(.horizontal, 3 * u)
-                    .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
-            }
-            .frame(width: w, height: h)
-            HStack {
-                EngravedLabel(text: "PHOTO", size: 8 * u, color: video ? nil : RetroColor.amber)
-                Spacer()
-                EngravedLabel(text: "CINE", size: 8 * u, color: video ? RetroColor.recRed : nil)
-            }
-            .frame(width: w)
-        }
-        .animation(.interpolatingSpring(stiffness: 420, damping: 22), value: video)
-        .contentShape(Rectangle())
-        .onTapGesture { model.setMode(video ? .photo : .video) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("switch.capture")
-        .accessibilityLabel(L("a11y.capture"))
-        .accessibilityValue(video ? L("mode.video") : L("mode.photo"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { model.setMode(video ? .photo : .video) }
+        TogglePlate(u: u, upLabel: "PHOTO", downLabel: "CINE", down: video, downColor: RetroColor.recRed, lamp: true)
+            .onTapGesture { model.setMode(video ? .photo : .video) }
+            .gesture(DragGesture(minimumDistance: 6).onEnded { v in
+                if v.translation.height > 6 && !video { model.setMode(.video) }
+                if v.translation.height < -6 && video { model.setMode(.photo) }
+            })
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("switch.capture")
+            .accessibilityLabel(L("a11y.capture"))
+            .accessibilityValue(video ? L("mode.video") : L("mode.photo"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.setMode(video ? .photo : .video) }
+            .overlay(alignment: .bottom) { RecordLED(u: u).offset(y: 11 * u) }
     }
 }
 
-// MARK: record LED (a battery-check style lamp)
-
+/// Small lamp under the CINE switch: dark when idle, pulses red while recording.
 struct RecordLED: View {
     let u: CGFloat
     @EnvironmentObject var engine: CameraEngine
@@ -225,26 +196,57 @@ struct RecordLED: View {
 
     var body: some View {
         let on = engine.isRecording
-        HStack(spacing: 5 * u) {
-            EngravedLabel(text: "REC", size: 8.5 * u)
-            ZStack {
-                Art.view("button_small.png").resizable().frame(width: 20 * u, height: 20 * u)
-                Circle()
-                    .fill(RadialGradient(colors: on ? [Color(red: 1, green: 0.55, blue: 0.45), RetroColor.recRed, Color(red: 0.4, green: 0.02, blue: 0.02)]
-                                              : [Color(red: 0.45, green: 0.12, blue: 0.08), Color(red: 0.16, green: 0.03, blue: 0.02)],
-                                         center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: 6 * u))
-                    .frame(width: 11 * u, height: 11 * u)
-                    .shadow(color: on ? RetroColor.recRed.opacity(pulse ? 1 : 0.5) : .clear, radius: on ? 7 * u : 0)
-                    .opacity(on ? (pulse ? 1 : 0.65) : 1)
+        Circle()
+            .fill(RadialGradient(colors: on ? [Color(red: 1, green: 0.55, blue: 0.45), RetroColor.recRed, Color(red: 0.4, green: 0.02, blue: 0.02)]
+                                      : [Color(red: 0.40, green: 0.11, blue: 0.08), Color(red: 0.14, green: 0.03, blue: 0.02)],
+                                 center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: 4 * u))
+            .frame(width: 7 * u, height: 7 * u)
+            .overlay(Circle().strokeBorder(Color.black.opacity(0.6), lineWidth: 0.8))
+            .shadow(color: on ? RetroColor.recRed.opacity(pulse ? 1 : 0.4) : .clear, radius: on ? 6 * u : 0)
+            .opacity(on ? (pulse ? 1 : 0.7) : 1)
+            .onChange(of: on) { _, v in
+                if v { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } } else { pulse = false }
             }
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("led.rec")
+            .accessibilityLabel(L("a11y.recLamp"))
+            .accessibilityValue(on ? L("a11y.on") : L("a11y.off"))
+    }
+}
+
+/// Chrome toggle plate with an engraved label at each end and a bat that flips between them.
+struct TogglePlate: View {
+    let u: CGFloat
+    let upLabel: String
+    let downLabel: String
+    let down: Bool
+    var downColor: Color = RetroColor.engraveRed
+    var lamp = false
+
+    var body: some View {
+        let w = 34 * u, h = w * 2
+        ZStack {
+            ChromeArt(name: "toggle_plate.png").frame(width: w, height: h)
+            VStack {
+                Text(verbatim: upLabel).font(Engrave.font(8 * u, .bold))
+                    .foregroundStyle(down ? Color(white: 0.3) : RetroColor.engraveRed)
+                Spacer()
+                Text(verbatim: downLabel).font(Engrave.font(8 * u, .bold))
+                    .foregroundStyle(down ? downColor : Color(white: 0.3))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.vertical, 4.5 * u)
+            .frame(width: w - 4 * u, height: h)
+            Art.view("toggle_bat.png").resizable()
+                .frame(width: 22 * u, height: 17 * u)
+                .shadow(color: .black.opacity(0.6), radius: 2, y: 2)
+                .offset(y: down ? 11 * u : -11 * u)
+                .animation(.interpolatingSpring(stiffness: 520, damping: 20), value: down)
         }
-        .onChange(of: on) { _, v in
-            if v { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } } else { pulse = false }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("led.rec")
-        .accessibilityLabel(L("a11y.recLamp"))
-        .accessibilityValue(on ? L("a11y.on") : L("a11y.off"))
+        .frame(width: w, height: h)
+        .contentShape(Rectangle())
     }
 }
 
@@ -255,7 +257,7 @@ struct LightMeter: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let w = 134 * u, h = w * 210 / 420
+        let w = 118 * u, h = w * 210 / 420
         ZStack {
             MeterFace(ev: engine.meterEV, width: w * 0.885, height: h * 0.79)
             ChromeArt(name: "meter_frame.png").frame(width: w, height: h)
@@ -302,35 +304,18 @@ struct ModeToggle: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let w = 38 * u, h = w * 2
         let man = engine.manual
-        ZStack {
-            ChromeArt(name: "toggle_plate.png").frame(width: w, height: h)
-            VStack {
-                Text(verbatim: "AUTO").font(Engrave.font(8.5 * u, .bold)).foregroundStyle(man ? Color(white: 0.25) : RetroColor.engraveRed)
-                Spacer()
-                Text(verbatim: "MAN").font(Engrave.font(8.5 * u, .bold)).foregroundStyle(man ? RetroColor.engraveRed : Color(white: 0.25))
-            }
-            .padding(.vertical, 5 * u)
-            .frame(height: h)
-            Art.view("toggle_bat.png").resizable()
-                .frame(width: 24 * u, height: 19 * u)
-                .shadow(color: .black.opacity(0.6), radius: 2, y: 2)
-                .offset(y: man ? 13 * u : -13 * u)
-                .animation(.interpolatingSpring(stiffness: 520, damping: 20), value: man)
-        }
-        .frame(width: w, height: h)
-        .contentShape(Rectangle())
-        .onTapGesture { model.toggleManual() }
-        .gesture(DragGesture(minimumDistance: 6).onEnded { v in
-            if v.translation.height > 6 && !man { model.setManualMode(true, sound: true) }
-            if v.translation.height < -6 && man { model.setManualMode(false, sound: true) }
-        })
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(L("a11y.lever"))
-        .accessibilityValue(man ? L("mode.manual") : L("mode.auto"))
-        .accessibilityIdentifier("lever.mode")
-        .accessibilityAction { model.toggleManual() }
+        TogglePlate(u: u, upLabel: "AUTO", downLabel: "MAN", down: man)
+            .onTapGesture { model.toggleManual() }
+            .gesture(DragGesture(minimumDistance: 6).onEnded { v in
+                if v.translation.height > 6 && !man { model.setManualMode(true, sound: true) }
+                if v.translation.height < -6 && man { model.setManualMode(false, sound: true) }
+            })
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L("a11y.lever"))
+            .accessibilityValue(man ? L("mode.manual") : L("mode.auto"))
+            .accessibilityIdentifier("lever.mode")
+            .accessibilityAction { model.toggleManual() }
     }
 }

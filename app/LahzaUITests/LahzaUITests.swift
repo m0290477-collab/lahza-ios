@@ -51,7 +51,7 @@ final class LahzaUITests: XCTestCase {
         let tip = el("lever.advance")
         XCTAssertTrue(tip.waitForExistence(timeout: 5), "missing lever.advance")
         let start = tip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: -66, dy: -150))
+        let end = start.withOffset(CGVector(dx: -100, dy: -110))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
         usleep(600_000)
     }
@@ -118,6 +118,37 @@ final class LahzaUITests: XCTestCase {
         if vf.waitForExistence(timeout: 3) { vf.tap() }
         XCTAssertTrue(el("meter.light").exists)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Build 5: every control sits inside the screen and no two controls overlap (any iPhone size).
+    func testLayoutNoOverlap() {
+        launch()
+        let ids = ["dial.shutter", "btn.flash", "btn.dof", "btn.settings", "btn.roll", "vf.preview",
+                   "btn.shutter", "meter.light", "switch.capture", "lever.mode",
+                   "turret.lens", "knob.focus", "dial.look", "knob.set", "btn.lookName"]
+        let screen = app.windows.firstMatch.frame
+        var frames: [(String, CGRect)] = []
+        for id in ids {
+            let e = el(id)
+            XCTAssertTrue(e.waitForExistence(timeout: 6), "missing \(id)")
+            guard e.exists else { continue }
+            let f = e.frame
+            XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(f), "\(id) leaves the screen: \(f) in \(screen)")
+            frames.append((id, f))
+        }
+        for i in 0..<frames.count {
+            for j in (i + 1)..<frames.count {
+                let a = frames[i].1.insetBy(dx: 1, dy: 1), b = frames[j].1.insetBy(dx: 1, dy: 1)
+                XCTAssertFalse(a.intersects(b), "\(frames[i].0) \(frames[i].1) overlaps \(frames[j].0) \(frames[j].1)")
+            }
+        }
+        var report = "screen \(screen)\n"
+        for (id, f) in frames { report += "\(id) \(f)\n" }
+        let a = XCTAttachment(string: report)
+        a.name = "layout_frames"
+        a.lifetime = .keepAlways
+        add(a)
+        shot("00_layout")
     }
 
     func testManualAdvance() {
