@@ -23,7 +23,7 @@ struct ViewfinderWindow: View {
                 ViewfinderView(u: u)
                     .frame(width: pw, height: ph)
                 if model.showAids {
-                    VStack { Spacer(); AidsPanel(u: u).padding(.bottom, 16 * u) }
+                    VStack { Spacer(); AidsPanel(u: u).padding(.bottom, 62 * u) }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }

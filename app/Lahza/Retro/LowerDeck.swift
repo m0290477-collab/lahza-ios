@@ -33,7 +33,7 @@ struct ShutterAssembly: View {
     static let rest: Double = 4           // lever at rest, degrees (clockwise from 3 o'clock): lies level
     static let stroke: Double = 115       // full stroke (lever swings up and away)
     static func collar(_ u: CGFloat) -> CGFloat { 88 * u }
-    static func leverLength(_ u: CGFloat) -> CGFloat { 94 * u }
+    static func leverLength(_ u: CGFloat) -> CGFloat { 108 * u }
     static let pivot: CGFloat = 60.0 / 330.0
     /// Width the assembly needs at rest: collar half + the lever reaching out to its tip.
     static func footprint(_ u: CGFloat) -> CGFloat { collar(u) / 2 + leverLength(u) * (1 - pivot) + 2 * u }
@@ -184,7 +184,7 @@ struct CineToggle: View {
             .accessibilityValue(video ? L("mode.video") : L("mode.photo"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.setMode(video ? .photo : .video) }
-            .overlay(alignment: .bottom) { RecordLED(u: u).offset(y: 11 * u) }
+            .overlay(alignment: .bottom) { RecordLED(u: u).offset(y: 13 * u) }
     }
 }
 
@@ -196,6 +196,7 @@ struct RecordLED: View {
 
     var body: some View {
         let on = engine.isRecording
+        HStack(spacing: 3 * u) {
         Circle()
             .fill(RadialGradient(colors: on ? [Color(red: 1, green: 0.55, blue: 0.45), RetroColor.recRed, Color(red: 0.4, green: 0.02, blue: 0.02)]
                                       : [Color(red: 0.40, green: 0.11, blue: 0.08), Color(red: 0.14, green: 0.03, blue: 0.02)],
@@ -204,6 +205,10 @@ struct RecordLED: View {
             .overlay(Circle().strokeBorder(Color.black.opacity(0.6), lineWidth: 0.8))
             .shadow(color: on ? RetroColor.recRed.opacity(pulse ? 1 : 0.4) : .clear, radius: on ? 6 * u : 0)
             .opacity(on ? (pulse ? 1 : 0.7) : 1)
+            Text(verbatim: "REC").font(Engrave.font(7 * u, .bold))
+                .foregroundStyle(on ? RetroColor.recRed : Color.white.opacity(0.55))
+        }
+            .fixedSize()
             .onChange(of: on) { _, v in
                 if v { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } } else { pulse = false }
             }

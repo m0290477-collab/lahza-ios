@@ -112,8 +112,9 @@ struct TopButtons: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             PushButton(u: u, caption: "FLASH", id: "btn.flash", a11y: L("a11y.flash"), lit: engine.flash != .off,
-                       dim: !engine.flashAvailable || engine.mode == .video) {
-                if engine.flashAvailable && engine.mode == .photo { engine.cycleFlash() } else { model.feel.play(.endStop) }
+                       dim: !engine.flashAvailable) {
+                // photo: off / auto / on; CINE: torch on / off
+                if engine.flashAvailable { engine.cycleFlash() } else { model.feel.play(.endStop) }
             } label: { Image(systemName: flashIcon) }
                 .frame(maxWidth: .infinity)
             if engine.macroSupported && engine.mode == .photo {

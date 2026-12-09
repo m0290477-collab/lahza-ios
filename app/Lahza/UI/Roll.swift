@@ -287,6 +287,7 @@ struct RollActions: View {
                     }
                     .frame(width: 46, height: 46)
                 }
+                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.button) })
                 .accessibilityIdentifier("roll.share")
                 Button { confirmDelete = true } label: { Image(systemName: "trash") }
                     .buttonStyle(ChromeButtonStyle(size: 46))

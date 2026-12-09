@@ -243,13 +243,15 @@ final class AppModel: ObservableObject {
 
     func setMode(_ m: CaptureMode) {
         guard m != engine.mode, !engine.isRecording else { return }
+        // leaving CINE with the torch on: switch the torch off first (it used to stay lit in PHOTO)
+        if engine.mode == .video && engine.flash == .on { engine.cycleFlash() }
         feel.play(.slide)
         engine.setMode(m)
         if m == .video { engine.flash = .off }
     }
 
+    /// The AIDS push button plays its own click on press (ChromeButtonStyle), so no second sound here.
     func toggleAids() {
-        feel.play(.dof)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) { showAids.toggle() }
     }
 
