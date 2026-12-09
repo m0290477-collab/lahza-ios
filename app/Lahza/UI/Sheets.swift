@@ -1,8 +1,7 @@
-import CoreImage
 import SwiftUI
 import UIKit
 
-// MARK: settings
+// MARK: settings (cream sheet)
 
 struct SettingsSheet: View {
     @EnvironmentObject var model: AppModel
@@ -12,17 +11,16 @@ struct SettingsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 SheetHeader(title: L("settings.title"), closeID: "settings.close") { model.showSettings = false }
-                ThemePanel()
-                AdvancePanel()
+                IntroPanel()
                 CapturePanel()
-                AidsSettingsPanel()
                 FeelPanel()
                 LockPanel()
                 AboutPanel()
             }
             .padding(18)
         }
-        .foregroundStyle(Color(white: 0.94))
+        .foregroundStyle(Clay.ink)
+        .environment(\.colorScheme, .light)
     }
 }
 
@@ -33,11 +31,27 @@ struct SheetHeader: View {
 
     var body: some View {
         HStack {
-            Text(verbatim: title).font(.system(size: 22, weight: .bold))
-                .shadow(color: .black.opacity(0.8), radius: 0, y: -0.8)
+            Text(verbatim: title).font(Clay.font(24, .heavy))
             Spacer()
-            ChromeIconButton(system: "xmark", id: closeID, a11y: L("a11y.close"), size: 34, action: close)
+            Button(action: close) { Image(systemName: "xmark") }
+                .buttonStyle(ClayButtonStyle(size: 40, tone: .coral, feel: .pop))
+                .accessibilityIdentifier(closeID)
+                .accessibilityLabel(L("a11y.close"))
         }
+    }
+}
+
+/// A soft white card on the cream sheet.
+struct CreamPanel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Clay.creamLight))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Clay.creamDeep.opacity(0.6), lineWidth: 1))
+            .shadow(color: Clay.shadow.opacity(0.12), radius: 6, y: 3)
     }
 }
 
@@ -45,57 +59,9 @@ struct PanelTitle: View {
     let key: String
     var body: some View {
         Text(verbatim: isArabicUI ? L(key) : L(key).uppercased())
-            .font(.system(size: 11, weight: .heavy))
-            .latinTracking(1.2)
-            .foregroundStyle(RetroColor.amber.opacity(0.85))
-    }
-}
-
-struct ThemePanel: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var settings: AppSettings
-
-    var body: some View {
-        EngravedPanel {
-            PanelTitle(key: "settings.material")
-            HStack(spacing: 12) {
-                ForEach(LeatherTheme.allCases) { t in
-                    ThemeSwatch(theme: t, selected: settings.theme == t) { model.setTheme(t) }
-                }
-            }
-            Text(verbatim: L("settings.material.note")).font(.footnote).opacity(0.7)
-        }
-    }
-}
-
-/// A leather sample in a chrome ring; the whole body behind the sheet changes live when tapped.
-struct ThemeSwatch: View {
-    let theme: LeatherTheme
-    let selected: Bool
-    let tap: () -> Void
-
-    var body: some View {
-        Button(action: tap) {
-            VStack(spacing: 7) {
-                ZStack {
-                    Circle().fill(theme.base)
-                    if let tile = Art.image(theme.texture) {
-                        Image(uiImage: tile).resizable(resizingMode: .tile).clipShape(Circle())
-                    }
-                    Circle().fill(RadialGradient(colors: [Color.white.opacity(0.18), .clear, Color.black.opacity(0.4)],
-                                                 center: UnitPoint(x: 0.3, y: 0.25), startRadius: 2, endRadius: 40))
-                    Circle().strokeBorder(LinearGradient(stops: ChromeGradient.stops, startPoint: .top, endPoint: .bottom), lineWidth: 3.5)
-                }
-                .frame(width: 60, height: 60)
-                .overlay(Circle().strokeBorder(selected ? RetroColor.amber : .clear, lineWidth: 2.5).padding(-6))
-                .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
-                Text(verbatim: theme.name).font(.system(size: 12, weight: .semibold))
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("theme.\(theme.rawValue)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+            .font(Clay.font(11, .heavy))
+            .latinTracking(1.1)
+            .foregroundStyle(Clay.coralDeep)
     }
 }
 
@@ -106,59 +72,59 @@ struct SettingToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { v in
-            Feedback.shared.play(.toggle, intensity: 0.6)
+            Feedback.shared.play(v ? .pop : .button, intensity: 0.7)
             isOn = v
         })) {
-            Text(verbatim: L(key)).font(.system(size: 15, weight: .medium))
+            Text(verbatim: L(key)).font(Clay.font(15, .semibold))
         }
-        .tint(RetroColor.amberDeep)
+        .tint(Clay.sky)
         .accessibilityIdentifier(id)
     }
 }
 
-struct AdvancePanel: View {
-    @EnvironmentObject var settings: AppSettings
+struct IntroPanel: View {
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
-        EngravedPanel {
-            PanelTitle(key: "settings.advance")
-            SettingToggle(key: "settings.advance.manual", isOn: $settings.manualAdvance, id: "toggle.advance")
-            Text(verbatim: L("settings.advance.note")).font(.footnote).opacity(0.7)
+        CreamPanel {
+            PanelTitle(key: "settings.intro")
+            Button {
+                Feedback.shared.play(.pop)
+                model.replayIntro()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                    Text(verbatim: L("settings.replay")).font(Clay.font(15, .heavy))
+                    Spacer()
+                    Image(systemName: "play.fill")
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(height: 46)
+                .background(ClayFill.coral(Capsule()))
+            }
+            .buttonStyle(SquishStyle())
+            .accessibilityIdentifier("settings.replay")
         }
     }
 }
 
 struct CapturePanel: View {
     @EnvironmentObject var settings: AppSettings
-    @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        EngravedPanel {
+        CreamPanel {
             PanelTitle(key: "settings.capture")
-            Picker(L("settings.format"), selection: $settings.heif) {
+            Picker(L("settings.format"), selection: Binding(get: { settings.heif }, set: { v in
+                Feedback.shared.play(.toggle, intensity: 0.6)
+                settings.heif = v
+            })) {
                 Text(verbatim: "HEIF").tag(true)
                 Text(verbatim: "JPEG").tag(false)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("picker.format")
-            if engine.rawSupported {
-                SettingToggle(key: "settings.raw", isOn: $settings.raw, id: "toggle.raw")
-            }
-            Text(verbatim: L("settings.raw.note")).font(.footnote).opacity(0.7)
-        }
-    }
-}
-
-struct AidsSettingsPanel: View {
-    @EnvironmentObject var settings: AppSettings
-
-    var body: some View {
-        EngravedPanel {
-            PanelTitle(key: "settings.viewfinder")
-            SettingToggle(key: "settings.histogram", isOn: $settings.histogram, id: "toggle.histogram")
-            SettingToggle(key: "settings.zebra", isOn: $settings.zebra, id: "toggle.zebra")
-            SettingToggle(key: "settings.peaking", isOn: $settings.peaking, id: "toggle.peaking")
-            SettingToggle(key: "settings.grid", isOn: $settings.grid, id: "toggle.grid")
+            Text(verbatim: L("settings.drawer.note")).font(.footnote).foregroundStyle(Clay.inkSoft)
         }
     }
 }
@@ -167,153 +133,38 @@ struct FeelPanel: View {
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        EngravedPanel {
+        CreamPanel {
             PanelTitle(key: "settings.feel")
             SettingToggle(key: "settings.sounds", isOn: $settings.sounds, id: "toggle.sounds")
             SettingToggle(key: "settings.haptics", isOn: $settings.haptics, id: "toggle.haptics")
-            Text(verbatim: L("settings.feel.note")).font(.footnote).opacity(0.7)
+            Text(verbatim: L("settings.feel.note")).font(.footnote).foregroundStyle(Clay.inkSoft)
         }
     }
 }
 
 struct LockPanel: View {
     var body: some View {
-        EngravedPanel {
+        CreamPanel {
             PanelTitle(key: "settings.lock")
-            Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).opacity(0.85)
+            Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
         }
     }
 }
 
 struct AboutPanel: View {
     var body: some View {
-        EngravedPanel {
+        CreamPanel {
             PanelTitle(key: "settings.privacy")
-            Text(verbatim: L("settings.privacy.note")).font(.system(size: 14)).opacity(0.85)
+            Text(verbatim: L("settings.privacy.note")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
             HStack(spacing: 16) {
                 Link(L("settings.privacyLink"), destination: URL(string: "https://irqus.com/lahza/privacy")!)
                 Link(L("settings.support"), destination: URL(string: "https://irqus.com/lahza/support")!)
             }
-            .font(.system(size: 14, weight: .semibold))
-            .tint(RetroColor.amber)
+            .font(Clay.font(14, .heavy))
+            .tint(Clay.skyDeep)
             Text(verbatim: "Lahza · لحظة  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                  + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")")
-                .font(.footnote).opacity(0.55)
+                .font(.footnote).foregroundStyle(Clay.inkSoft)
         }
-    }
-}
-
-// MARK: look picker (35 mm slide mounts)
-
-struct LookPickerSheet: View {
-    @EnvironmentObject var model: AppModel
-    @State private var thumbs: [String: UIImage] = [:]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SheetHeader(title: L("looks.title"), closeID: "looks.close") { model.showLooks = false }
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(Array(model.looks.enumerated()), id: \.element.id) { i, look in
-                            SlideMount(look: look, image: thumbs[look.id] ?? Art.image("look_\(look.id).jpg"),
-                                       selected: i == model.lookIndex) {
-                                model.selectLook(i, animated: true)
-                            }
-                            .id(look.id)
-                        }
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 6)
-                }
-                .onAppear { proxy.scrollTo(model.look.id, anchor: .center) }
-            }
-        }
-        .padding(18)
-        .foregroundStyle(Color(white: 0.94))
-        .onAppear(perform: renderLive)
-    }
-
-    /// With a real camera, re-render the looks from the live frame. The bundled swatches stay as the
-    /// fallback, and a render that comes out black (no frame yet) is thrown away.
-    private func renderLive() {
-        guard !model.engine.isDemo, let src = model.engine.lastThumb else { return }
-        let looks = model.looks
-        DispatchQueue.global(qos: .userInitiated).async {
-            let ctx = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
-            let base = CIImage(cgImage: src)
-            let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-            var out: [String: UIImage] = [:]
-            for l in looks {
-                let img = LookLibrary.shared.apply(base, lookID: l.id).cropped(to: base.extent)
-                guard let cg = ctx.createCGImage(img, from: base.extent, format: .RGBA8, colorSpace: cs) else { continue }
-                let ui = UIGraphicsImageRenderer(size: CGSize(width: cg.width, height: cg.height)).image { _ in
-                    UIImage(cgImage: cg).draw(at: .zero)
-                }
-                if Self.brightness(ui) > 0.02 { out[l.id] = ui }
-            }
-            DispatchQueue.main.async { thumbs = out }
-        }
-    }
-
-    static func brightness(_ img: UIImage) -> CGFloat {
-        let fmt = UIGraphicsImageRendererFormat()
-        fmt.scale = 1
-        let tiny = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: fmt).image { _ in
-            img.draw(in: CGRect(x: 0, y: 0, width: 4, height: 4))
-        }
-        guard let cg = tiny.cgImage, let data = cg.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return 0 }
-        var sum = 0
-        let n = CFDataGetLength(data)
-        for i in 0..<n where i % 4 != 3 { sum += Int(p[i]) }
-        return CGFloat(sum) / CGFloat(max(1, n * 3 / 4)) / 255
-    }
-}
-
-/// A look as a 35 mm slide in a cream card mount, printed with its number and name.
-struct SlideMount: View {
-    let look: Look
-    let image: UIImage?
-    let selected: Bool
-    let tap: () -> Void
-
-    var body: some View {
-        Button(action: tap) {
-            VStack(spacing: 7) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(LinearGradient(colors: [RetroColor.cream, Color(red: 0.84, green: 0.80, blue: 0.70)],
-                                             startPoint: .top, endPoint: .bottom))
-                    VStack(spacing: 6) {
-                        ZStack {
-                            Color.black
-                            if let img = image { Image(uiImage: img).resizable().scaledToFill() }
-                        }
-                        .frame(width: 96, height: 124)
-                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.black.opacity(0.5), lineWidth: 1))
-                        Text(verbatim: look.code + "  " + look.name)
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(Color(red: 0.18, green: 0.14, blue: 0.10))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(width: 104)
-                    }
-                    .padding(.top, 10)
-                    .padding(.bottom, 8)
-                }
-                .frame(width: 120, height: 168)
-                .shadow(color: .black.opacity(0.55), radius: 5, y: 3)
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(selected ? RetroColor.amber : .clear, lineWidth: 3).padding(-4))
-                .scaleEffect(selected ? 1.0 : 0.96)
-                Text(verbatim: look.note).font(.system(size: 10.5)).opacity(0.75).lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 120)
-            }
-        }
-        .buttonStyle(.plain)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selected)
-        .accessibilityIdentifier("looks.card.\(look.id)")
     }
 }

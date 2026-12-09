@@ -5,9 +5,8 @@ import UIKit
 final class AppSettings: ObservableObject {
     private let d = UserDefaults.standard
 
-    @Published var theme: LeatherTheme { didSet { d.set(theme.rawValue, forKey: "leather") } }
-    /// Off: the film winds itself after every shot (with the lever animation). On: wind it with the lever.
-    @Published var manualAdvance: Bool { didSet { d.set(manualAdvance, forKey: "manualAdvance") } }
+    /// Self-timer in seconds: 0 (off), 3 or 10.
+    @Published var timer: Int { didSet { d.set(timer, forKey: "timer") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var haptics: Bool { didSet { d.set(haptics, forKey: "haptics") } }
     @Published var zebra: Bool { didSet { d.set(zebra, forKey: "zebra") } }
@@ -25,9 +24,8 @@ final class AppSettings: ObservableObject {
         }
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": true, "grid": false,
-                              "heif": true, "zebra": false, "peaking": false, "raw": false, "manualAdvance": false])
-        theme = LeatherTheme.from(d.string(forKey: "leather"))
-        manualAdvance = d.bool(forKey: "manualAdvance")
+                              "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0])
+        timer = [0, 3, 10].contains(d.integer(forKey: "timer")) ? d.integer(forKey: "timer") : 0
         sounds = d.bool(forKey: "sounds")
         haptics = d.bool(forKey: "haptics")
         zebra = d.bool(forKey: "zebra")
@@ -40,8 +38,7 @@ final class AppSettings: ObservableObject {
         lookID = d.string(forKey: "lookID") ?? "natural"
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
-        if let t = LaunchArgs.value("-theme"), let th = LeatherTheme(rawValue: t) { theme = th }
-        if LaunchArgs.has("--manual-advance") { manualAdvance = true }
+        if let t = LaunchArgs.value("-timer"), let v = Int(t) { timer = v }
     }
 }
 

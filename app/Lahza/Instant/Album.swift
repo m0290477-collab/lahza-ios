@@ -1,0 +1,286 @@
+import AVKit
+import SwiftUI
+
+/// The album: prints pinned to a cream board, three across, each a little crooked. Tap one to open it.
+struct AlbumView: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var roll: RollStore
+    @State private var favoritesOnly = false
+    @State private var selected: RollItem?
+
+    private var items: [RollItem] { favoritesOnly ? roll.items.filter { $0.favorite } : roll.items }
+
+    var body: some View {
+        ZStack {
+            Clay.backdrop.ignoresSafeArea()
+            VStack(spacing: 0) {
+                AlbumHeader(favoritesOnly: $favoritesOnly, items: items) {
+                    model.feel.play(.pop)
+                    model.showRoll = false
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 10)
+                if items.isEmpty {
+                    AlbumEmpty()
+                } else {
+                    PinBoard(items: items) { it in
+                        model.feel.play(.printSlide)
+                        selected = it
+                    }
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 34, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.975, green: 0.93, blue: 0.84), Color(red: 0.95, green: 0.89, blue: 0.78)], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.7), lineWidth: 3))
+                    .shadow(color: Clay.shadow.opacity(0.25), radius: 18, y: 10)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+            )
+            if let s = selected {
+                PrintDetail(items: items, start: s) {
+                    model.feel.play(.pop)
+                    selected = nil
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: selected?.id)
+        .environment(\.colorScheme, .light)
+    }
+}
+
+struct AlbumHeader: View {
+    @Binding var favoritesOnly: Bool
+    let items: [RollItem]
+    let close: () -> Void
+    @EnvironmentObject var roll: RollStore
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: close) { Image(systemName: isArabicUI ? "chevron.right" : "chevron.left") }
+                .buttonStyle(ClayButtonStyle(size: 50, tone: .coral, feel: nil))
+                .accessibilityIdentifier("roll.close")
+                .accessibilityLabel(L("a11y.close"))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: L("roll.title")).font(Clay.font(20, .heavy)).foregroundStyle(Clay.ink)
+                Text(verbatim: String(format: L("roll.count"), items.count)).font(Clay.font(12, .semibold)).foregroundStyle(Clay.inkSoft)
+            }
+            Spacer()
+            Button {
+                favoritesOnly.toggle()
+            } label: { Image(systemName: favoritesOnly ? "heart.fill" : "heart") }
+                .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, lit: favoritesOnly, feel: .pop))
+                .accessibilityIdentifier("roll.filter")
+                .accessibilityLabel(favoritesOnly ? L("roll.favorites") : L("roll.all"))
+            if !items.isEmpty {
+                ShareLink(items: items.prefix(20).filter { !$0.isVideo }.map { roll.url($0) }) {
+                    ZStack {
+                        ClayFill.sky(Capsule())
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                    }
+                    .frame(width: 62, height: 44)
+                    .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
+                }
+                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
+                .accessibilityIdentifier("roll.shareAll")
+                .accessibilityLabel(L("roll.share"))
+            }
+        }
+        .frame(height: 64)
+    }
+}
+
+struct AlbumEmpty: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            PrintCard(image: nil, develop: 0, width: 120).rotationEffect(.degrees(-4)).shadow(color: Clay.shadow.opacity(0.25), radius: 8, y: 5)
+            Text(verbatim: L("roll.empty")).font(Clay.font(15, .semibold)).foregroundStyle(Clay.inkSoft).multilineTextAlignment(.center)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(30)
+    }
+}
+
+struct PinBoard: View {
+    let items: [RollItem]
+    let open: (RollItem) -> Void
+
+    var body: some View {
+        GeometryReader { g in
+            let cols = 3
+            let spacing: CGFloat = 10
+            let w = (g.size.width - 40 - spacing * CGFloat(cols - 1)) / CGFloat(cols)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: spacing), count: cols), spacing: 16) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                        PinnedPrint(item: it, index: i, width: w)
+                            .onTapGesture { open(it) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityIdentifier("roll.item.\(i)")
+                            .accessibilityLabel(L("a11y.frame") + " \(i + 1)")
+                            .accessibilityAddTraits(.isButton)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 40)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+struct PinnedPrint: View {
+    let item: RollItem
+    let index: Int
+    let width: CGFloat
+    @EnvironmentObject var roll: RollStore
+
+    var body: some View {
+        let tilt = [-4.0, 2.5, -1.5, 3.5, -3.0, 1.5, 4.0, -2.0, 2.0][index % 9]
+        let pin = index % 3 == 1 ? Clay.sky : Clay.coral
+        ZStack(alignment: .top) {
+            PrintCard(image: roll.thumbnail(item), develop: 1, width: width, isVideo: item.isVideo)
+                .shadow(color: Clay.shadow.opacity(0.28), radius: 4, x: 1, y: 4)
+                .overlay(alignment: .bottomTrailing) {
+                    if item.favorite {
+                        Image(systemName: "heart.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Clay.coral).padding(6)
+                    }
+                }
+            // push pin
+            ZStack {
+                Circle().fill(Color.black.opacity(0.2)).frame(width: 12, height: 12).offset(x: 1.5, y: 3).blur(radius: 1.5)
+                Circle().fill(RadialGradient(colors: [pin.opacity(0.7), pin], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 8))
+                    .frame(width: 14, height: 14)
+                Circle().fill(Color.white.opacity(0.7)).frame(width: 4, height: 4).offset(x: -2, y: -2)
+            }
+            .offset(y: -5)
+        }
+        .rotationEffect(.degrees(tilt))
+    }
+}
+
+/// One print, big, with favourite / share / delete. Swipe for the next one.
+struct PrintDetail: View {
+    let items: [RollItem]
+    let start: RollItem
+    let close: () -> Void
+    @EnvironmentObject var roll: RollStore
+    @State private var current: UUID?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        ZStack {
+            Clay.backdrop.ignoresSafeArea()
+            TabView(selection: $current) {
+                ForEach(items) { item in
+                    DetailPage(item: item).tag(Optional(item.id))
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            VStack {
+                HStack {
+                    Button(action: close) { Image(systemName: "xmark") }
+                        .buttonStyle(ClayButtonStyle(size: 46, tone: .coral, feel: nil))
+                        .accessibilityIdentifier("roll.detail.close")
+                        .accessibilityLabel(L("a11y.close"))
+                    Spacer()
+                    if let it = currentItem {
+                        Text(verbatim: LookLibrary.shared.look(at: LookLibrary.shared.index(of: it.lookID)).name)
+                            .font(Clay.font(13, .heavy)).foregroundStyle(Clay.ink)
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background(Capsule().fill(Clay.creamLight))
+                            .shadow(color: Clay.shadow.opacity(0.2), radius: 2, y: 2)
+                    }
+                }
+                Spacer()
+                DetailActions(item: currentItem, confirmDelete: $confirmDelete)
+            }
+            .padding(16)
+        }
+        .onAppear { current = start.id }
+        .confirmationDialog(L("roll.delete.confirm"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(L("roll.delete"), role: .destructive) { deleteCurrent() }
+                .accessibilityIdentifier("roll.delete.confirm")
+        } message: {
+            Text(verbatim: L("roll.delete.note"))
+        }
+    }
+
+    private var currentItem: RollItem? {
+        roll.items.first(where: { $0.id == current }) ?? roll.items.first(where: { $0.id == start.id })
+    }
+
+    private func deleteCurrent() {
+        guard let it = currentItem else { return }
+        Feedback.shared.play(.drawerClose)
+        let list = roll.items
+        let idx = list.firstIndex(where: { $0.id == it.id }) ?? 0
+        roll.delete(it.id)
+        let rest = roll.items
+        if rest.isEmpty { close(); return }
+        current = rest[min(idx, rest.count - 1)].id
+    }
+}
+
+struct DetailPage: View {
+    let item: RollItem
+    @EnvironmentObject var roll: RollStore
+
+    var body: some View {
+        GeometryReader { g in
+            Group {
+                if item.isVideo {
+                    VideoPlayer(player: AVPlayer(url: roll.url(item)))
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.vertical, 90)
+                        .padding(.horizontal, 16)
+                } else {
+                    let w = min(g.size.width - 48, (g.size.height - 200) / 1.45)
+                    PrintCard(image: roll.image(item), develop: 1, width: w)
+                        .rotationEffect(.degrees(-1.5))
+                        .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+    }
+}
+
+struct DetailActions: View {
+    let item: RollItem?
+    @Binding var confirmDelete: Bool
+    @EnvironmentObject var roll: RollStore
+
+    var body: some View {
+        HStack(spacing: 22) {
+            if let it = item {
+                Button { roll.toggleFavorite(it.id) } label: { Image(systemName: it.favorite ? "heart.fill" : "heart") }
+                    .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, lit: it.favorite, feel: .pop))
+                    .accessibilityIdentifier("roll.fav")
+                    .accessibilityLabel(L("roll.favorites"))
+                ShareLink(item: roll.url(it)) {
+                    ZStack {
+                        ClayFill.sky(Circle())
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                    }
+                    .frame(width: 62, height: 62)
+                    .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
+                }
+                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
+                .accessibilityIdentifier("roll.share")
+                .accessibilityLabel(L("roll.share"))
+                Button { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .buttonStyle(ClayButtonStyle(size: 54, tone: .coral, feel: .button))
+                    .accessibilityIdentifier("roll.delete")
+                    .accessibilityLabel(L("roll.delete"))
+            }
+        }
+        .padding(.horizontal, 22)
+        .frame(height: 78)
+        .background(Capsule().fill(Clay.creamLight.opacity(0.9)).shadow(color: Clay.shadow.opacity(0.2), radius: 8, y: 4))
+    }
+}

@@ -3,10 +3,14 @@ import CoreHaptics
 import QuartzCore
 import UIKit
 
-/// Every control of the film camera has its own haptic pattern and its own synthesized mechanical sound.
+/// Every control of the instant camera has its own haptic pattern and its own synthesized sound
+/// (the 20 mechanical ones from the film-camera builds plus the playful plastic set).
 enum Feel: String, CaseIterable {
     case speedClick, focusTick, filterClick, setClick, lensClunk, toggle, leverRatchet, leverWind, leverReturn,
          counterTick, shutterDown, shutterFire, shutterLocked, recStart, recStop, slide, dof, button, theme, endStop
+    // instant camera
+    case pop, snap, knob, clack, whirr, printSlide, drawerOpen, drawerClose, sparkle, flashPop, timerTick,
+         whoosh, chime, paint, lensPop
 
     var soundFile: String {
         switch self {
@@ -30,6 +34,21 @@ enum Feel: String, CaseIterable {
         case .button: return "button_click"
         case .theme: return "theme_swap"
         case .endStop: return "end_stop"
+        case .pop: return "pop"
+        case .snap: return "snap"
+        case .knob: return "knob_click"
+        case .clack: return "shutter_clack"
+        case .whirr: return "motor_whirr"
+        case .printSlide: return "print_slide"
+        case .drawerOpen: return "drawer_open"
+        case .drawerClose: return "drawer_close"
+        case .sparkle: return "sparkle"
+        case .flashPop: return "flash_pop"
+        case .timerTick: return "timer_tick"
+        case .whoosh: return "whoosh"
+        case .chime: return "chime"
+        case .paint: return "paint_sweep"
+        case .lensPop: return "lens_pop"
         }
     }
 
@@ -62,6 +81,25 @@ enum Feel: String, CaseIterable {
         case .button: return [(0, 0.55, 0.75, 0)]
         case .theme: return [(0, 0.2, 0.1, 0.12), (0.12, 1.0, 0.5, 0), (0.13, 0.4, 0.1, 0.06)]
         case .endStop: return [(0, 1.0, 0.05, 0), (0.01, 0.5, 0.0, 0.03)]
+        case .pop: return [(0, 0.7, 0.55, 0), (0.008, 0.25, 0.3, 0.03)]
+        case .snap: return [(0, 1.0, 0.75, 0), (0.006, 0.35, 0.3, 0.04), (0.05, 0.3, 0.6, 0)]
+        case .knob: return [(0, 0.55, 0.65, 0)]
+        case .clack: return [(0, 1.0, 0.7, 0), (0.004, 0.5, 0.15, 0.04), (0.05, 0.8, 0.5, 0), (0.07, 0.25, 0.2, 0.12)]
+        case .whirr:
+            var e: [(Double, Float, Float, Double)] = [(0, 0.25, 0.9, 1.0)]
+            for k in 0..<16 { e.append((0.05 + Double(k) * 0.06, 0.35, 1.0, 0)) }
+            e.append((1.0, 0.7, 0.5, 0))
+            return e
+        case .printSlide: return [(0, 0.2, 0.4, 0.4), (0.4, 0.5, 0.3, 0)]
+        case .drawerOpen: return [(0, 0.25, 0.3, 0.22), (0.24, 0.9, 0.7, 0)]
+        case .drawerClose: return [(0, 0.2, 0.3, 0.18), (0.2, 1.0, 0.3, 0), (0.21, 0.4, 0.1, 0.05)]
+        case .sparkle: return (0..<8).map { k in (Double(k) * 0.05, 0.3 + 0.05 * Float(k % 3), 1.0, 0) }
+        case .flashPop: return [(0, 0.15, 0.9, 0.3), (0.32, 1.0, 0.6, 0), (0.33, 0.4, 0.2, 0.08)]
+        case .timerTick: return [(0, 0.45, 0.8, 0)]
+        case .whoosh: return [(0, 0.15, 0.2, 0.3)]
+        case .chime: return [(0, 0.6, 0.9, 0), (0.14, 0.7, 1.0, 0)]
+        case .paint: return [(0, 0.12, 0.6, 0.8)]
+        case .lensPop: return [(0, 0.6, 0.6, 0)]
         }
     }
 }
@@ -82,6 +120,8 @@ final class Feedback {
     private var nextNode = 0
     private var lastPlay: [Feel: CFTimeInterval] = [:]
     private var prepared = false
+    /// Observer for every sound/haptic played (the intro logs its events for the demo recording).
+    var onPlay: ((Feel) -> Void)?
 
     func prepare() {
         guard !prepared else { return }
@@ -94,6 +134,7 @@ final class Feedback {
         let now = CACurrentMediaTime()
         if let last = lastPlay[f], now - last < (f == .leverRatchet || f == .counterTick ? 0.012 : 0.018) { return }
         lastPlay[f] = now
+        onPlay?(f)
         if hapticsOn { haptic(f, intensity: intensity) }
         if soundsOn && !muted { sound(f, volume: 0.35 + 0.65 * intensity) }
     }
@@ -154,7 +195,9 @@ final class Feedback {
 
     private func fallback(_ f: Feel) {
         switch f {
-        case .shutterFire, .toggle, .lensClunk, .leverWind, .endStop, .shutterLocked: UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        case .shutterFire, .toggle, .lensClunk, .leverWind, .endStop, .shutterLocked, .clack, .snap, .drawerClose, .flashPop:
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        case .pop, .drawerOpen, .printSlide, .whirr: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         default: UISelectionFeedbackGenerator().selectionChanged()
         }
     }
@@ -179,7 +222,7 @@ final class Feedback {
             }
         }
         guard let fmt = format else { return }
-        for _ in 0..<8 {
+        for _ in 0..<12 {
             let n = AVAudioPlayerNode()
             audio.attach(n)
             audio.connect(n, to: audio.mainMixerNode, format: fmt)

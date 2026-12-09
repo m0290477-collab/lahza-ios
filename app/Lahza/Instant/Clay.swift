@@ -1,0 +1,184 @@
+import SwiftUI
+import UIKit
+
+/// The instant camera's palette: coral-pink body, sky-blue parts, warm cream prints and backgrounds.
+enum Clay {
+    static let coral = Color(red: 0.937, green: 0.525, blue: 0.463)
+    static let coralLight = Color(red: 0.976, green: 0.660, blue: 0.598)
+    static let coralDeep = Color(red: 0.835, green: 0.400, blue: 0.345)
+    static let sky = Color(red: 0.553, green: 0.722, blue: 0.902)
+    static let skyLight = Color(red: 0.745, green: 0.851, blue: 0.965)
+    static let skyDeep = Color(red: 0.384, green: 0.565, blue: 0.788)
+    static let cream = Color(red: 0.973, green: 0.933, blue: 0.863)
+    static let creamLight = Color(red: 0.995, green: 0.978, blue: 0.945)
+    static let creamDeep = Color(red: 0.890, green: 0.820, blue: 0.710)
+    static let ink = Color(red: 0.31, green: 0.24, blue: 0.22)
+    static let inkSoft = Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.62)
+    static let glass = Color(red: 0.13, green: 0.15, blue: 0.20)
+    static let rec = Color(red: 0.93, green: 0.22, blue: 0.20)
+    static let shadow = Color(red: 0.45, green: 0.28, blue: 0.22)
+
+    /// Soft studio backdrop: warm cream at the top melting into pale sky blue.
+    static let backdrop = LinearGradient(stops: [
+        .init(color: Color(red: 0.985, green: 0.952, blue: 0.900), location: 0),
+        .init(color: Color(red: 0.965, green: 0.930, blue: 0.880), location: 0.45),
+        .init(color: Color(red: 0.860, green: 0.910, blue: 0.965), location: 1),
+    ], startPoint: .top, endPoint: .bottom)
+
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
+    }
+}
+
+/// A chunky plastic fill: a vertical gradient with a soft top highlight and a darker lower edge.
+struct ClayFill<S: InsettableShape>: View {
+    let shape: S
+    let light: Color
+    let base: Color
+    let deep: Color
+    var highlight: Double = 0.55
+
+    var body: some View {
+        ZStack {
+            shape.fill(LinearGradient(colors: [light, base, deep], startPoint: .top, endPoint: .bottom))
+            // top-left gloss
+            shape.inset(by: 1.5)
+                .stroke(LinearGradient(colors: [Color.white.opacity(highlight), Color.white.opacity(0)],
+                                       startPoint: .topLeading, endPoint: .center), lineWidth: 2.5)
+            // bottom rim shade
+            shape.inset(by: 1)
+                .stroke(LinearGradient(colors: [Color.black.opacity(0), deep.opacity(0.7)],
+                                       startPoint: .center, endPoint: .bottom), lineWidth: 2)
+        }
+    }
+}
+
+extension ClayFill {
+    static func coral(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.coralLight, base: Clay.coral, deep: Clay.coralDeep) }
+    static func sky(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.skyLight, base: Clay.sky, deep: Clay.skyDeep) }
+    static func cream(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.creamLight, base: Clay.cream, deep: Clay.creamDeep, highlight: 0.8) }
+}
+
+/// Round plastic push button (sky by default) that sinks when pressed, with its own sound + haptic.
+struct ClayButtonStyle: ButtonStyle {
+    var size: CGFloat
+    var tone: Tone = .sky
+    var lit = false
+    var feel: Feel? = .pop
+
+    enum Tone { case sky, coral, cream }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed
+        ZStack {
+            Circle().fill(Clay.shadow.opacity(0.28)).offset(y: down ? 1 : 3.5).blur(radius: 2.5)
+            fill
+            configuration.label
+                .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                .foregroundStyle(tone == .cream ? Clay.ink : Color.white)
+                .shadow(color: Color.black.opacity(0.18), radius: 0, y: 1)
+            if lit {
+                Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2).padding(2)
+            }
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(down ? 0.92 : 1)
+        .offset(y: down ? 1.5 : 0)
+        .animation(.spring(response: 0.18, dampingFraction: 0.55), value: down)
+        .onChange(of: down) { _, d in if d, let f = feel { Feedback.shared.play(f) } }
+    }
+
+    @ViewBuilder private var fill: some View {
+        switch tone {
+        case .sky: ClayFill.sky(Circle())
+        case .coral: ClayFill.coral(Circle())
+        case .cream: ClayFill.cream(Circle())
+        }
+    }
+}
+
+/// Sky-blue pill switch with a cream knob that slides (as on the camera body and in the drawer).
+struct PillSwitch: View {
+    let on: Bool
+    var width: CGFloat
+    var height: CGFloat
+    var onTone: Color = Clay.sky
+    var offTone: Color = Color(red: 0.80, green: 0.78, blue: 0.74)
+
+    var body: some View {
+        ZStack(alignment: on ? .trailing : .leading) {
+            Capsule().fill(LinearGradient(colors: [on ? onTone.opacity(0.85) : offTone.opacity(0.85), on ? onTone : offTone],
+                                          startPoint: .top, endPoint: .bottom))
+                .overlay(Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 1))
+                .overlay(Capsule().inset(by: 2).stroke(Color.black.opacity(0.10), lineWidth: 2).blur(radius: 1.5).offset(y: 1).clipShape(Capsule()))
+            ZStack {
+                ClayFill.cream(Circle())
+                Circle().strokeBorder(on ? Clay.skyDeep.opacity(0.6) : Color.black.opacity(0.12), lineWidth: 1.5)
+            }
+            .frame(width: height - 6, height: height - 6)
+            .padding(3)
+            .shadow(color: Clay.shadow.opacity(0.3), radius: 2, y: 1.5)
+        }
+        .frame(width: width, height: height)
+        .animation(.spring(response: 0.28, dampingFraction: 0.62), value: on)
+    }
+}
+
+/// A little starburst of strokes that pops around a lit part (like the sketch lines in the mockups).
+struct PopLines: View {
+    var color: Color = Color(red: 1.0, green: 0.80, blue: 0.40)
+    var count = 3
+    var spread: Double = 70
+    var length: CGFloat = 9
+
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = min(size.width, size.height) / 2
+            for k in 0..<count {
+                let a = (-90 - spread / 2 + spread * Double(k) / Double(max(1, count - 1))) * .pi / 180
+                var p = Path()
+                p.move(to: CGPoint(x: c.x + cos(a) * (r - length), y: c.y + sin(a) * (r - length)))
+                p.addLine(to: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r))
+                ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Bundled art loaded at @3x and cached (look swatches).
+enum Art {
+    private static var cache: [String: UIImage] = [:]
+
+    static func image(_ name: String) -> UIImage? {
+        if let i = cache[name] { return i }
+        let parts = name.split(separator: ".")
+        guard parts.count == 2, let url = Bundle.main.url(forResource: String(parts[0]), withExtension: String(parts[1])),
+              let raw = UIImage(contentsOfFile: url.path), let cg = raw.cgImage else { return nil }
+        let img = UIImage(cgImage: cg, scale: 3, orientation: .up)
+        cache[name] = img
+        return img
+    }
+
+    static func view(_ name: String) -> Image {
+        if let i = image(name) { return Image(uiImage: i) }
+        return Image(systemName: "circle.fill")
+    }
+}
+
+extension View {
+    /// Letter-spacing breaks Arabic joining, so tracking is only used for Latin scripts.
+    func latinTracking(_ t: CGFloat) -> some View { tracking(isArabicUI ? 0 : t) }
+}
+
+let isArabicUI: Bool = (Bundle.main.preferredLocalizations.first ?? "en").hasPrefix("ar")
+
+enum Insets {
+    static var current: UIEdgeInsets {
+        let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        var i = w?.safeAreaInsets ?? UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        if i.top < 20 { i.top = 20 }
+        return i
+    }
+}

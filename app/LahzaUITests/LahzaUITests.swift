@@ -1,7 +1,7 @@
 import XCTest
 
-/// Taps every control of the film-camera body in demo mode (simulator, bundled scene instead of a
-/// camera) and records screenshots.
+/// Taps every control of the instant camera in demo mode (simulator, bundled scene instead of a camera)
+/// and records screenshots.
 final class LahzaUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -10,8 +10,8 @@ final class LahzaUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launch(_ extra: [String] = [], lang: String = "en") {
-        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded",
+    private func launch(_ extra: [String] = [], lang: String = "en", onboarded: Bool = true) {
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", onboarded ? "--onboarded" : "--no-onboard",
                                "-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "ar" ? "ar_IQ" : "en_US"] + extra
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
@@ -36,7 +36,6 @@ final class LahzaUITests: XCTestCase {
         usleep(350_000)
     }
 
-    /// Controls that only exist on some hardware (macro, RAW).
     private func tapIfPresent(_ id: String) {
         let e = el(id)
         if e.waitForExistence(timeout: 2) { e.tap(); usleep(300_000) }
@@ -46,86 +45,97 @@ final class LahzaUITests: XCTestCase {
         (el(id).value as? String) ?? ""
     }
 
-    /// Pull the film-advance lever through its full stroke (tip swings up around the hub).
-    private func pullLever() {
-        let tip = el("lever.advance")
-        XCTAssertTrue(tip.waitForExistence(timeout: 5), "missing lever.advance")
-        let start = tip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: -100, dy: -110))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
-        usleep(600_000)
+    private func openDrawer() {
+        if !el("drawer.panel").exists { tap("drawer.handle") }
+        XCTAssertTrue(el("drawer.panel").waitForExistence(timeout: 4), "drawer did not open")
+        usleep(400_000)
+    }
+
+    private func closeDrawer() {
+        if el("drawer.panel").exists { tap("drawer.handle") }
+        usleep(500_000)
     }
 
     func testCameraControls() {
         launch()
         shot("01_camera")
-        // top deck
-        tap("dial.shutter")
-        tap("dial.shutter")
-        el("dial.shutter").swipeDown()
-        usleep(500_000)
+        // body
         tap("btn.flash")
         tap("btn.flash")
         tap("btn.flash")
-        tapIfPresent("btn.macro")
-        tapIfPresent("btn.macro")
-        tapIfPresent("btn.raw")
-        tapIfPresent("btn.raw")
-        // knobs and rings
-        tap("knob.focus")
-        el("knob.focus").swipeLeft()
+        tapIfPresent("toggle.flip")
+        tapIfPresent("toggle.flip")
         tap("dial.look")
         tap("dial.look")
         el("dial.look").swipeRight()
-        tap("knob.set")
-        el("knob.set").swipeUp()
-        tap("turret.lens")
-        el("turret.lens").swipeUp()
-        usleep(600_000)
-        // shutter + auto advance: the counter goes to 1
+        usleep(500_000)
+        tapIfPresent("vfchip.uw")
+        tapIfPresent("vfchip.w")
+        // shutter: flash, clack, the print comes out
         let before = Int(value("btn.roll")) ?? 0
         tap("btn.shutter")
-        sleep(2)
-        XCTAssertEqual(Int(value("btn.roll")), before + 1, "frame counter should advance after a shot")
-        shot("02_after_shot")
-        // lever by hand (decorative in auto mode, must not block)
-        pullLever()
-        tap("lever.advance")
-        // AUTO/MAN + SET parameters
-        tap("lever.mode")
-        for p in ["iso", "wb", "ev"] { tap("set.\(p)") }
-        for p in ["chip.iso", "chip.wb", "chip.ev"] { tap(p) }
-        el("knob.set").swipeDown()
-        tap("dial.shutter")
-        shot("03_manual")
-        tap("lever.mode")
-        // depth-of-field button opens the aids
-        tap("btn.dof")
+        XCTAssertTrue(el("print.out").waitForExistence(timeout: 4), "print should slide out after a shot")
+        sleep(1)
+        shot("02_print")
+        XCTAssertEqual(Int(value("btn.roll")), before + 1, "print counter should advance after a shot")
+        sleep(6)
+        // pro drawer: every pro control
+        openDrawer()
+        shot("03_drawer")
+        for k in ["knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev"] { tap(k) }
+        el("knob.iso").swipeUp()
+        el("knob.ev").swipeDown()
+        XCTAssertEqual(value("toggle.auto"), "MANUAL", "turning a manual knob switches to manual")
+        shot("04_manual")
+        tap("toggle.auto")
+        tap("look.tigris_night")
+        tap("look.silver60")
+        for a in ["aid.grid", "aid.histogram", "aid.zebra", "aid.peaking"] { tap(a) }
+        tapIfPresent("toggle.raw")
+        tapIfPresent("toggle.raw")
+        shot("05_aids")
         for a in ["aid.histogram", "aid.zebra", "aid.peaking", "aid.grid"] { tap(a) }
-        shot("03b_aids")
-        for a in ["aid.zebra", "aid.peaking", "aid.grid"] { tap(a) }
-        tap("btn.dof")
-        // cine: record state
+        tapIfPresent("lens.uw")
+        tapIfPresent("lens.w2")
+        tapIfPresent("lens.w")
+        tapIfPresent("btn.macro")
+        tapIfPresent("btn.macro")
+        tap("btn.timer")
+        tap("btn.timer")
+        tap("btn.timer")
+        XCTAssertEqual(value("btn.timer"), "Off")
+        // video
         tap("switch.capture")
+        closeDrawer()
         tap("btn.shutter")
         sleep(3)
         XCTAssertEqual(value("led.rec"), "On")
-        shot("04_recording")
+        shot("06_recording")
         tap("btn.shutter")
-        sleep(2)
+        sleep(3)
+        openDrawer()
         tap("switch.capture")
+        closeDrawer()
         let vf = el("vf.preview")
         if vf.waitForExistence(timeout: 3) { vf.tap() }
-        XCTAssertTrue(el("meter.light").exists)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// Build 5: every control sits inside the screen and no two controls overlap (any iPhone size).
+    /// Every control on the camera body sits inside the screen and no two overlap (any iPhone size).
     func testLayoutNoOverlap() {
         launch()
-        let ids = ["dial.shutter", "btn.flash", "btn.dof", "btn.settings", "btn.roll", "vf.preview",
-                   "btn.shutter", "meter.light", "switch.capture", "lever.mode",
-                   "turret.lens", "knob.focus", "dial.look", "knob.set", "btn.lookName"]
+        checkLayout(["btn.flash", "btn.settings", "led.rec", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
+                     "dial.look", "label.look", "slot.print", "drawer.handle"], name: "layout_camera")
+        shot("00_layout")
+        openDrawer()
+        var drawer = ["drawer.handle", "toggle.auto", "switch.capture", "knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev",
+                      "aid.grid", "aid.histogram", "aid.zebra", "aid.peaking", "btn.timer"]
+        for opt in ["toggle.raw", "lens.uw", "lens.w", "lens.w2", "lens.tele", "btn.macro"] where el(opt).exists { drawer.append(opt) }
+        checkLayout(drawer, name: "layout_drawer")
+        shot("00_layout_drawer")
+    }
+
+    private func checkLayout(_ ids: [String], name: String) {
         let screen = app.windows.firstMatch.frame
         var frames: [(String, CGRect)] = []
         for id in ids {
@@ -145,55 +155,41 @@ final class LahzaUITests: XCTestCase {
         var report = "screen \(screen)\n"
         for (id, f) in frames { report += "\(id) \(f)\n" }
         let a = XCTAttachment(string: report)
-        a.name = "layout_frames"
+        a.name = name
         a.lifetime = .keepAlways
         add(a)
-        shot("00_layout")
     }
 
-    func testManualAdvance() {
-        launch(["--manual-advance"])
+    func testSelfTimer() {
+        launch(["-timer", "3"])
         let start = Int(value("btn.roll")) ?? 0
         tap("btn.shutter")
-        sleep(2)
-        XCTAssertEqual(Int(value("btn.roll")), start, "manual advance: counter waits for the lever")
-        tap("btn.shutter") // blocked until the lever is pulled; must not crash
-        sleep(1)
-        pullLever()
-        if Int(value("btn.roll")) == start { tap("lever.advance"); sleep(1) }
-        XCTAssertEqual(Int(value("btn.roll")), start + 1, "lever stroke advances the frame")
-        tap("btn.shutter")
-        sleep(2)
-        shot("13_manual_advance")
+        XCTAssertTrue(el("vf.countdown").waitForExistence(timeout: 2), "self-timer countdown should show")
+        shot("07_timer")
+        sleep(5)
+        XCTAssertEqual(Int(value("btn.roll")), start + 1, "self-timer fires the shutter")
         XCTAssertEqual(app.state, .runningForeground)
     }
 
     func testSheets() {
         launch()
-        tap("btn.lookName")
-        if !el("looks.card.natural").waitForExistence(timeout: 4) { tap("btn.lookName") }
-        shot("05_looks")
-        tap("looks.card.tigris_night")
-        tap("looks.card.silver60")
-        tap("looks.close")
         tap("btn.settings")
-        shot("06_settings")
-        tap("theme.tan")
-        tap("theme.olive")
-        tap("theme.black")
-        let adv = el("toggle.advance")
-        if adv.waitForExistence(timeout: 3) { adv.tap(); usleep(250_000); adv.tap() }
-        for t in ["toggle.histogram", "toggle.zebra", "toggle.peaking", "toggle.grid"] {
-            let e = el(t)
-            if e.waitForExistence(timeout: 3) { e.tap(); usleep(250_000) }
-        }
+        shot("08_settings")
+        let f = el("picker.format")
+        if f.waitForExistence(timeout: 3) { f.buttons.element(boundBy: 1).tap(); usleep(250_000); f.buttons.element(boundBy: 0).tap() }
         app.swipeUp()
         for t in ["toggle.sounds", "toggle.haptics"] {
             let e = el(t)
-            if e.waitForExistence(timeout: 3) { e.tap(); e.tap() }
+            if e.waitForExistence(timeout: 3) { e.tap(); usleep(200_000); e.tap() }
         }
-        tap("settings.close")
-        shot("07_aids")
+        app.swipeDown()
+        tap("settings.replay")
+        XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "Replay intro should open the intro")
+        sleep(2)
+        shot("09_replay")
+        tap("intro.skip")
+        sleep(1)
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 4))
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -202,18 +198,17 @@ final class LahzaUITests: XCTestCase {
         tap("btn.shutter")
         sleep(2)
         tap("btn.shutter")
-        sleep(2)
+        sleep(7)
         tap("btn.roll")
-        shot("08_roll")
+        shot("10_album")
         tap("roll.filter")
         tap("roll.filter")
         tap("roll.item.0")
-        shot("09_roll_detail")
+        shot("11_print_detail")
         tap("roll.fav")
         tap("roll.delete")
-        // The confirmation dialog exposes the button more than once; take the first match.
         let confirm = app.buttons["roll.delete.confirm"].firstMatch
-        let byLabel = app.buttons["Remove from roll"].firstMatch
+        let byLabel = app.buttons["Remove from album"].firstMatch
         if confirm.waitForExistence(timeout: 3) { confirm.tap() } else if byLabel.waitForExistence(timeout: 2) { byLabel.tap() }
         usleep(500_000)
         let close = el("roll.detail.close")
@@ -223,19 +218,33 @@ final class LahzaUITests: XCTestCase {
     }
 
     func testArabicAndOnboarding() {
-        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--no-onboard", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_IQ"]
-        app.launch()
-        sleep(3)
-        shot("10_onboarding_ar")
+        launch(["--skip-intro"], lang: "ar", onboarded: false)
+        sleep(1)
+        shot("12_welcome_ar")
         tap("onb.begin")
         sleep(2)
-        shot("11_camera_ar")
+        shot("13_camera_ar")
         tap("dial.look")
-        tap("lever.mode")
+        openDrawer()
+        tap("toggle.auto")
         tap("knob.focus")
+        shot("14_drawer_ar")
+        closeDrawer()
         tap("btn.shutter")
         sleep(2)
-        shot("12_manual_ar")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// First launch plays the 3D intro; Skip goes to the welcome card, then the camera.
+    func testIntro() {
+        launch(onboarded: false)
+        XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "intro should play on first launch")
+        sleep(3)
+        shot("15_intro_mid")
+        tap("intro.skip")
+        XCTAssertTrue(el("onb.begin").waitForExistence(timeout: 5), "welcome card after the intro")
+        tap("onb.begin")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5))
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

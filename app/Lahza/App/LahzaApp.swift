@@ -6,7 +6,6 @@ struct LahzaApp: App {
     @StateObject private var model: AppModel
 
     init() {
-        Engrave.registerFonts()
         _model = StateObject(wrappedValue: AppModel())
     }
 
@@ -17,7 +16,7 @@ struct LahzaApp: App {
                 .environmentObject(model.settings)
                 .environmentObject(model.engine)
                 .environmentObject(model.roll)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 }
@@ -29,28 +28,33 @@ struct RootView: View {
     @State private var didLaunch = false
 
     var body: some View {
-        CameraScreen()
-            .statusBarHidden(true)
-            .fullScreenCover(isPresented: $model.showOnboarding) {
-                OnboardingView()
-                    .statusBarHidden(true)
-                    .environmentObject(model)
-                    .environmentObject(settings)
+        ZStack {
+            CameraScreen()
+            if model.showWelcome {
+                WelcomeCard()
+                    .transition(.opacity)
+                    .zIndex(2)
             }
-            .onAppear(perform: launch)
-            .onChange(of: phase) { _, p in
-                guard didLaunch, settings.onboarded else { return }
-                if p == .active { model.engine.start() }
-                if p == .background { model.engine.stop() }
+            if model.showIntro {
+                IntroView()
+                    .transition(.opacity)
+                    .zIndex(3)
             }
+        }
+        .statusBarHidden(true)
+        .onAppear(perform: launch)
+        .onChange(of: phase) { _, p in
+            guard didLaunch, settings.onboarded else { return }
+            if p == .active { model.engine.start() }
+            if p == .background { model.engine.stop() }
+        }
     }
 
     private func launch() {
         guard !didLaunch else { return }
         didLaunch = true
         model.feel.prepare()
-        TiltLight.shared.start()
-        if settings.onboarded { model.engine.start() }
+        if settings.onboarded && !LaunchArgs.has("--intro-demo") { model.engine.start() }
         applyScene()
     }
 
@@ -60,26 +64,26 @@ struct RootView: View {
             model.selectLook(LookLibrary.shared.index(of: look), animated: false, sound: false)
         }
         guard let scene = LaunchArgs.value("-scene") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             switch scene {
             case "manual":
                 model.setManualMode(true, sound: false)
-                model.selectSetParam(.iso)
-                model.speedRotor.setIndex(8, animated: true)
-                settings.zebra = true
+                model.rotor(.shutter).step(2)
+                model.rotor(.iso).step(3)
+                model.setDrawer(true)
+            case "drawer":
+                settings.grid = true
+                model.setDrawer(true)
             case "aids":
                 settings.zebra = true
                 settings.peaking = true
                 settings.grid = true
-                model.showAids = true
             case "rec":
                 model.setMode(.video)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { model.fireShutter() }
-            case "shots":
-                model.fireShutter()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { model.fireShutter() }
+            case "print":
+                model.demoPrint()
             case "settings": model.showSettings = true
-            case "looks": model.showLooks = true
             case "roll":
                 model.seedDemoRoll { model.showRoll = true }
             case "video": model.setMode(.video)
