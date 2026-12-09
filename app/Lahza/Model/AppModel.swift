@@ -260,15 +260,23 @@ final class AppModel: ObservableObject {
 
     // MARK: demo content for screenshots
 
-    func seedDemoRoll() {
-        guard engine.isDemo, roll.items.isEmpty,
-              let src = DemoSource(), let jpeg = src.stillJPEG(context: engine.processor.stillContext) else { return }
-        for id in ["silver60", "desert_gold", "baghdad_dusk", "tigris_night", "natural", "souq_brass"] {
-            let data = engine.processor.renderStill(data: jpeg, lookID: id, heif: false) ?? jpeg
-            let m = CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
-                                  lookID: id, thumbnail: FrameProcessor.thumbnail(from: data))
-            roll.add(m)
+    func seedDemoRoll(then done: @escaping () -> Void) {
+        guard engine.isDemo, roll.items.isEmpty else { done(); return }
+        let proc = engine.processor
+        DispatchQueue.global(qos: .userInitiated).async {
+            var list: [CapturedMedia] = []
+            if let src = DemoSource(), let jpeg = src.stillJPEG(context: proc.stillContext) {
+                for id in ["souq_brass", "natural", "tigris_night", "baghdad_dusk", "desert_gold", "silver60"] {
+                    let data = proc.renderStill(data: jpeg, lookID: id, heif: false) ?? jpeg
+                    list.append(CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                              lookID: id, thumbnail: FrameProcessor.thumbnail(from: data)))
+                }
+            }
+            DispatchQueue.main.async {
+                for m in list { self.roll.add(m) }
+                if let first = self.roll.items.first { self.roll.toggleFavorite(first.id) }
+                done()
+            }
         }
-        if let first = roll.items.first { roll.toggleFavorite(first.id) }
     }
 }

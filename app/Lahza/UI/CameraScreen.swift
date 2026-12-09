@@ -30,7 +30,7 @@ struct CameraScreen: View {
             LookPickerSheet()
                 .environmentObject(model)
                 .environmentObject(settings)
-                .presentationDetents([.height(300)])
+                .presentationDetents([.height(340)])
                 .presentationBackground(.ultraThinMaterial)
         }
         .fullScreenCover(isPresented: $model.showRoll) {
@@ -67,15 +67,15 @@ struct TopBar: View {
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button { model.showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 42))
+                .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38))
                 .accessibilityIdentifier("btn.settings")
                 .accessibilityLabel(L("a11y.settings"))
             FlashButton()
             if engine.macroSupported && engine.mode == .photo {
                 Button { model.feel.play(.slide); engine.setMacro(!engine.macroOn) } label: { Image(systemName: "camera.macro") }
-                    .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 42, lit: engine.macroOn))
+                    .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38, lit: engine.macroOn))
                     .accessibilityIdentifier("btn.macro")
                     .accessibilityLabel(L("macro"))
             }
@@ -107,7 +107,7 @@ struct FlashButton: View {
             model.feel.play(.slide, intensity: 0.7)
             engine.cycleFlash()
         } label: { Image(systemName: icon) }
-            .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 42, lit: engine.flash != .off))
+            .buttonStyle(MachinedButtonStyle(theme: settings.theme, size: 38, lit: engine.flash != .off))
             .opacity(engine.flashAvailable ? 1 : 0.4)
             .accessibilityIdentifier("btn.flash")
             .accessibilityLabel(L("a11y.flash"))
@@ -126,8 +126,8 @@ struct RawChip: View {
             Text(verbatim: "RAW")
                 .font(.system(size: 12, weight: .heavy, design: .rounded))
                 .foregroundStyle(settings.raw ? settings.theme.accentColor : settings.theme.ink)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
+                .padding(.horizontal, 8)
+                .frame(height: 28)
                 .background(Capsule().fill(Color.black.opacity(settings.raw ? 0.55 : 0.12)))
                 .overlay(Capsule().strokeBorder(settings.theme.highlight, lineWidth: 1))
         }
@@ -146,7 +146,7 @@ struct ModeLeverView: View {
             Text(verbatim: "A").font(.system(size: 13, weight: .black, design: .rounded))
                 .engraved(settings.theme, soft: engine.manual)
             SceneHost(part: model.leverPart)
-                .frame(width: 70, height: 46)
+                .frame(width: 58, height: 42)
             Text(verbatim: "M").font(.system(size: 13, weight: .black, design: .rounded))
                 .engraved(settings.theme, soft: !engine.manual)
         }

@@ -34,7 +34,6 @@ struct OnboardingView: View {
             Feedback.shared.prepare()
             withAnimation(.spring(response: 0.9, dampingFraction: 0.8)) { appear = true }
         }
-        .accessibilityIdentifier("onboarding")
     }
 
     private func begin() {

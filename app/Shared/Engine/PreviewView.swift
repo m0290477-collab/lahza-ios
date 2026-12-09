@@ -10,6 +10,7 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
     private let lock = NSLock()
     private var latest: CIImage?
     private var pending = false
+    private let inFlight = DispatchSemaphore(value: 2)
     weak var view: MTKView?
 
     override init() {
@@ -47,8 +48,14 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let image = snapshot(), let drawable = view.currentDrawable,
-              let cb = queue?.makeCommandBuffer() else { return }
+        guard let image = snapshot() else { return }
+        guard inFlight.wait(timeout: .now()) == .success else { return }
+        guard let drawable = view.currentDrawable, let cb = queue?.makeCommandBuffer() else {
+            inFlight.signal()
+            return
+        }
+        let sem = inFlight
+        cb.addCompletedHandler { _ in sem.signal() }
         let size = view.drawableSize
         guard size.width > 0, size.height > 0, image.extent.width > 0 else { return }
         let scale = max(size.width / image.extent.width, size.height / image.extent.height)

@@ -13,7 +13,7 @@ enum MetalTheme: String, CaseIterable, Identifiable {
         switch self {
         case .titanium: return UIColor(red: 0.74, green: 0.75, blue: 0.76, alpha: 1)
         case .brass: return UIColor(red: 0.86, green: 0.70, blue: 0.40, alpha: 1)
-        case .black: return UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
+        case .black: return UIColor(red: 0.2, green: 0.2, blue: 0.21, alpha: 1)
         }
     }
 
@@ -21,13 +21,13 @@ enum MetalTheme: String, CaseIterable, Identifiable {
         switch self {
         case .titanium: return 0.32
         case .brass: return 0.26
-        case .black: return 0.55
+        case .black: return 0.38
         }
     }
 
     var metalness: CGFloat {
         switch self {
-        case .black: return 0.55
+        case .black: return 0.75
         default: return 1.0
         }
     }

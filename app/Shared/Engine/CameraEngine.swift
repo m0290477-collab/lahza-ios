@@ -77,8 +77,8 @@ final class CameraEngine: NSObject, ObservableObject {
     var recordTimer: Timer?
     var configured = false
     var manualValues: [ManualParam: Double] = [:]
-    /// Latest un-looked frame (for look thumbnails). Written on the data queue.
-    var lastRaw: CIImage?
+    /// Small un-looked snapshot (for look thumbnails). Written on the data queue.
+    var lastThumb: CGImage?
     private var frameCount = 0
 
     override init() {
@@ -353,7 +353,12 @@ final class CameraEngine: NSObject, ObservableObject {
 
     func handleFrame(_ image: CIImage, time: CMTime) {
         frameCount &+= 1
-        if frameCount % 15 == 1 { lastRaw = image }
+        if frameCount % 20 == 1 {
+            let s = 320 / max(1, image.extent.width)
+            let small = image.transformed(by: CGAffineTransform(scaleX: s, y: s))
+            lastThumb = processor.context.createCGImage(small, from: small.extent, format: .RGBA8,
+                                                         colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        }
         let looked = processor.applyLook(image)
         if let r = recorder { r.appendVideo(looked, time: time) }
         renderer.push(processor.preview(from: looked))

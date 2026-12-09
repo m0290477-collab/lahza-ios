@@ -73,11 +73,13 @@ final class FrameProcessor {
 
     private func addPeaking(_ image: CIImage) -> CIImage {
         let ext = image.extent
+        let half = CGAffineTransform(scaleX: 0.5, y: 0.5)
         let edges = image
+            .transformed(by: half)
             .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-            .applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 6.0])
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.32])
+            .applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 5.0])
+            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.3])
+            .transformed(by: half.inverted())
             .cropped(to: ext)
         let color = CIImage(color: CIColor(red: 1.0, green: 0.78, blue: 0.25)).cropped(to: ext)
         return color.applyingFilter("CIBlendWithMask", parameters: [

@@ -28,7 +28,6 @@ struct RollView: View {
         }
         .foregroundStyle(.white)
         .animation(.easeOut(duration: 0.2), value: selected?.id)
-        .accessibilityIdentifier("sheet.roll")
     }
 }
 

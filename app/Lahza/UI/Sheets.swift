@@ -21,7 +21,6 @@ struct SettingsSheet: View {
             }
             .padding(18)
         }
-        .accessibilityIdentifier("sheet.settings")
     }
 }
 
@@ -209,21 +208,26 @@ struct LookPickerSheet: View {
         }
         .padding(18)
         .onAppear(perform: render)
-        .accessibilityIdentifier("sheet.looks")
     }
 
     private func render() {
-        let src = model.engine.lastRaw
+        let src = model.engine.lastThumb
         let looks = model.looks
+        let ctx = model.engine.processor.stillContext
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let base = src ?? DemoSource()?.frame() else { return }
-            let ctx = CIContext()
-            let s = 260 / max(1, base.extent.width)
-            let small = base.transformed(by: CGAffineTransform(scaleX: s, y: s))
+            var base: CIImage?
+            if let cg = src { base = CIImage(cgImage: cg) } else if let f = DemoSource()?.frame() {
+                let s = 320 / max(1, f.extent.width)
+                base = f.transformed(by: CGAffineTransform(scaleX: s, y: s))
+            }
+            guard let small = base else { return }
+            let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
             var out: [String: UIImage] = [:]
             for l in looks {
                 let img = LookLibrary.shared.apply(small, lookID: l.id)
-                if let cg = ctx.createCGImage(img, from: small.extent) { out[l.id] = UIImage(cgImage: cg) }
+                if let cg = ctx.createCGImage(img, from: small.extent, format: .RGBA8, colorSpace: cs) {
+                    out[l.id] = UIImage(cgImage: cg)
+                }
             }
             DispatchQueue.main.async { thumbs = out }
         }
@@ -243,13 +247,13 @@ struct LookCard: View {
                     Color.black
                     if let img = image { Image(uiImage: img).resizable().scaledToFill() }
                 }
-                .frame(width: 118, height: 150)
+                .frame(width: 108, height: 136)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(selected ? Color(red: 0.95, green: 0.78, blue: 0.42) : Color.white.opacity(0.15), lineWidth: selected ? 2.5 : 1))
                 Text(verbatim: look.code + "  " + look.name).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1)
                 Text(verbatim: look.note).font(.system(size: 10.5, design: .rounded)).opacity(0.65).lineLimit(2)
-                    .frame(width: 118, alignment: .leading)
+                    .frame(width: 108, alignment: .leading)
             }
         }
         .buttonStyle(.plain)

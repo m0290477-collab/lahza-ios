@@ -67,8 +67,7 @@ struct RootView: View {
             case "settings": model.showSettings = true
             case "looks": model.showLooks = true
             case "roll":
-                model.seedDemoRoll()
-                model.showRoll = true
+                model.seedDemoRoll { model.showRoll = true }
             case "video": model.setMode(.video)
             default: break
             }

@@ -111,9 +111,8 @@ final class LahzaUITests: XCTestCase {
         tap("roll.fav")
         tap("roll.delete")
         let confirm = app.buttons["roll.delete.confirm"]
-        if confirm.waitForExistence(timeout: 3) { confirm.tap() } else {
-            app.sheets.buttons.firstMatch.tap()
-        }
+        let byLabel = app.buttons["Remove from roll"]
+        if confirm.waitForExistence(timeout: 3) { confirm.tap() } else if byLabel.waitForExistence(timeout: 2) { byLabel.tap() }
         usleep(500_000)
         let close = el("roll.detail.close")
         if close.waitForExistence(timeout: 3) { close.tap() }
