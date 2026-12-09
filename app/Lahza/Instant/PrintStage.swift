@@ -37,7 +37,10 @@ struct PrintFlight: View {
         let w = min(lay.slot.width * 0.66, 250 * u)
         let h = PrintCard.height(for: w)
         let slotY = lay.slot.midY
-        let restCenter = CGPoint(x: lay.body.midX, y: max(lay.window.midY + 20 * u, slotY - h / 2 - 30 * u))
+        let restLow: CGFloat = slotY - h / 2 - 30 * u
+        let restHigh: CGFloat = lay.window.midY + 20 * u
+        let restCenter = CGPoint(x: lay.body.midX, y: max(restHigh, restLow))
+        let emergeY: CGFloat = phase == .inside ? slotY - h / 2 : slotY + h * 0.12
         let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo)
             .contentShape(Rectangle())
             .onTapGesture { openAlbum() }
@@ -52,7 +55,7 @@ struct PrintFlight: View {
                 // emerging from the slot: only the part below the opening shows
                 card
                     .offset(x: wiggle ? 0.6 : -0.6)
-                    .position(x: lay.body.midX, y: slotY + (phase == .inside ? -h / 2 : h * 0.12))
+                    .position(x: lay.body.midX, y: emergeY)
                     .mask(alignment: .topLeading) {
                         Rectangle().frame(width: lay.size.width, height: max(0, lay.size.height - slotY)).offset(y: slotY)
                     }
@@ -116,7 +119,11 @@ struct PrintCard: View {
     let width: CGFloat
     var isVideo = false
 
-    static func height(for w: CGFloat) -> CGFloat { w * 0.06 + (w * 0.88) * 4 / 3 + w * 0.22 }
+    static func height(for w: CGFloat) -> CGFloat {
+        let photo: CGFloat = w * 0.88 * 4 / 3
+        let margins: CGFloat = w * 0.28
+        return photo + margins
+    }
 
     var body: some View {
         let pw = width * 0.88

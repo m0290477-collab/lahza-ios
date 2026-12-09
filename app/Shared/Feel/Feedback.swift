@@ -93,7 +93,14 @@ enum Feel: String, CaseIterable {
         case .printSlide: return [(0, 0.2, 0.4, 0.4), (0.4, 0.5, 0.3, 0)]
         case .drawerOpen: return [(0, 0.25, 0.3, 0.22), (0.24, 0.9, 0.7, 0)]
         case .drawerClose: return [(0, 0.2, 0.3, 0.18), (0.2, 1.0, 0.3, 0), (0.21, 0.4, 0.1, 0.05)]
-        case .sparkle: return (0..<8).map { k in (Double(k) * 0.05, 0.3 + 0.05 * Float(k % 3), 1.0, 0) }
+        case .sparkle:
+            var e: [(Double, Float, Float, Double)] = []
+            for k in 0..<8 {
+                let t: Double = Double(k) * 0.05
+                let i: Float = 0.3 + 0.05 * Float(k % 3)
+                e.append((t, i, 1.0, 0))
+            }
+            return e
         case .flashPop: return [(0, 0.15, 0.9, 0.3), (0.32, 1.0, 0.6, 0), (0.33, 0.4, 0.2, 0.08)]
         case .timerTick: return [(0, 0.45, 0.8, 0)]
         case .whoosh: return [(0, 0.15, 0.2, 0.3)]

@@ -537,12 +537,22 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let pts: [SIMD3<Float>] = [[-1.18, 0.86, 0.04], [-1.42, 0.25, 0.2], [-1.48, -0.7, 0.36], [-1.3, -1.6, 0.5],
                                    [-0.72, -1.86, 0.52], [-0.34, -1.58, 0.47], [-0.55, -1.22, 0.43]]
         func cr(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>, _ p2: SIMD3<Float>, _ p3: SIMD3<Float>, _ t: Float) -> SIMD3<Float> {
-            let t2 = t * t, t3 = t2 * t
-            let a = 2 * p1
-            let b = p2 - p0
-            let c = 2 * p0 - 5 * p1 + 4 * p2 - p3
-            let d = -p0 + 3 * p1 - 3 * p2 + p3
-            return 0.5 * (a + b * t + c * t2 + d * t3)
+            let t2: Float = t * t
+            let t3: Float = t2 * t
+            let a: SIMD3<Float> = p1 * 2
+            let b: SIMD3<Float> = p2 - p0
+            var c: SIMD3<Float> = p0 * 2
+            c -= p1 * 5
+            c += p2 * 4
+            c -= p3
+            var d: SIMD3<Float> = p1 * 3
+            d -= p0
+            d -= p2 * 3
+            d += p3
+            var r: SIMD3<Float> = a + b * t
+            r += c * t2
+            r += d * t3
+            return r * 0.5
         }
         var curve: [SIMD3<Float>] = []
         for i in 0..<(pts.count - 1) {
@@ -564,7 +574,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
             let bin = simd_cross(tan, nrm)
             for s in 0..<2 {
                 let th = Float(i) * 0.85 + Float(s) * .pi
-                let o = 0.03 * (cos(th) * nrm + sin(th) * bin)
+                let o: SIMD3<Float> = (nrm * cos(th) + bin * sin(th)) * 0.03
                 let n = SCNNode(geometry: g)
                 n.position = SCNVector3(p.x + o.x, p.y + o.y, p.z + o.z)
                 n.castsShadow = true
@@ -863,7 +873,10 @@ extension SCNAction {
             guard let f = from else { return }
             let lin = Float(duration > 0 ? min(1, e / CGFloat(duration)) : 1)
             let k = 1 - (1 - lin) * (1 - lin) * (1 - lin)
-            n.scale = SCNVector3(f.x + (s.x - f.x) * k, f.y + (s.y - f.y) * k, f.z + (s.z - f.z) * k)
+            let x: Float = f.x + (s.x - f.x) * k
+            let y: Float = f.y + (s.y - f.y) * k
+            let z: Float = f.z + (s.z - f.z) * k
+            n.scale = SCNVector3(x, y, z)
         }
     }
 }

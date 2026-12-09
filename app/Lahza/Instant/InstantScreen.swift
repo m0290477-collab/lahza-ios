@@ -68,7 +68,10 @@ struct BodyLayout {
         controlsH = 94 * u
         let handleH: CGFloat = 20 * u
         let slotH: CGFloat = 40 * u
-        let fixed = pad + topStrip + 8 * u + 8 * u + controlsH + 6 * u + handleH + slotH + 12 * u
+        let gaps: CGFloat = 34 * u
+        let upper: CGFloat = pad + topStrip
+        let lower: CGFloat = controlsH + handleH + slotH
+        let fixed: CGFloat = upper + lower + gaps
         let maxW = bw - 2 * pad - 2 * ring
         let maxH = avail - fixed - 2 * ring
         let iw = max(120, min(maxW, maxH * 0.75))
