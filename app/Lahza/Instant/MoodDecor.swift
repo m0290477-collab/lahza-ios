@@ -113,7 +113,7 @@ struct MoodBase: View {
         case .rage:
             for _ in 0..<60 {
                 let c = pt(), a = r.range(-0.6, 0.6), l = g.s(r.range(0.06, 0.2))
-                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * CGFloat(cos(a)), y: c.y + l * CGFloat(sin(a))))
                 ctx.stroke(p, with: .color(Color(red: 0.73, green: 0.70, blue: 0.71).opacity(r.range(0.2, 0.45))), lineWidth: max(0.6, g.s(0.003)))
             }
         case .luxury:
@@ -138,7 +138,7 @@ struct MoodBase: View {
                                  Color(red: 0.47, green: 1, blue: 0.47), Color(red: 0.75, green: 0.43, blue: 1)]
             for k in 0..<70 {
                 let c = pt(), a = r.range(0, .pi), l = g.s(r.range(0.025, 0.04))
-                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * CGFloat(cos(a)), y: c.y + l * CGFloat(sin(a))))
                 ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.85)), style: StrokeStyle(lineWidth: g.s(0.012), lineCap: .round))
             }
         case .nostalgia:
@@ -176,9 +176,9 @@ struct MoodBase: View {
                 var p = Path()
                 for k in 0..<6 {
                     let a = Double(k) * .pi / 3
-                    let e = CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a))
+                    let e = CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a)))
                     p.move(to: c); p.addLine(to: e)
-                    let m = CGPoint(x: c.x + R * 0.6 * cos(a), y: c.y + R * 0.6 * sin(a))
+                    let m = CGPoint(x: c.x + R * 0.6 * CGFloat(cos(a)), y: c.y + R * 0.6 * CGFloat(sin(a)))
                     p.move(to: m); p.addLine(to: CGPoint(x: m.x + R * 0.3 * cos(a + 0.8), y: m.y + R * 0.3 * sin(a + 0.8)))
                     p.move(to: m); p.addLine(to: CGPoint(x: m.x + R * 0.3 * cos(a - 0.8), y: m.y + R * 0.3 * sin(a - 0.8)))
                 }
@@ -201,7 +201,7 @@ struct MoodBase: View {
                                  Color(red: 0.55, green: 0.9, blue: 0.55), Color(red: 0.7, green: 0.55, blue: 1)]
             for k in 0..<80 {
                 let c = pt(), a = r.range(0, .pi), l = g.s(r.range(0.018, 0.028))
-                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * CGFloat(cos(a)), y: c.y + l * CGFloat(sin(a))))
                 ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.9)), style: StrokeStyle(lineWidth: g.s(0.009), lineCap: .round))
             }
         case .halloween:
@@ -495,7 +495,7 @@ struct StarShape: Shape {
         for i in 0..<(2 * points) {
             let a = (-90 + Double(i) * 180 / Double(points)) * .pi / 180
             let rr = i % 2 == 0 ? R : R * inner
-            let pt = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            let pt = CGPoint(x: c.x + rr * CGFloat(cos(a)), y: c.y + rr * CGFloat(sin(a)))
             if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
         }
         p.closeSubpath()
@@ -546,7 +546,7 @@ struct GemShape: Shape {
         let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
         for i in 0..<8 {
             let a = (-90 + 22.5 + Double(i) * 45) * .pi / 180
-            let pt = CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a))
+            let pt = CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a)))
             if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
         }
         p.closeSubpath()
@@ -931,7 +931,7 @@ struct EightStar: Shape {
         for i in 0..<16 {
             let a = (-90 + Double(i) * 22.5) * .pi / 180
             let rr = i % 2 == 0 ? R : R * 0.72
-            let pt = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            let pt = CGPoint(x: c.x + rr * CGFloat(cos(a)), y: c.y + rr * CGFloat(sin(a)))
             if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
         }
         p.closeSubpath()
