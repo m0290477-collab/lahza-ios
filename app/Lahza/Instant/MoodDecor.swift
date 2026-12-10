@@ -355,7 +355,7 @@ struct MoodTop: View {
             EightStar().fill(t.color(.trim)).frame(width: g.pinD * 0.85, height: g.pinD * 0.85).position(g.rightPin)
         case .birthday:
             // a party hat on the strap side, balloons in the gutters, a bunting line over the top
-            PartyHat(d: g.s(0.08)).position(x: g.p(0.09, 0).x, y: top - g.s(0.035))
+            PartyCone(d: g.s(0.08)).position(x: g.p(0.09, 0).x, y: top - g.s(0.035))
             Bunting(w: g.s(0.42), h: g.s(0.04)).position(x: g.p(0.36, 0).x, y: top + g.s(0.02))
             Balloon(d: g.s(0.05), color: Color(red: 1, green: 0.36, blue: 0.6)).position(g.leftPin)
             Balloon(d: g.s(0.045), color: Color(red: 1, green: 0.82, blue: 0.25)).position(g.rightPin)
@@ -959,24 +959,26 @@ struct Lantern: View {
             Circle().fill(Color(red: 1, green: 0.8, blue: 0.4).opacity(0.45)).frame(width: d * 1.5, height: d * 1.5).blur(radius: d * 0.25)
             VStack(spacing: 0) {
                 Circle().fill(gold).frame(width: d * 0.16, height: d * 0.16)
-                Triangle().fill(gold).frame(width: d * 0.5, height: d * 0.22)
+                Triangle().fill(gold).rotationEffect(.degrees(180)).frame(width: d * 0.5, height: d * 0.22)
                 RoundedRectangle(cornerRadius: d * 0.06).fill(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.62), Color(red: 1, green: 0.66, blue: 0.25)], startPoint: .top, endPoint: .bottom))
                     .overlay(HStack(spacing: d * 0.1) { ForEach(0..<2, id: \.self) { _ in Rectangle().fill(gold).frame(width: max(1, d * 0.04)) } })
                     .overlay(RoundedRectangle(cornerRadius: d * 0.06).stroke(gold, lineWidth: max(1, d * 0.05)))
                     .frame(width: d * 0.46, height: d * 0.5)
-                Triangle().fill(gold).rotationEffect(.degrees(180)).frame(width: d * 0.4, height: d * 0.16)
+                Triangle().fill(gold).frame(width: d * 0.4, height: d * 0.16)
             }
         }
         .frame(width: d, height: d * 1.2)
     }
 }
 
-struct PartyHat: View {
+struct PartyCone: View {
     let d: CGFloat
     var body: some View {
         ZStack {
-            Triangle().fill(LinearGradient(colors: [Color(red: 1, green: 0.36, blue: 0.6), Color(red: 0.86, green: 0.2, blue: 0.48)], startPoint: .leading, endPoint: .trailing))
-            Triangle().fill(Color.white.opacity(0.35)).scaleEffect(x: 0.35, y: 1, anchor: .bottom).offset(x: -d * 0.12)
+            // Triangle() points down; turned over so the cone stands on its base
+            Triangle().fill(LinearGradient(colors: [Color(red: 0.86, green: 0.2, blue: 0.48), Color(red: 1, green: 0.36, blue: 0.6)], startPoint: .leading, endPoint: .trailing))
+                .rotationEffect(.degrees(180))
+            Triangle().fill(Color.white.opacity(0.35)).scaleEffect(x: 0.35, y: 1, anchor: .top).rotationEffect(.degrees(180)).offset(x: -d * 0.08)
             Circle().fill(Color(red: 1, green: 0.84, blue: 0.27)).frame(width: d * 0.22, height: d * 0.22).offset(y: -d * 0.5)
         }
         .frame(width: d * 0.7, height: d)
@@ -1008,7 +1010,7 @@ struct Bunting: View {
             Rectangle().fill(Color.white.opacity(0.8)).frame(height: 1)
             HStack(spacing: w * 0.02) {
                 ForEach(0..<7, id: \.self) { k in
-                    Triangle().fill(cols[k % cols.count]).rotationEffect(.degrees(180)).frame(width: w * 0.11, height: h)
+                    Triangle().fill(cols[k % cols.count]).frame(width: w * 0.11, height: h)
                 }
             }
         }
