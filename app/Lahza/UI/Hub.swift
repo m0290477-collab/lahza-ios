@@ -91,15 +91,18 @@ struct CameraHeroCard: View {
                 Text(verbatim: t.shape.title).font(Clay.font(13, .semibold)).foregroundStyle(Clay.inkSoft)
             }
             Spacer()
-            Button(action: customize) { Image(systemName: "paintbrush.pointed.fill") }
-                .buttonStyle(ClayButtonStyle(size: 46, tone: .coral, feel: .pop))
-                .accessibilityIdentifier("hub.hero.customize")
-                .accessibilityLabel(L("hub.customize"))
+            // no separate paintbrush button (it did the same as the Customize row); the card itself opens Customize
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Clay.inkSoft)
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(LinearGradient(colors: [t.light(.body).opacity(0.45), Clay.creamLight], startPoint: .topLeading, endPoint: .bottomTrailing)))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.9), lineWidth: 2))
         .shadow(color: Clay.shadow.opacity(0.14), radius: 8, y: 4)
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .onTapGesture { Feedback.shared.play(.pop); customize() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("hub.hero.customize")
     }
 }
 
@@ -314,21 +317,6 @@ struct StylesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SubHeader(title: L("hub.styles"))
                 Text(verbatim: L("styles.intro")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
-                Button { importing = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .heavy)).foregroundStyle(.white)
-                            .frame(width: 44, height: 44).background(Circle().fill(Clay.accentSky))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: L("styles.import")).font(Clay.font(16, .heavy))
-                            Text(verbatim: L("styles.import.s")).font(.system(size: 12)).foregroundStyle(Clay.inkSoft)
-                        }
-                        Spacer()
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Clay.creamDeep, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-                }
-                .buttonStyle(PressStyle(depth: 2))
-                .accessibilityIdentifier("styles.import")
                 if let e = importError { Text(verbatim: e).font(.footnote).foregroundStyle(Clay.accent) }
                 ForEach(LookLibrary.shared.looks) { look in
                     StyleRow(look: look)
@@ -338,23 +326,6 @@ struct StylesView: View {
             .padding(18)
         }
         .navigationBarHidden(true)
-        .fileImporter(isPresented: $importing, allowedContentTypes: CubeImport.types) { result in
-            switch result {
-            case .success(let url):
-                do {
-                    let look = try CubeImport.importFile(url)
-                    Feedback.shared.play(.sparkle)
-                    importError = nil
-                    model.lookLibraryChanged(select: look.id)
-                    refresh += 1
-                } catch {
-                    Feedback.shared.play(.endStop)
-                    importError = L("styles.import.error")
-                }
-            case .failure:
-                importError = L("styles.import.error")
-            }
-        }
     }
 }
 
@@ -675,8 +646,23 @@ struct CustomizeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CameraTurntable(model: model3D)
+            // the real camera body (same parts and layout as the camera screen), in the colourway being edited
+            // (owner, build 10: the old 3D preview had different buttons, dial and flash)
+            GeometryReader { g in
+                InstantCamera(lay: BodyLayout(size: CGSize(width: g.size.width, height: max(200, g.size.height - 40)),
+                                              insets: .zero, shape: store.theme.shape))
+                    .id(store.revision)
+                    .frame(width: g.size.width, height: max(200, g.size.height - 40))
+                    .offset(y: 40)
+                    .environmentObject(model.engine)
+                    .environmentObject(model.roll)
+                    .environmentObject(model.settings)
+                    .environment(\.lahzaShowcase, true)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
                 .frame(maxHeight: .infinity)
+                .clipped()
                 .overlay(alignment: .top) {
                     Text(verbatim: L("hub.customize")).font(Clay.font(22, .heavy)).foregroundStyle(Clay.ink).padding(.top, 14)
                 }
@@ -693,6 +679,9 @@ struct CustomizeView: View {
                         }
                     }
                     .padding(.horizontal, 14)
+                    // room above the cards so the selected card's check badge is not cut by the strip
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {

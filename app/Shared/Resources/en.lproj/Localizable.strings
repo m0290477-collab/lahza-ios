@@ -119,7 +119,7 @@
 "hub.guide" = "Guide";
 "hub.guide.s" = "How to use Lahza";
 "hub.styles" = "Styles";
-"hub.styles.s" = "Your looks, import a .cube";
+"hub.styles.s" = "Your looks";
 "hub.title" = "Lahza";
 "hub.yourCamera" = "YOUR CAMERA";
 "intro.build" = "Building your camera";
@@ -157,8 +157,8 @@
 "look.tigris_night.note" = "Deep river blues that keep the city lights warm.";
 "looks.title" = "Film looks";
 "macro" = "MACRO";
-"mode.auto" = "AUTO";
-"mode.manual" = "MANUAL";
+"mode.auto" = "Auto";
+"mode.manual" = "Manual";
 "mode.manual.short" = "M";
 "mode.photo" = "Photo";
 "mode.video" = "Video";

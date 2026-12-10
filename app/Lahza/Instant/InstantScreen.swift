@@ -89,6 +89,20 @@ struct BodyLayout {
     let drawer: CGRect
     /// Room under the body for a print to hang out of the slot.
     let printRoom: CGFloat
+    /// Extra body height (portrait) beyond the 1.95 W mockup proportion, so the object fills the screen height.
+    let stretch: CGFloat
+
+    /// Maps a y given in body widths on the 1.95 W mockup body to the screen, on the stretched body: the top
+    /// band (nameplate) grows by 35 % of the stretch, the gap under the viewfinder by 25 %, and the gap above
+    /// the PRO tab by the remaining 40 % (the slot stays anchored to the bottom).
+    func ky(_ k: CGFloat) -> CGFloat {
+        let W = body.width, e = stretch
+        let eA = 0.35 * e, eB = 0.25 * e
+        if k <= 0.10 { return body.minY + k * W + eA * (k / 0.10) }
+        if k <= 1.25 { return body.minY + k * W + eA }
+        if k <= 1.66 { return body.minY + k * W + eA + eB }
+        return body.minY + k * W + e
+    }
 
     init(size: CGSize, insets: UIEdgeInsets, shape: CamShape = .classic) {
         self.size = size
@@ -98,10 +112,14 @@ struct BodyLayout {
             // the whole object (flash block + body) is centred both ways and fills the height
             let top: CGFloat = insets.top + 6
             let availH: CGFloat = size.height - top - max(insets.bottom, 8) - 8
-            let liftK: CGFloat = 0.12 * shape.flashLift
+            let liftK: CGFloat = 0.14 * shape.flashLift
             let W: CGFloat = max(220, min(size.width * 0.88, availH / (1.95 + liftK)))
             let lift: CGFloat = liftK * W
-            let bodyH: CGFloat = 1.95 * W
+            // owner (build 10, device): no empty bands above the flash or under the body; the body grows taller
+            // (up to 2.25 W) so the object fills the height between the safe areas with equal margins
+            let bodyH: CGFloat = max(1.95 * W, min(availH - lift, 2.25 * W))
+            let e: CGFloat = bodyH - 1.95 * W
+            stretch = e
             let x0: CGFloat = (size.width - W) / 2
             let y0: CGFloat = top + lift + max(0, (availH - bodyH - lift) / 2)
             let b = CGRect(x: x0, y: y0, width: W, height: bodyH)
@@ -114,9 +132,9 @@ struct BodyLayout {
             let iw: CGFloat = ww - 2 * ring
             let ih: CGFloat = iw * 4 / 3
             interior = CGSize(width: iw, height: ih)
-            let win = CGRect(x: b.midX - ww / 2, y: y0 + 0.10 * W, width: ww, height: ih + 2 * ring)
+            let win = CGRect(x: b.midX - ww / 2, y: y0 + 0.10 * W + 0.35 * e, width: ww, height: ih + 2 * ring)
             window = win
-            let rowY: CGFloat = win.maxY + 0.085 * W
+            let rowY: CGFloat = win.maxY + 0.085 * W + 0.25 * e
             albumD = 0.115 * W
             albumCenter = CGPoint(x: b.minX + 0.155 * W, y: rowY)
             flipSize = CGSize(width: 0.19 * W, height: 0.095 * W)
@@ -134,7 +152,7 @@ struct BodyLayout {
             let fw: CGFloat = 0.21 * W
             let fh: CGFloat = lift + 0.14 * W
             flash = CGRect(x: b.maxX - 0.27 * W - fw / 2, y: y0 - lift, width: fw, height: fh)
-            lamp = CGPoint(x: b.minX + 0.11 * W, y: y0 + 0.05 * W)
+            lamp = CGPoint(x: b.minX + 0.11 * W, y: y0 + 0.05 * W + 0.175 * e)
             lug = CGPoint(x: b.minX - 0.01 * W, y: win.minY + win.height * 0.42)
             let dTop: CGFloat = win.minY + 0.12 * W
             let dBottom: CGFloat = handle.minY - 0.01 * W
@@ -146,6 +164,7 @@ struct BodyLayout {
             let availW: CGFloat = size.width - left - right
             let availH: CGFloat = size.height - max(insets.bottom, 8) - 14 - max(insets.top, 6)
             let H: CGFloat = max(200, min(availH * 0.88, availW / 2.02))
+            stretch = 0
             let W: CGFloat = 2.02 * H
             let lift: CGFloat = 0.10 * H * shape.flashLift
             let x0: CGFloat = left + (availW - W) / 2
@@ -238,7 +257,7 @@ struct InstantCamera: View {
                 .flattened(pad: 16 * lay.u)
                 .position(lay.shutterCenter)
             LookDial(d: lay.dialD, u: lay.u)
-                .flattened(pad: 16 * lay.u)
+                .flattened(pad: 34 * lay.u)
                 .position(lay.dialCenter)
             DetailsLive(lay: lay)
             PrintSlot(u: lay.u)
@@ -420,10 +439,15 @@ struct FlashBlock: View {
         let blockShape = RoundedRectangle(cornerRadius: f.width * 0.2, style: .continuous)
         // the part of the block above the body's top edge is the only part that shows
         let lift: CGFloat = max(0, lay.body.minY - f.minY)
-        let winBottom: CGFloat = f.height * 0.22
-        let band: CGFloat = max(14 * u, lift - winBottom - 1.5 * u)
-        let chipH: CGFloat = min(21 * u, band)
-        let chipY: CGFloat = winBottom + 0.5 * u + band / 2
+        // the visible face runs from the block's top to the trim collar on the body's edge (3.5 u above it):
+        // the flash window takes its top, the state chip sits centred in the rest, clear of the collar
+        let winTop: CGFloat = f.height * 0.06
+        let winH: CGFloat = min(f.height * 0.10, lift * 0.24)
+        let winBottom: CGFloat = winTop + winH
+        let faceBottom: CGFloat = lift - 5.5 * u
+        let band: CGFloat = max(12 * u, faceBottom - winBottom - 2 * u)
+        let chipH: CGFloat = min(19 * u, band)
+        let chipY: CGFloat = winBottom + 2 * u + band / 2
         Button { model.tapFlash() } label: {
             ZStack(alignment: .top) {
                 // block shadow on the body
@@ -438,15 +462,15 @@ struct FlashBlock: View {
                     .fill(on ? LinearGradient(colors: [Color.white, Color(red: 1, green: 0.95, blue: 0.78)], startPoint: .top, endPoint: .bottom)
                              : LinearGradient(colors: [t.rgb(.flash).tone(0.5).color, t.rgb(.flash).tone(-0.1).color], startPoint: .top, endPoint: .bottom))
                     .overlay(RoundedRectangle(cornerRadius: 5 * u, style: .continuous).strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
-                    .frame(width: f.width * 0.66, height: f.height * 0.13)
+                    .frame(width: f.width * 0.66, height: winH)
                     .shadow(color: on ? Color(red: 1, green: 0.9, blue: 0.5) : .clear, radius: 8)
-                    .offset(x: f.width * 0.05, y: f.height * 0.09)
+                    .offset(x: f.width * 0.05, y: winTop)
                 // flash state, on the visible face of the block (between the flash window and the body edge):
                 // a high-contrast chip, bolt = on, bolt + A = auto, slashed bolt = off
                 FlashStateChip(mode: engine.flash == .auto ? 2 : (on ? 1 : 0), u: u, chip: chipH,
                                fill: t.ink(on: .flash), glyph: t.rgb(.flash).luma > 0.55 ? Color.white : Color(red: 0.31, green: 0.24, blue: 0.22))
                     .rotationEffect(.degrees(model.iconAngle))
-                    .offset(x: f.width * 0.04, y: chipY - chipH / 2)
+                    .offset(x: f.width * 0.03, y: chipY - chipH / 2)
             }
             .frame(width: f.width, height: f.height)
             .flattened(pad: 14 * u)
@@ -636,7 +660,8 @@ struct AlbumButton: View {
                     .frame(minWidth: 15 * u, minHeight: 15 * u)
                     .background(Circle().fill(t.darker(.body)))
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.2))
-                    .offset(x: 5 * u, y: -4 * u)
+                    // inside the button's top-right, clear of the seam line above it (owner, build 10)
+                    .offset(x: 1 * u, y: 1 * u)
                     .allowsHitTesting(false)
             }
         }
@@ -749,7 +774,9 @@ struct LookDial: View {
                 .foregroundStyle(t.ink(on: .body).opacity(0.85))
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: d * 1.3)
-                .offset(y: 14 * u)
+                // clear of the dial's knurled edge and its side (owner, build 10: "Natural" touched the dial)
+                .offset(y: 22 * u)
+                .opacity(model.drawerOpen ? 0 : 1)
                 .accessibilityIdentifier("label.look")
                 .allowsHitTesting(false)
         }

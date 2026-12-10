@@ -99,7 +99,7 @@ final class LahzaUITests: XCTestCase {
         for k in ["knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev"] { tap(k) }
         el("knob.iso").swipeUp()
         el("knob.ev").swipeDown()
-        XCTAssertEqual(value("toggle.auto"), "MANUAL", "turning a manual knob switches to manual")
+        XCTAssertEqual(value("toggle.auto"), "Manual", "turning a manual knob switches to manual")
         shot("04_manual")
         tap("toggle.auto")
         tapPoint("look.tigris_night")

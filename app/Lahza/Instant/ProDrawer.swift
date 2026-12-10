@@ -37,10 +37,13 @@ struct DrawerTray: View {
     var body: some View {
         VStack(spacing: 8 * u) {
             HStack(spacing: 8 * u) {
+                // the mode pill keeps its whole words (owner, build 10: it showed "AU…" / "MA…")
                 ModeSegment(u: u)
-                Spacer(minLength: 4 * u)
+                    .fixedSize()
+                    .layoutPriority(2)
+                Spacer(minLength: 2 * u)
                 CaptureSwitch(u: u)
-                Spacer(minLength: 4 * u)
+                Spacer(minLength: 2 * u)
                 Button { model.feel.play(.pop); model.showCustomize = true } label: { Image(systemName: "paintpalette.fill") }
                     .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .coral, feel: nil))
                     .accessibilityIdentifier("btn.customize")
@@ -103,8 +106,10 @@ struct ModeSegment: View {
     private func seg(_ t: String, on: Bool) -> some View {
         Text(verbatim: t)
             .font(Clay.font(11 * u, .heavy))
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(on ? Color.white : Clay.inkSoft)
-            .padding(.horizontal, 10 * u)
+            .padding(.horizontal, 9 * u)
             .frame(height: 24 * u)
             .background(Capsule().fill(on ? Clay.coral : Color.clear).shadow(color: Clay.shadow.opacity(on ? 0.3 : 0), radius: 2, y: 1))
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: on)

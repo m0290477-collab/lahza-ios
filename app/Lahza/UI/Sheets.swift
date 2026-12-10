@@ -16,7 +16,10 @@ struct SheetHeader: View {
                 .buttonStyle(ClayButtonStyle(size: 40, tone: .coral, feel: .pop))
                 .accessibilityIdentifier(closeID)
                 .accessibilityLabel(L("a11y.close"))
+                // the raised button and its shadow stay whole inside the sheet (owner, build 10: clipped top-right)
+                .padding(6)
         }
+        .padding(.top, 8)
     }
 }
 

@@ -5,9 +5,13 @@ import SwiftUI
 // is portrait-locked). Positions are fractions of the body width W from the body's top-left corner.
 
 private struct BodyGrid {
-    let b: CGRect
+    let lay: BodyLayout
+    var b: CGRect { lay.body }
     var W: CGFloat { b.width }
-    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: b.minX + x * W, y: b.minY + y * W) }
+    /// y in body widths on the mockup body, mapped onto the (possibly taller) real body
+    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: b.minX + x * W, y: lay.ky(y)) }
+    /// a point at an absolute screen y (rows that follow a laid-out part)
+    func at(_ x: CGFloat, y: CGFloat) -> CGPoint { CGPoint(x: b.minX + x * W, y: y) }
     func s(_ k: CGFloat) -> CGFloat { k * W }
 }
 
@@ -19,25 +23,25 @@ struct BodyDetails: View {
 
     var body: some View {
         let t = themeStore.theme
-        let g = BodyGrid(b: lay.body)
+        let g = BodyGrid(lay: lay)
         let ink = t.ink(on: .body)
         let hi = Color.white.opacity(0.55)
         let lo = t.darker(.body).opacity(0.55)
-        let winBottomK: CGFloat = (lay.window.maxY - lay.body.minY) / g.W
+        let seamY: CGFloat = lay.window.maxY + g.s(0.022)
         // the lowest row (grille, colourway label) lines up with the PRO tab's centre
-        let lowRow: CGFloat = (lay.handle.midY - lay.body.minY) / g.W
+        let lowY: CGFloat = lay.handle.midY
         ZStack(alignment: .topLeading) {
             if !lay.landscape {
-                // embossed nameplate on the top band (the ready LED sits at its left end, see DetailsLive)
-                // nameplate: its outer margin (0.165 W) matches the flash block's on the right
-                Nameplate(t: t, w: g.s(0.40), h: g.s(0.062))
-                    .position(g.p(0.365, 0.052))
+                // embossed nameplate centred on the body, in the middle of the top band (owner, build 10: it was
+                // off-centre and crowded the flash). It stops short of the flash block's left edge.
+                Nameplate(t: t, w: Self.plateW(lay), h: g.s(0.056))
+                    .position(x: Self.plateX(lay), y: g.p(0, 0.055).y)
                 // the shell's seam under the viewfinder, with a screw at each end
                 Capsule().fill(lo).frame(width: g.s(0.78), height: max(1, g.s(0.006)))
                     .overlay(Capsule().fill(hi).frame(height: max(0.6, g.s(0.003))).offset(y: g.s(0.005)))
-                    .position(g.p(0.5, winBottomK + 0.022))
-                Screw(d: g.s(0.03), t: t).position(g.p(0.075, winBottomK + 0.022))
-                Screw(d: g.s(0.03), t: t).position(g.p(0.925, winBottomK + 0.022))
+                    .position(g.at(0.5, y: seamY))
+                Screw(d: g.s(0.03), t: t).position(g.at(0.075, y: seamY))
+                Screw(d: g.s(0.03), t: t).position(g.at(0.925, y: seamY))
                 Screw(d: g.s(0.026), t: t).position(g.p(0.5, 1.922))
                 // side vents on the right edge, beside the viewfinder
                 VStack(spacing: g.s(0.022)) {
@@ -49,7 +53,7 @@ struct BodyDetails: View {
                 .position(g.p(0.965, 0.62))
                 // speaker grille under the look dial
                 Grille(cols: 8, rows: 2, dot: g.s(0.014), gap: g.s(0.026), t: t)
-                    .position(g.p(0.83, lowRow))
+                    .position(g.at(0.83, y: lowY))
                 // the colourway's name, engraved like a model label (not a second counter)
                 HStack(spacing: g.s(0.012)) {
                     Image(systemName: "paintpalette.fill").font(.system(size: g.s(0.03), weight: .bold))
@@ -61,13 +65,17 @@ struct BodyDetails: View {
                 .foregroundStyle(ink.opacity(0.5))
                 .shadow(color: Color.white.opacity(0.5), radius: 0, y: 0.8)
                 .frame(width: g.s(0.25), height: g.s(0.05))
-                .position(g.p(0.155, lowRow))
+                .position(g.at(0.155, y: lowY))
             }
         }
         .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// The nameplate is centred on the body (0.36 W wide, under the flash's collar with a clear gap).
+    static func plateW(_ lay: BodyLayout) -> CGFloat { 0.36 * lay.body.width }
+    static func plateX(_ lay: BodyLayout) -> CGFloat { lay.body.midX }
 }
 
 private struct Nameplate: View {
@@ -136,11 +144,11 @@ struct DetailsLive: View {
 
     var body: some View {
         let t = themeStore.theme
-        let g = BodyGrid(b: lay.body)
+        let g = BodyGrid(lay: lay)
         ZStack(alignment: .topLeading) {
             if !lay.landscape {
                 ReadyLED(d: g.s(0.026), ready: engine.running && !engine.capturing, blinking: model.countdown != nil)
-                    .position(g.p(0.165 + 0.035, 0.052))
+                    .position(x: BodyDetails.plateX(lay) - BodyDetails.plateW(lay) / 2 + g.s(0.035), y: g.p(0, 0.055).y)
                 CounterWindow(t: t, value: todayCount, w: g.s(0.2), h: g.s(0.078))
                     .flattened(pad: 3)
                     .position(g.p(0.155, 1.43))

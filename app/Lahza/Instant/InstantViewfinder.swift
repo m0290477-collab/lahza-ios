@@ -97,7 +97,18 @@ struct GlassShine: View {
     }
 }
 
+/// A camera drawn as a showcase (Customize preview): no live preview surface, so the camera screen keeps the
+/// one Metal view the renderer draws into.
+private struct ShowcaseKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var lahzaShowcase: Bool {
+        get { self[ShowcaseKey.self] }
+        set { self[ShowcaseKey.self] = newValue }
+    }
+}
+
 struct ViewfinderView: View {
+    @Environment(\.lahzaShowcase) private var showcase
     let u: CGFloat
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
@@ -110,7 +121,18 @@ struct ViewfinderView: View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                PreviewSurface(renderer: engine.renderer)
+                if !showcase { PreviewSurface(renderer: engine.renderer) }
+                if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
+                    // neutral glass until the first live frame (owner saw a solid dark red at launch)
+                    ZStack {
+                        LinearGradient(colors: [Color(white: 0.22), Color(white: 0.14)], startPoint: .top, endPoint: .bottom)
+                        Image(systemName: "camera.aperture")
+                            .font(.system(size: 30 * u, weight: .light))
+                            .foregroundStyle(Color.white.opacity(0.28))
+                    }
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                }
                 if settings.grid { GridOverlay() }
                 if let p = model.focusPoint { FocusReticle().position(p) }
                 FlashBurst(trigger: model.flashBurst)

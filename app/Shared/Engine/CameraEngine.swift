@@ -56,6 +56,10 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published var switching = false
     /// The switch goes between the back and the front camera: the viewfinder flips over.
     @Published var flipping = false
+    /// Live frames are on the glass (false before the first frame after a start): the viewfinder shows a
+    /// neutral placeholder until then, never a dark tinted frame.
+    @Published var hasFrame = false
+    private var frameFlowing = false
 
     // Settings pushed in from the UI
     var useHEIF = true
@@ -229,6 +233,8 @@ final class CameraEngine: NSObject, ObservableObject {
     func stop() {
         if isDemo { demo?.stop(); demo = nil; return }
         renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
+        dataQueue.async { self.frameFlowing = false }
+        hasFrame = false
         sessionQueue.async {
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.running = false }
@@ -614,5 +620,9 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             DispatchQueue.main.async { [weak self] in self?.endSwitch() }
         }
         handleFrame(img, time: time)
+        if !frameFlowing {
+            frameFlowing = true
+            DispatchQueue.main.async { [weak self] in self?.hasFrame = true }
+        }
     }
 }
