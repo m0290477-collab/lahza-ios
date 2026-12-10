@@ -133,6 +133,29 @@ final class RollStore: ObservableObject {
         return item
     }
 
+    /// Puts a new file in place of a print (a decorated print replaces its plain one: one print per shot).
+    @discardableResult
+    func replace(_ id: UUID, with media: CapturedMedia, framed: Bool) -> RollItem? {
+        guard let i = items.firstIndex(where: { $0.id == id }), let d = media.data else { return nil }
+        let old = items[i]
+        let nid = UUID()
+        let file = "\(nid.uuidString).\(media.fileExtension)"
+        do { try d.write(to: dir.appendingPathComponent(file)) } catch { return nil }
+        let thumbName = "\(nid.uuidString)_t.jpg"
+        if let t = media.thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
+            try? jpg.write(to: dir.appendingPathComponent(thumbName))
+            thumbs[nid] = t
+        }
+        try? FileManager.default.removeItem(at: url(old))
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb))
+        thumbs[old.id] = nil
+        let item = RollItem(id: nid, isVideo: false, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
+                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil)
+        items[i] = item
+        save()
+        return item
+    }
+
     func setAsset(_ id: UUID, _ asset: String?) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         items[i].assetID = asset

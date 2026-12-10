@@ -172,6 +172,37 @@ final class LahzaUITests: XCTestCase {
         shot("00_centred")
     }
 
+    /// Build 10: every colourway card in "Choose your camera" is picked on the first tap (shown selected),
+    /// and the last one picked is the camera's colourway after Ready.
+    func testIntroPickEach() {
+        launch(onboarded: false)
+        let confirm = el("intro.confirm")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 60), "choose your camera step")
+        sleep(1)
+        let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'intro.card.'"))
+        let ids = cards.allElementsBoundByIndex.map { $0.identifier }
+        XCTAssertGreaterThanOrEqual(ids.count, 3, "colourway cards")
+        var last = ""
+        for id in ids {
+            let c = el(id)
+            if !c.isHittable { // bring it into view the way a person would: swipe the carousel
+                for _ in 0..<6 where !c.isHittable { cards.firstMatch.swipeLeft(velocity: 200); usleep(500_000) }
+            }
+            c.tap()
+            usleep(900_000)
+            XCTAssertEqual(c.value as? String, "selected", "\(id) selected on the first tap")
+            last = String(id.dropFirst("intro.card.".count))
+        }
+        shot("16_intro_pick_each")
+        confirm.tap()
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 30), "camera after the intro")
+        sleep(1)
+        XCTAssertEqual(value("camera.theme"), last, "the last pick is the camera's colourway")
+        // the intro is gone and takes no taps: the shutter works
+        tap("btn.shutter")
+        XCTAssertTrue(el("print.out").waitForExistence(timeout: 6), "shutter works right after the intro")
+    }
+
     /// Build 9: the print that comes out of the slot lifts fully into view (it was cut off by the screen bottom).
     func testPrintVisible() {
         launch(["--hold-print"])

@@ -53,6 +53,8 @@ struct IntroView: View {
             .ignoresSafeArea()
         }
         .opacity(director.fade)
+        // once it fades out it takes no taps (the camera / its controls are underneath)
+        .allowsHitTesting(director.fade > 0.99)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("intro.view")
@@ -115,20 +117,27 @@ struct BuildProgress: View {
 struct ColourCarousel: View {
     @ObservedObject var director: IntroDirector
     @State private var centred: String?
+    /// While a tap scrolls its card to the centre, the cards passing by must not be picked.
+    @State private var tapScrollUntil: Date = .distantPast
 
     var body: some View {
         VStack(spacing: 16) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(CameraTheme.presets) { t in
-                        ThemeCard(theme: t, selected: director.themeID == t.id)
-                            .id(t.id)
-                            .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { centred = t.id } }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityIdentifier("intro.card.\(t.id)")
-                            .accessibilityLabel(t.number + " " + t.name)
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { centred = t.id }
+                        // the whole card is the button: picked on the first tap (sound + haptic in choose),
+                        // then scrolled to the centre
+                        Button { pick(t.id) } label: {
+                            ThemeCard(theme: t, selected: director.themeID == t.id)
+                                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .id(t.id)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityIdentifier("intro.card.\(t.id)")
+                        .accessibilityLabel(t.number + " " + t.name)
+                        .accessibilityValue(director.themeID == t.id ? "selected" : "")
+                        .accessibilityAddTraits(director.themeID == t.id ? [.isButton, .isSelected] : .isButton)
                     }
                 }
                 .scrollTargetLayout()
@@ -138,9 +147,13 @@ struct ColourCarousel: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $centred, anchor: .center)
             .frame(height: 112)
-            .onChange(of: centred) { _, id in if let id { director.choose(id) } }
+            .onChange(of: centred) { _, id in
+                // a swipe that settles on a card picks it; a tap already picked its card
+                if let id, Date() > tapScrollUntil { director.choose(id) }
+            }
             .onChange(of: director.themeID) { _, id in if centred != id { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { centred = id } } }
             .onAppear { centred = director.themeID }
+            .disabled(director.phase != .choose)
             Button { director.confirm() } label: {
                 HStack(spacing: 10) {
                     Text(verbatim: L("intro.confirm"))
@@ -159,6 +172,12 @@ struct ColourCarousel: View {
             .buttonStyle(PressStyle(depth: 3))
             .accessibilityIdentifier("intro.confirm")
         }
+    }
+
+    private func pick(_ id: String) {
+        tapScrollUntil = Date().addingTimeInterval(0.7)
+        director.choose(id)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { centred = id }
     }
 }
 
@@ -184,7 +203,16 @@ struct ThemeCard: View {
             .padding(10)
         }
         .frame(width: 104, height: 78)
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(selected ? 1 : 0.5), lineWidth: selected ? 3.5 : 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? Clay.ink : Color.white.opacity(0.5), lineWidth: selected ? 3.5 : 1.5))
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Color.white, Clay.ink)
+                    .offset(x: 7, y: -7)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
         .shadow(color: Clay.shadow.opacity(selected ? 0.4 : 0.18), radius: selected ? 9 : 4, y: selected ? 6 : 3)
         .rotationEffect(.degrees(selected ? -3 : 0))
         .scaleEffect(selected ? 1.1 : 0.94)
@@ -418,7 +446,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     // MARK: choose + finale
 
     func choose(_ id: String) {
-        guard phase == .choose, id != themeID, let t = CameraTheme.presets.first(where: { $0.id == id }) else { return }
+        guard phase == .choose else { return }
+        if id == themeID { play(.toggle, 0.5); return } // tapping the picked card again still answers
+        guard let t = CameraTheme.presets.first(where: { $0.id == id }) else { return }
         themeID = id
         chosen = t
         play(.theme)

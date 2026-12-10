@@ -24,11 +24,14 @@ struct BodyDetails: View {
         let hi = Color.white.opacity(0.55)
         let lo = t.darker(.body).opacity(0.55)
         let winBottomK: CGFloat = (lay.window.maxY - lay.body.minY) / g.W
+        // the lowest row (grille, colourway label) lines up with the PRO tab's centre
+        let lowRow: CGFloat = (lay.handle.midY - lay.body.minY) / g.W
         ZStack(alignment: .topLeading) {
             if !lay.landscape {
                 // embossed nameplate on the top band (the ready LED sits at its left end, see DetailsLive)
-                Nameplate(t: t, w: g.s(0.32), h: g.s(0.062))
-                    .position(g.p(0.42, 0.052))
+                // nameplate: its outer margin (0.165 W) matches the flash block's on the right
+                Nameplate(t: t, w: g.s(0.40), h: g.s(0.062))
+                    .position(g.p(0.365, 0.052))
                 // the shell's seam under the viewfinder, with a screw at each end
                 Capsule().fill(lo).frame(width: g.s(0.78), height: max(1, g.s(0.006)))
                     .overlay(Capsule().fill(hi).frame(height: max(0.6, g.s(0.003))).offset(y: g.s(0.005)))
@@ -39,25 +42,26 @@ struct BodyDetails: View {
                 // side vents on the right edge, beside the viewfinder
                 VStack(spacing: g.s(0.022)) {
                     ForEach(0..<5, id: \.self) { _ in
-                        Capsule().fill(lo).frame(width: g.s(0.045), height: g.s(0.011))
+                        Capsule().fill(lo).frame(width: g.s(0.03), height: g.s(0.011))
                             .overlay(Capsule().stroke(hi, lineWidth: 0.6).offset(y: 0.6))
                     }
                 }
-                .position(g.p(0.968, 0.62))
+                .position(g.p(0.965, 0.62))
                 // speaker grille under the look dial
-                Grille(cols: 8, rows: 3, dot: g.s(0.014), gap: g.s(0.026), t: t)
-                    .position(g.p(0.83, 1.692))
-                // the colourway's number plate, bottom left
+                Grille(cols: 8, rows: 2, dot: g.s(0.014), gap: g.s(0.026), t: t)
+                    .position(g.p(0.83, lowRow))
+                // the colourway's name, engraved like a model label (not a second counter)
                 HStack(spacing: g.s(0.012)) {
-                    Text(verbatim: t.number).font(.system(size: g.s(0.042), weight: .black, design: .rounded)).monospacedDigit()
-                    Text(verbatim: t.isPreset ? t.name.uppercased() : "LAHZA").font(.system(size: g.s(0.026), weight: .heavy, design: .rounded))
+                    Image(systemName: "paintpalette.fill").font(.system(size: g.s(0.03), weight: .bold))
+                    Text(verbatim: (t.isPreset ? t.name : "Lahza").uppercased())
+                        .font(.system(size: g.s(0.03), weight: .heavy, design: .rounded))
+                        .tracking(g.s(0.004))
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .foregroundStyle(ink.opacity(0.62))
-                .frame(width: g.s(0.24), height: g.s(0.07))
-                .background(Capsule().fill(t.rgb(.body).tone(0.08).color))
-                .overlay(Capsule().strokeBorder(LinearGradient(colors: [hi, lo], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                .position(g.p(0.18, 1.692))
+                .foregroundStyle(ink.opacity(0.5))
+                .shadow(color: Color.white.opacity(0.5), radius: 0, y: 0.8)
+                .frame(width: g.s(0.25), height: g.s(0.05))
+                .position(g.p(0.155, lowRow))
             }
         }
         .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
@@ -136,7 +140,7 @@ struct DetailsLive: View {
         ZStack(alignment: .topLeading) {
             if !lay.landscape {
                 ReadyLED(d: g.s(0.026), ready: engine.running && !engine.capturing, blinking: model.countdown != nil)
-                    .position(g.p(0.42 - 0.16 + 0.03, 0.052))
+                    .position(g.p(0.165 + 0.035, 0.052))
                 CounterWindow(t: t, value: todayCount, w: g.s(0.2), h: g.s(0.078))
                     .flattened(pad: 3)
                     .position(g.p(0.155, 1.43))

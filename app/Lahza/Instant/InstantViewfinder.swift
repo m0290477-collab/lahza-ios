@@ -183,6 +183,7 @@ struct ViewfinderHUD: View {
                     RecordTime(seconds: engine.recordSeconds, u: u)
                 } else if !model.drawerOpen && model.backLenses.count > 1 && !model.isFront {
                     LensChips(u: u * 0.84, prefix: "vfchip")
+                        .padding(.top, 7 * u) // clear of the glass's curved top edge
                 }
                 Spacer()
                 // kept clear of the glass's rounded corners so nothing is clipped

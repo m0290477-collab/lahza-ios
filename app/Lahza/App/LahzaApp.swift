@@ -131,7 +131,7 @@ struct FeelProbeView: View {
             .accessibilityElement()
             .accessibilityIdentifier("qa.feel")
             .accessibilityLabel("feel")
-            .accessibilityValue("\(probe.count) \(probe.last)")
+            .accessibilityValue("\(probe.count) \(probe.last) adds=\(probe.photoAdds)")
             .allowsHitTesting(false)
     }
 }

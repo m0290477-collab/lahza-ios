@@ -450,7 +450,8 @@ final class AppModel: ObservableObject {
             feel.play(.whirr)
             printOut = PrintOut(image: m.thumbnail, isVideo: true)
         }
-        guard let item, !engine.isDemo else { return }
+        guard let item else { return }
+        // exactly one Photos add per shot (PhotoSaver skips the library itself in demo runs)
         // Photos gets the whole print with its white frame (Settings > Capture > Print frame, default on).
         // RAW shots keep the original so the RAW pair stays intact.
         if settings.printFrame, m.kind == .photo, m.rawURL == nil {

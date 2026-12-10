@@ -326,6 +326,7 @@ struct DecorateView: View {
     @State private var pinch: CGFloat = 1
     @State private var twist: Double = 0
     @State private var dragFrom: CGPoint?
+    @State private var lastCanvas: CGSize = .zero
 
     var body: some View {
         ZStack {
@@ -334,6 +335,7 @@ struct DecorateView: View {
                 header
                 GeometryReader { g in
                     let fit = canvasSize(in: g.size)
+                    let _ = DispatchQueue.main.async { if lastCanvas != fit { lastCanvas = fit } }
                     // the whole print is the canvas: stickers go on the photo or on the white frame
                     canvas(size: fit)
                         .frame(width: fit.width, height: fit.height)
@@ -371,6 +373,7 @@ struct DecorateView: View {
                     PlacedSticker(kind: .emoji("💖"), pos: CGPoint(x: 0.16, y: 0.9), scale: 1.0, angle: -10),
                     PlacedSticker(kind: .emoji("⭐️"), pos: CGPoint(x: 0.94, y: 0.06), scale: 0.8, angle: 12),
                 ]
+                stickers = stickers.map { st in var c = st; c.pos = Self.clamped(st.pos, st); return c }
                 selected = stickers.last?.id
                 if LaunchArgs.has("--demo-export") {
                     Task { @MainActor in
@@ -432,7 +435,7 @@ struct DecorateView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .clipped()
+        // not clipped: stickers are kept inside the print, and the selection box / × stay whole near an edge
         .contentShape(Rectangle())
         .onTapGesture { selected = nil }
         .simultaneousGesture(MagnifyGesture()
@@ -570,12 +573,46 @@ struct DecorateView: View {
         selected = placed.id
     }
 
+    /// The ink bounding box of one sticker drawn alone on a print `width` wide, as fractions of the print.
+    @MainActor static func stickerBox(_ st: PlacedSticker, width: CGFloat, scale: CGFloat) -> CGRect? {
+        let size = PrintGeo.size(width)
+        let v = ZStack {
+            Color.clear
+            StickerArt(kind: st.kind, s: width * 0.2)
+                .scaleEffect(st.scale)
+                .rotationEffect(.degrees(st.angle))
+                .position(x: st.pos.x * width, y: st.pos.y * size.height)
+        }
+        .frame(width: size.width, height: size.height)
+        .environment(\.layoutDirection, .leftToRight)
+        let r = ImageRenderer(content: v)
+        r.scale = scale
+        guard let cg = r.cgImage else { return nil }
+        let W = cg.width, H = cg.height
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let buf = ctx.data else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+        let p = buf.bindMemory(to: UInt8.self, capacity: W * H * 4)
+        var x0 = W, y0 = H, x1 = -1, y1 = -1
+        for y in 0..<H {
+            for x in 0..<W where p[(y * W + x) * 4 + 3] > 24 {
+                x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+            }
+        }
+        guard x1 >= x0, y1 >= y0 else { return nil }
+        // a bitmap context's memory runs top row first
+        let top = CGFloat(y0), bottom = CGFloat(y1)
+        return CGRect(x: CGFloat(x0) / CGFloat(W), y: top / CGFloat(H), width: CGFloat(x1 - x0 + 1) / CGFloat(W), height: (bottom - top + 1) / CGFloat(H))
+    }
+
     /// Keeps the whole sticker (its turned bounding box) inside the print: positions are fractions of the
     /// print, a sticker is 0.2 of the print width times its scale.
     static func clamped(_ p: CGPoint, _ st: PlacedSticker) -> CGPoint {
         let a = abs(st.angle) * .pi / 180
         let k = abs(cos(a)) + abs(sin(a))
-        let hx = 0.1 * st.scale * CGFloat(k) * 1.04
+        // + a small inset so the whole sticker (and its selection box) sits inside the print
+        let hx = 0.1 * st.scale * CGFloat(k) * 1.04 + 0.015
         let hy = hx / PrintGeo.heightK
         func c(_ v: CGFloat, _ h: CGFloat) -> CGFloat { h >= 0.5 ? 0.5 : min(1 - h, max(h, v)) }
         return CGPoint(x: c(p.x, hx), y: c(p.y, hy))
@@ -624,14 +661,34 @@ struct DecorateView: View {
         if LaunchArgs.has("--demo-export"), let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             try? data.write(to: docs.appendingPathComponent("export_framed.jpg"))
             try? PrintExport.photoOnly(fromFramed: out).jpegData(compressionQuality: 0.9)?.write(to: docs.appendingPathComponent("export_photo.jpg"))
+            // editor vs export: each sticker drawn alone at the editor's size and at the export size; their
+            // ink bounding boxes, as fractions of the print, must match (within 1 %)
+            let editorW: CGFloat = lastCanvas.width > 10 ? lastCanvas.width : 330
+            var rows: [[String: Any]] = []
+            var worst: CGFloat = 0
+            for st in list {
+                let a = Self.stickerBox(st, width: editorW, scale: 3)
+                let b = Self.stickerBox(st, width: w, scale: r.scale)
+                if let a, let b {
+                    let err = max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
+                    worst = max(worst, err)
+                    rows.append(["sticker": st.kind.id, "editor": [a.minX, a.minY, a.width, a.height], "export": [b.minX, b.minY, b.width, b.height], "err": err])
+                }
+            }
+            let rep: [String: Any] = ["editorWidth": editorW, "exportWidthPx": w * r.scale, "maxError": worst, "pass": worst <= 0.01, "stickers": rows]
+            if let j = try? JSONSerialization.data(withJSONObject: rep, options: [.prettyPrinted]) {
+                try? j.write(to: docs.appendingPathComponent("export_check.json"))
+            }
         }
         let media = CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                   lookID: item.lookID, thumbnail: FrameProcessor.thumbnail(from: data))
-        let added = roll.add(media, framed: true)
+        // the decorated print takes the plain one's place in the album (one print per shot); Photos gets the
+        // decorated version once
+        let added = roll.replace(item.id, with: media, framed: true) ?? roll.add(media, framed: true)
         Feedback.shared.play(.chime)
         saved = true
         // Photos is asked for the first time here (a save), never earlier
-        if let added, !LaunchArgs.demo {
+        if let added {
             let toPhotos = CapturedMedia(kind: .photo, data: photoData, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                          lookID: item.lookID, thumbnail: media.thumbnail)
             PhotoSaver.save(toPhotos) { asset in

@@ -306,6 +306,10 @@ final class FeelProbe: ObservableObject {
     static let shared = FeelProbe()
     @Published private(set) var count = 0
     @Published private(set) var last = ""
+    @Published private(set) var photoAdds = 0
+    func notePhotoAdd() {
+        if Thread.isMainThread { photoAdds += 1 } else { DispatchQueue.main.async { self.photoAdds += 1 } }
+    }
     func note(_ name: String) {
         let apply = { self.count += 1; self.last = name }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }

@@ -129,7 +129,8 @@ struct BodyLayout {
             let slotH: CGFloat = 0.13 * W
             let s = CGRect(x: b.minX + 0.07 * W, y: b.maxY - 0.055 * W - slotH, width: 0.86 * W, height: slotH)
             slot = s
-            handle = CGRect(x: b.midX - 0.15 * W, y: s.minY - 0.016 * W - 0.07 * W, width: 0.30 * W, height: 0.07 * W)
+            // the PRO tab sits half way between the shutter and the slot (same gap above and below)
+            handle = CGRect(x: b.midX - 0.15 * W, y: s.minY - 0.0275 * W - 0.07 * W, width: 0.30 * W, height: 0.07 * W)
             let fw: CGFloat = 0.21 * W
             let fh: CGFloat = lift + 0.14 * W
             flash = CGRect(x: b.maxX - 0.27 * W - fw / 2, y: y0 - lift, width: fw, height: fh)
@@ -497,17 +498,11 @@ struct RecLampBadge: View {
 
     var body: some View {
         let u = lay.u
+        // the self-timer shows on its own mini button now; the lamp only lights while recording
         HStack(spacing: 5 * u) {
             if engine.isRecording { RecLamp(u: u) }
-            if settings.timer > 0 {
-                Text(verbatim: "\(settings.timer)s")
-                    .font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.white)
-                    .padding(.horizontal, 5 * u).frame(height: 16 * u)
-                    .background(Capsule().fill(Color.black.opacity(0.25)))
-                    .accessibilityIdentifier("badge.timer")
-            }
         }
-        .position(x: lay.lamp.x + (settings.timer > 0 ? 16 * u : 0), y: lay.lamp.y)
+        .position(x: lay.lamp.x, y: lay.lamp.y)
     }
 }
 
@@ -754,7 +749,7 @@ struct LookDial: View {
                 .foregroundStyle(t.ink(on: .body).opacity(0.85))
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: d * 1.3)
-                .offset(y: 17 * u)
+                .offset(y: 14 * u)
                 .accessibilityIdentifier("label.look")
                 .allowsHitTesting(false)
         }
@@ -932,12 +927,13 @@ struct Strap: View {
             p.addCurve(to: CGPoint(x: outX, y: (lug.y + bottomY) / 2 + 30 * u),
                        control1: CGPoint(x: lug.x - 10 * u, y: lug.y + 80 * u),
                        control2: CGPoint(x: outX - 4 * u, y: (lug.y + bottomY) / 2 - 40 * u))
-            p.addCurve(to: CGPoint(x: b.minX - 6 * u, y: bottomY),
+            // the loop stays clear of the body edge (it overlapped it on device)
+            p.addCurve(to: CGPoint(x: b.minX - 9 * u, y: bottomY),
                        control1: CGPoint(x: outX + 4 * u, y: bottomY - 50 * u),
-                       control2: CGPoint(x: b.minX - 18 * u, y: bottomY - 6 * u))
-            p.addCurve(to: CGPoint(x: b.minX - 2 * u, y: lug.y + 60 * u),
-                       control1: CGPoint(x: b.minX + 8 * u, y: bottomY + 4 * u),
-                       control2: CGPoint(x: b.minX + 2 * u, y: (lug.y + bottomY) / 2 + 60 * u))
+                       control2: CGPoint(x: b.minX - 20 * u, y: bottomY - 6 * u))
+            p.addCurve(to: CGPoint(x: b.minX - 6 * u, y: lug.y + 60 * u),
+                       control1: CGPoint(x: b.minX - 3 * u, y: bottomY + 2 * u),
+                       control2: CGPoint(x: b.minX - 4 * u, y: (lug.y + bottomY) / 2 + 60 * u))
         }
         let rope = Color(red: 0.95, green: 0.90, blue: 0.79)
         ZStack {

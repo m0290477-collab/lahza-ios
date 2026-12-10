@@ -97,6 +97,8 @@ jobs:
           C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
           cp "$C/Documents/export_framed.jpg" out/shots/export_framed.jpg 2>/dev/null || echo "no export_framed"
           cp "$C/Documents/export_photo.jpg" out/shots/export_photo.jpg 2>/dev/null || echo "no export_photo"
+          cp "$C/Documents/export_check.json" out/shots/export_check.json 2>/dev/null || echo "no export_check"
+          cat out/shots/export_check.json 2>/dev/null | head -5
           shoot hot en none 8 --onboarded --force-hot
           ls out/shots
       - name: Intro recording

@@ -17,6 +17,9 @@ struct CapturedMedia {
 /// Saves into the user's library with add-only access (no reading of their photos).
 enum PhotoSaver {
     static func save(_ media: CapturedMedia, completion: @escaping (String?) -> Void) {
+        // UI tests count every add (one per shot); demo / simulator runs never touch the library
+        if LaunchArgs.uiTesting { FeelProbe.shared.notePhotoAdd() }
+        if LaunchArgs.demo { completion(nil); return }
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else { completion(nil); return }
             var placeholder: String?
