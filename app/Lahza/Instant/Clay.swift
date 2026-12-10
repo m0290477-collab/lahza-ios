@@ -209,12 +209,16 @@ struct PopLines: View {
     var body: some View {
         Canvas { ctx, size in
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
-            let r = min(size.width, size.height) / 2
+            let r: CGFloat = min(size.width, size.height) / 2
+            let inner: CGFloat = r - length
+            let n: Double = Double(max(1, count - 1))
             for k in 0..<count {
-                let a = (-90 - spread / 2 + spread * Double(k) / Double(max(1, count - 1))) * .pi / 180
+                let deg: Double = -90 - spread / 2 + spread * Double(k) / n
+                let a: CGFloat = CGFloat(deg * Double.pi / 180)
+                let ca: CGFloat = cos(a), sa: CGFloat = sin(a)
                 var p = Path()
-                p.move(to: CGPoint(x: c.x + cos(a) * (r - length), y: c.y + sin(a) * (r - length)))
-                p.addLine(to: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r))
+                p.move(to: CGPoint(x: c.x + ca * inner, y: c.y + sa * inner))
+                p.addLine(to: CGPoint(x: c.x + ca * r, y: c.y + sa * r))
                 ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
             }
         }
