@@ -697,23 +697,6 @@ struct CustomizeView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("customize.tab.\(p.rawValue)")
                         }
-                        Divider().frame(height: 22)
-                        ForEach(CamShape.allCases) { s in
-                            Button {
-                                Feedback.shared.play(.theme, intensity: 0.7)
-                                var t = working
-                                t.shape = s
-                                t.id = "custom"
-                                apply(t, sweep: false)
-                            } label: {
-                                Text(verbatim: s.title).font(Clay.font(13, .heavy))
-                                    .foregroundStyle(working.shape == s ? Color.white : Clay.ink)
-                                    .padding(.horizontal, 10).frame(height: 30)
-                                    .background(Capsule().fill(working.shape == s ? Clay.ink : Clay.creamDeep.opacity(0.5)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("customize.shape.\(s.rawValue)")
-                        }
                     }
                     .padding(.horizontal, 14)
                 }
@@ -730,11 +713,31 @@ struct CustomizeView: View {
                     }
                 }
                 .padding(.horizontal, 18)
-                ColorPicker(selection: Binding(get: { working.color(part) }, set: { set(RGB($0)) }), supportsOpacity: false) {
-                    Text(verbatim: L("customize.wheel")).font(Clay.font(14, .heavy))
+                // body shape + any colour on one row, all on screen (the shapes used to sit off screen in the tab strip)
+                HStack(spacing: 6) {
+                    ForEach(CamShape.allCases) { s in
+                        Button {
+                            Feedback.shared.play(.theme, intensity: 0.7)
+                            var t = working
+                            t.shape = s
+                            t.id = "custom"
+                            apply(t, sweep: false)
+                        } label: {
+                            Text(verbatim: s.title).font(Clay.font(13, .heavy))
+                                .foregroundStyle(working.shape == s ? Color.white : Clay.ink)
+                                .padding(.horizontal, 10).frame(height: 30)
+                                .background(Capsule().fill(working.shape == s ? Clay.ink : Clay.creamDeep.opacity(0.5)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("customize.shape.\(s.rawValue)")
+                    }
+                    Spacer(minLength: 6)
+                    Text(verbatim: L("customize.wheel")).font(Clay.font(14, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                    ColorPicker(selection: Binding(get: { working.color(part) }, set: { set(RGB($0)) }), supportsOpacity: false) { EmptyView() }
+                        .labelsHidden()
+                        .accessibilityIdentifier("customize.wheel")
                 }
-                .padding(.horizontal, 22)
-                .accessibilityIdentifier("customize.wheel")
+                .padding(.horizontal, 18)
                 HStack(spacing: 16) {
                     Button {
                         Feedback.shared.play(.drawerClose)

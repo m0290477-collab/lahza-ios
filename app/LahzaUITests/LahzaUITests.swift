@@ -255,8 +255,16 @@ final class LahzaUITests: XCTestCase {
         tap("hub.achievements")
         shot("08e_achievements")
         tap("hub.back")
-        app.swipeDown()
-        app.swipeDown()
+        // bring Replay intro on screen by dragging the hub's list (a swipe down at the top closed the sheet)
+        let replay = el("settings.replay")
+        XCTAssertTrue(replay.waitForExistence(timeout: 5), "missing settings.replay")
+        for _ in 0..<3 where replay.exists && !replay.isHittable {
+            let win = app.windows.firstMatch
+            let dy = win.frame.midY - replay.frame.midY
+            let c = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy * 0.9)))
+            usleep(800_000)
+        }
         tap("settings.replay")
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "Replay intro should open the intro")
         XCTAssertFalse(el("intro.skip").exists, "no skip button")

@@ -242,7 +242,7 @@ final class AppModel: ObservableObject {
     private func showLookToast() {
         let name = look.name
         lookToast = name
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             if self?.lookToast == name { self?.lookToast = nil }
         }
     }

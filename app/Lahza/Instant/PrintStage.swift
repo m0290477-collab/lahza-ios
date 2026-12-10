@@ -56,17 +56,18 @@ struct PrintFlight: View {
         let angle: Double = phase == .presented ? (hangs ? 3.5 : -3.5) : (phase == .flying ? 14 : (phase == .ejecting && hangs ? 1.5 : 0))
         let scale: CGFloat = phase == .flying ? 0.14 : 1
         let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo)
-            .contentShape(Rectangle())
+        card
+            .mask(alignment: .top) {
+                Rectangle().padding(.top, hidden)
+            }
+            // only the part that shows out of the slot takes taps (the hidden part covered the drawer handle)
+            .contentShape(TopTrimmedRect(trim: hidden))
             .onTapGesture { openAlbum() }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("print.out")
             .accessibilityLabel(L("a11y.print"))
             .accessibilityValue(develop > 0.98 ? L("print.ready") : L("print.developing"))
             .accessibilityAddTraits(.isButton)
-        card
-            .mask(alignment: .top) {
-                Rectangle().padding(.top, hidden)
-            }
             .offset(x: wiggle ? 0.7 : -0.7)
             .rotationEffect(.degrees(angle), anchor: .top)
             .scaleEffect(scale)
@@ -155,5 +156,14 @@ struct PrintCard: View {
                 .fill(LinearGradient(colors: [Color.white, Color(red: 0.97, green: 0.965, blue: 0.955)], startPoint: .top, endPoint: .bottom))
         )
         .overlay(RoundedRectangle(cornerRadius: width * 0.025, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
+    }
+}
+
+/// A rectangle with its top `trim` points cut off (the part of the print still inside the slot).
+struct TopTrimmedRect: Shape {
+    var trim: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let t = min(max(0, trim), rect.height)
+        return Path(CGRect(x: rect.minX, y: rect.minY + t, width: rect.width, height: rect.height - t))
     }
 }
