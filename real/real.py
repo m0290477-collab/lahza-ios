@@ -49,7 +49,7 @@ try:
     sc.view_settings.look = "Medium High Contrast"
 except Exception:
     pass
-sc.view_settings.exposure = -0.35
+sc.view_settings.exposure = -0.5
 sc.render.image_settings.file_format = "PNG"
 
 def mat(name, color, rough=0.35, metal=0.0, coat=0.0, spec=0.5, emission=None, transmission=0.0, ior=1.45, bump=None):
@@ -106,7 +106,10 @@ tex = nt.nodes.new("ShaderNodeTexImage")
 img_path = os.path.join(HERE, "scene.jpg")
 if os.path.exists(img_path):
     tex.image = bpy.data.images.load(img_path)
-em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 1.25
+    print("SCREEN IMAGE", tex.image.size[:])
+else:
+    print("NO SCREEN IMAGE", img_path)
+em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 0.55
 out = nt.nodes.new("ShaderNodeOutputMaterial")
 nt.links.new(tex.outputs["Color"], em.inputs["Color"]); nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
@@ -260,13 +263,13 @@ for sx, sz in ((-0.038, 0.0615), (0.038, 0.0615), (-0.038, -0.0615), (0.038, -0.
 # side strap lug + braided strap
 bpy.ops.mesh.primitive_torus_add(major_radius=0.0045, minor_radius=0.0012, location=(-W / 2 - 0.0012, 0, 0.04), rotation=(0, math.pi / 2, 0))
 lug = bpy.context.object; bpy.ops.object.shade_smooth(); add_obj(lug, M["chrome"])
-cu = bpy.data.curves.new("strap", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.0028; cu.bevel_resolution = 4
-sp = cu.splines.new("BEZIER"); pts = [(-W / 2 - 0.003, 0, 0.04), (-W / 2 - 0.014, -0.012, -0.01), (-W / 2 - 0.02, -0.02, -0.08), (-W / 2 - 0.01, -0.03, -0.13)]
+cu = bpy.data.curves.new("strap", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.0019; cu.bevel_resolution = 4
+sp = cu.splines.new("BEZIER"); pts = [(-W / 2 - 0.003, 0, 0.04), (-W / 2 - 0.008, 0.006, -0.01), (-W / 2 - 0.012, 0.02, -0.055), (-W / 2 + 0.01, 0.05, -H / 2 + 0.002), (0.02, 0.07, -H / 2 + 0.002)]
 sp.bezier_points.add(len(pts) - 1)
 for bp_, pt in zip(sp.bezier_points, pts):
     bp_.co = pt; bp_.handle_left_type = bp_.handle_right_type = "AUTO"
 so = bpy.data.objects.new("strap", cu); sc.collection.objects.link(so)
-rope = mat("rope", hexc(T["trim"]), rough=0.7)
+rope = mat("rope", hexc(T["bezel"]), rough=0.75)
 w = rope.node_tree.nodes.new("ShaderNodeTexWave"); w.inputs["Scale"].default_value = 260
 if "Distortion" in w.inputs: w.inputs["Distortion"].default_value = 2
 bp2 = rope.node_tree.nodes.new("ShaderNodeBump"); bp2.inputs["Strength"].default_value = 0.6
@@ -277,7 +280,7 @@ cu.materials.append(rope)
 bg = hexc(T["bg"])
 bpy.ops.mesh.primitive_plane_add(size=3, location=(0, 0.2, -H / 2 - 0.0005))
 floor = bpy.context.object
-add_obj(floor, mat("floor", (bg[0] * 1.6, bg[1] * 1.6, bg[2] * 1.6, 1), rough=0.38))
+add_obj(floor, mat("floor", (bg[0] * 1.2, bg[1] * 1.2, bg[2] * 1.2, 1), rough=0.5))
 bpy.ops.mesh.primitive_plane_add(size=3, location=(0, 0.25, 0.5), rotation=(math.pi / 2, 0, 0))
 add_obj(bpy.context.object, mat("wall", (bg[0] * 0.6, bg[1] * 0.6, bg[2] * 0.6, 1), rough=0.8))
 
@@ -289,7 +292,7 @@ pick = [h for h in hdr if "studio" in os.path.basename(h)] or [h for h in hdr if
 if pick:
     env.image = bpy.data.images.load(pick[0])
     print("HDRI", pick[0])
-bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.35
+bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.22
 wn.links.new(env.outputs["Color"], bgn.inputs["Color"])
 
 def area(name, loc, size, power, color=(1, 1, 1), target=(0, 0, 0)):
@@ -297,10 +300,10 @@ def area(name, loc, size, power, color=(1, 1, 1), target=(0, 0, 0)):
     lo = bpy.data.objects.new(name, ld); sc.collection.objects.link(lo); lo.location = loc
     tc = lo.constraints.new("TRACK_TO"); e = bpy.data.objects.new(name + "_t", None); sc.collection.objects.link(e); e.location = target
     tc.target = e; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
-area("key", (-0.35, -0.45, 0.35), 0.45, 55, (1, 0.96, 0.9))
-area("fill", (0.45, -0.35, 0.05), 0.6, 18, (0.9, 0.95, 1))
-area("rim", (0.25, 0.3, 0.35), 0.25, 30)
-area("top", (0, -0.1, 0.5), 0.3, 12)
+area("key", (-0.35, -0.45, 0.35), 0.45, 22, (1, 0.96, 0.9))
+area("fill", (0.45, -0.35, 0.05), 0.6, 6, (0.9, 0.95, 1))
+area("rim", (0.25, 0.3, 0.35), 0.25, 16)
+area("top", (0, -0.1, 0.5), 0.3, 5)
 
 # ---------------------------------------------------------------- camera
 cd = bpy.data.cameras.new("cam"); co = bpy.data.objects.new("cam", cd); sc.collection.objects.link(co); sc.camera = co
