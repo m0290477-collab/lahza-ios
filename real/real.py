@@ -182,9 +182,9 @@ def text(s, size, loc, m, extrude=0.0006, align="CENTER", rot=(math.pi / 2, 0, 0
 W, H, D = 0.088, 0.138, 0.034
 Y0 = -D / 2  # front face plane
 # body: front shell in the body colour, back shell in trim, a seam between
-rbox("front_shell", (W, D * 0.62, H), (0, -D * 0.19, 0), M["body"], bevel=0.011, seg=10)
-rbox("back_shell", (W - 0.001, D * 0.42, H - 0.001), (0, D * 0.29, 0), M["back"], bevel=0.011, seg=10)
-rbox("seam", (W - 0.0025, 0.0016, H - 0.0025), (0, D * 0.115, 0), M["black"], bevel=0.009, seg=6)
+rbox("front_shell", (W, D * 0.62, H), (0, -D * 0.19, 0), M["body"], bevel=0.008, seg=10)
+rbox("back_shell", (W - 0.001, D * 0.42, H - 0.001), (0, D * 0.29, 0), M["back"], bevel=0.008, seg=10)
+rbox("seam", (W - 0.0025, 0.0016, H - 0.0025), (0, D * 0.115, 0), M["black"], bevel=0.0065, seg=6)
 
 # viewfinder: a thick bezel frame (a real hole cut by a boolean), the screen recessed behind glass
 VW, VH, VZ = 0.068, 0.066, 0.010
@@ -208,7 +208,7 @@ rbox("glass", (VW - 0.0125, 0.001, VH - 0.0125), (0, Y0 - 0.0016, VZ), M["glass"
 rbox("lip", (VW - 0.0115, 0.0008, VH - 0.0115), (0, Y0 - 0.0004, VZ), M["chrome"], bevel=0.0052, seg=6)
 
 # taking lens (top-left of the face): knurled bezel ring, black barrel, multi-coated glass
-LX, LZ = -0.027, 0.0565
+LX, LZ = -0.023, 0.0565
 cyl("lens_ring", 0.0095, 0.006, (LX, Y0 - 0.003, LZ), M["buttons"], bevel=0.001)
 knurl("lens_knurl", 0.0095, 0.0045, (LX, Y0 - 0.0032, LZ), M["buttons"], n=64, h=0.0007)
 cyl("lens_barrel", 0.007, 0.009, (LX, Y0 - 0.0055, LZ), M["black"], bevel=0.0008)
@@ -249,16 +249,17 @@ knurl("dial_knurl", 0.0108, 0.0044, (DX, Y0 - 0.0026, CZ), M["dial"], n=60, h=0.
 for i in range(10):
     a = 2 * math.pi * i / 10
     rbox("mark", (0.0006, 0.0004, 0.0022), (DX + 0.0074 * math.sin(a), Y0 - 0.0054, CZ + 0.0074 * math.cos(a)), M["ink"], bevel=0.0001, seg=1, rot=(0, a, 0))
-cyl("dial_hub", 0.0034, 0.0016, (DX, Y0 - 0.0055, CZ), M["chrome"], bevel=0.0005)
+cyl("dial_hub", 0.0036, 0.0014, (DX, Y0 - 0.0056, CZ), M["dial"], bevel=0.0005)
+cyl("dial_cap", 0.0016, 0.0008, (DX, Y0 - 0.0064, CZ), M["chrome"], bevel=0.0003)
 rbox("dial_pointer", (0.0014, 0.001, 0.0024), (DX, Y0 - 0.0005, CZ + 0.0132), M["red"], bevel=0.0003, seg=2)
 
 # print slot along the bottom
-rbox("slot_frame", (0.07, 0.004, 0.0105), (0, Y0 - 0.0012, -0.0595), M["bezel"], bevel=0.0045, seg=8)
-rbox("slot", (0.06, 0.004, 0.0024), (0, Y0 - 0.0022, -0.0595), M["black"], bevel=0.0009, seg=3)
+rbox("slot_frame", (0.06, 0.004, 0.0105), (0, Y0 - 0.0012, -0.0595), M["bezel"], bevel=0.0045, seg=8)
+rbox("slot", (0.05, 0.004, 0.0024), (0, Y0 - 0.0022, -0.0595), M["black"], bevel=0.0009, seg=3)
 
 # screws in the corners
-for sx, sz in ((-0.038, 0.0615), (0.038, 0.0615), (-0.038, -0.0615), (0.038, -0.0615)):
-    screw((sx, Y0 - 0.0006, sz))
+for sx, sz in ((-0.0355, 0.0605), (0.0355, 0.0605), (-0.0355, -0.0605), (0.0355, -0.0605)):
+    screw((sx, Y0 - 0.0004, sz), r=0.0031)
 
 # side strap lug + braided strap
 bpy.ops.mesh.primitive_torus_add(major_radius=0.0045, minor_radius=0.0012, location=(-W / 2 - 0.0012, 0, 0.04), rotation=(0, math.pi / 2, 0))
