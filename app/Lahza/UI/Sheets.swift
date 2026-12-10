@@ -144,7 +144,7 @@ struct AboutPanel: View {
             }
             .font(Clay.font(14, .heavy))
             .tint(Clay.skyDeep)
-            Text(verbatim: "Lahza · لحظة  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+            Text(verbatim: "lahza  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                  + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")")
                 .font(.footnote).foregroundStyle(Clay.inkSoft)
         }

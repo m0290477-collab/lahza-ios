@@ -13,7 +13,7 @@ import UIKit
 /// 2. "Choose your camera" (waits, no countdown): mood + classic camera cards; a tap picks on the first tap and
 ///    the camera repaints. "This one" confirms.
 /// 3. "Ready!" (5 s + 0.5 s fade): a test shot (shutter, flash), the print slides out of the slot, lifts to the
-///    middle of the screen, develops, and "lahza · لحظة" is written on it.
+///    middle of the screen, develops, and "lahza" is written on it.
 /// No system permission prompt is shown during the intro.
 struct IntroViewLive: View {
     @EnvironmentObject var model: AppModel
@@ -295,7 +295,7 @@ final class MoodIntroDirector: ObservableObject {
         finale()
     }
 
-    /// Test shot → print out of the slot → up to the middle → develops → signed "lahza · لحظة".
+    /// Test shot → print out of the slot → up to the middle → develops → signed "lahza".
     private func finale() {
         log.append(["t": CACurrentMediaTime() - appearT, "event": "finale"])
         after(0.45) { [weak self] in self?.play(.shutterDown) }
@@ -550,7 +550,7 @@ struct IntroScenePicture: View {
 }
 
 /// The test print: slides out of the slot (the part still inside is hidden), then lifts to the middle of the
-/// screen above the tagline and develops; "lahza · لحظة" is written on its bottom margin.
+/// screen above the tagline and develops; "lahza" is written on its bottom margin.
 struct IntroPrint: View {
     @ObservedObject var director: MoodIntroDirector
     let slot: CGRect
@@ -616,7 +616,7 @@ struct PrintCardIntro: View {
             .frame(width: pw, height: pw)
             .clipped()
             .padding(.top, width * 0.06)
-            Text(verbatim: "lahza · لحظة")
+            Text(verbatim: "lahza")
                 .font(.system(size: width * 0.085, weight: .heavy, design: .rounded))
                 .foregroundStyle(Clay.ink.opacity(0.85))
                 .lineLimit(1).minimumScaleFactor(0.5)

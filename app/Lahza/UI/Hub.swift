@@ -641,6 +641,38 @@ struct CustomizeView: View {
     @State private var part: CamPart = .body
     @State private var model3D = Camera3D(theme: ThemeStore.shared.theme, painted: true, lite: Studio3D.lite)
     @State private var shareImage: Image?
+    @State private var zoomReset = false
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func select(_ p: CamPart) {
+        Feedback.shared.play(.toggle, intensity: 0.5)
+        zoomReset = false
+        part = p
+        pulse = true
+        withAnimation(.easeOut(duration: 0.6).delay(0.25)) { pulse = false }
+    }
+
+    /// Where each part sits on the camera (to zoom onto it).
+    private func focusRect(_ p: CamPart, lay: BodyLayout) -> CGRect {
+        let W = lay.body.width
+        func around(_ c: CGPoint, _ d: CGFloat) -> CGRect { CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d) }
+        switch p {
+        case .body: return lay.body
+        case .trim: return CGRect(x: lay.body.minX - 0.04 * W, y: lay.body.minY - 0.02 * W, width: 0.6 * W, height: 0.6 * W)
+        case .bezel, .lens: return lay.window
+        case .buttons:
+            return CGRect(x: lay.body.minX + 0.04 * W, y: lay.albumCenter.y - 0.1 * W, width: 0.92 * W, height: 0.2 * W)
+        case .dial: return around(lay.dialCenter, lay.dialD * 1.5)
+        case .flash: return lay.flash.insetBy(dx: -0.08 * W, dy: -0.04 * W)
+        case .shutter: return around(lay.shutterCenter, lay.shutterD * 1.35)
+        }
+    }
+
+    private func partAt(_ pt: CGPoint, lay: BodyLayout) -> CamPart? {
+        for p in [CamPart.shutter, .dial, .flash, .buttons, .bezel] where focusRect(p, lay: lay).contains(pt) { return p }
+        return lay.body.contains(pt) ? .body : nil
+    }
 
     private let tabs: [CamPart] = [.body, .trim, .bezel, .lens, .buttons, .dial, .flash, .shutter]
 
@@ -649,17 +681,47 @@ struct CustomizeView: View {
             // the real camera body (same parts and layout as the camera screen), in the colourway being edited
             // (owner, build 10: the old 3D preview had different buttons, dial and flash)
             GeometryReader { g in
-                InstantCamera(lay: BodyLayout(size: CGSize(width: g.size.width, height: max(200, g.size.height - 40)),
-                                              insets: .zero, shape: store.theme.shape, topper: store.theme.topper))
-                    .id(store.revision)
-                    .frame(width: g.size.width, height: max(200, g.size.height - 40))
-                    .offset(y: 40)
-                    .environmentObject(model.engine)
-                    .environmentObject(model.roll)
-                    .environmentObject(model.settings)
-                    .environment(\.lahzaShowcase, true)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                let size = CGSize(width: g.size.width, height: max(200, g.size.height - 40))
+                let lay = BodyLayout(size: size, insets: .zero, shape: store.theme.shape, topper: store.theme.topper)
+                let r = focusRect(part, lay: lay)
+                // build 15: the preview zooms and pans onto the part being coloured (Body = the whole camera)
+                let k: CGFloat = (reduceMotion || zoomReset) ? 1 : max(1, min(2.6, size.width / (r.width * 1.5), size.height / (r.height * 1.5)))
+                let ox: CGFloat = k == 1 ? 0 : size.width / 2 - r.midX * k
+                let oy: CGFloat = k == 1 ? 0 : size.height / 2 - r.midY * k
+                ZStack(alignment: .topLeading) {
+                    InstantCamera(lay: lay)
+                        .frame(width: size.width, height: size.height)
+                        .environmentObject(model.engine)
+                        .environmentObject(model.roll)
+                        .environmentObject(model.settings)
+                        .environment(\.lahzaShowcase, true)
+                        .allowsHitTesting(false)
+                    // the other parts dim a little, the chosen one gets a soft pulsing outline
+                    if part != .body && !zoomReset {
+                        Rectangle().fill(Color.black.opacity(0.28))
+                            .reverseMask { RoundedRectangle(cornerRadius: 18 * lay.u, style: .continuous).frame(width: r.width + 14, height: r.height + 14).position(x: r.midX, y: r.midY) }
+                            .allowsHitTesting(false)
+                        RoundedRectangle(cornerRadius: 18 * lay.u, style: .continuous)
+                            .strokeBorder(Color.white.opacity(pulse ? 0.9 : 0), lineWidth: 3)
+                            .shadow(color: Color.white.opacity(pulse ? 0.8 : 0), radius: 8)
+                            .frame(width: r.width + 14, height: r.height + 14)
+                            .position(x: r.midX, y: r.midY)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { zoomReset = true } }
+                .onTapGesture { loc in
+                    // tap a part on the camera to pick its tab (in un-zoomed coordinates)
+                    if let hit = partAt(loc, lay: lay) { select(hit) }
+                }
+                .scaleEffect(k, anchor: .topLeading)
+                .offset(x: ox, y: oy + 40)
+                .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.35, dampingFraction: 0.86), value: part)
+                .animation(.spring(response: 0.35, dampingFraction: 0.86), value: zoomReset)
+                .simultaneousGesture(MagnifyGesture().onEnded { _ in withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { zoomReset = true } })
+                .accessibilityHidden(true)
             }
                 .frame(maxHeight: .infinity)
                 .clipped()
@@ -683,12 +745,12 @@ struct CustomizeView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 4)
                 }
+                ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(tabs) { p in
                             Button {
-                                Feedback.shared.play(.toggle, intensity: 0.5)
-                                part = p
+                                select(p)
                             } label: {
                                 Text(verbatim: p.title).font(Clay.font(15, .heavy))
                                     .foregroundStyle(part == p ? Clay.ink : Clay.inkSoft)
@@ -696,10 +758,14 @@ struct CustomizeView: View {
                                     .background(Capsule().fill(part == p ? Clay.creamDeep : Color.clear))
                             }
                             .buttonStyle(.plain)
+                            .id(p)
                             .accessibilityIdentifier("customize.tab.\(p.rawValue)")
                         }
                     }
                     .padding(.horizontal, 14)
+                }
+                // the chosen tab is always fully in view (the last one was cut at the edge)
+                .onChange(of: part) { _, p in withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(p, anchor: .center) } }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                     ForEach(Array(CameraTheme.palette.enumerated()), id: \.offset) { i, c in
@@ -814,7 +880,7 @@ struct CustomizeView: View {
         let card = VStack(spacing: 12) {
             MiniCamera(theme: working, w: 180)
             Text(verbatim: working.isPreset ? "\(working.number) \(working.name)" : L("theme.custom")).font(Clay.font(30, .heavy)).foregroundStyle(Clay.ink)
-            Text(verbatim: "lahza · لحظة").font(Clay.font(18, .heavy)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: "lahza").font(Clay.font(18, .heavy)).foregroundStyle(Clay.inkSoft)
         }
         .padding(40)
         .background(Clay.creamUI)

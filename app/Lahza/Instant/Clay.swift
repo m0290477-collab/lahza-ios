@@ -239,3 +239,13 @@ struct AppPalette {
         }
     }
 }
+
+
+extension View {
+    /// Cuts `mask` out of this view (a spotlight hole).
+    func reverseMask<M: View>(@ViewBuilder _ mask: () -> M) -> some View {
+        self.mask {
+            Rectangle().overlay { mask().blendMode(.destinationOut) }.compositingGroup()
+        }
+    }
+}

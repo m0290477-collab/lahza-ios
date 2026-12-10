@@ -10,7 +10,7 @@ import UIKit
 // Story (20 s, 60 fps): six assembly steps, each part flying in and snapping on with a label
 // (Body → Lens → Flash → Buttons & dial → Strap → Nameplate), the camera turning slowly in 3/4 view
 // (it turns round to show the lens being screwed on), then it faces you: test shot with flash, the white
-// print slides fully out of the slot, then the end card "lahza · لحظة".
+// print slides fully out of the slot, then the end card "lahza".
 
 enum IntroVariant: String, CaseIterable {
     case funny, luxury, rage, love
@@ -34,8 +34,8 @@ struct IntroTimeline {
     static let fps: Int32 = 60
     /// (label key EN, AR, start)
     static let steps: [(String, String, Double)] = [
-        ("Body", "الهيكل", 0.5), ("Lens", "العدسة", 2.6), ("Flash", "الفلاش", 4.8),
-        ("Buttons & dial", "الأزرار والقرص", 6.6), ("Strap", "الحزام", 8.8), ("Nameplate", "لوحة الاسم", 10.6),
+        ("Body", "", 0.5), ("Lens", "", 2.6), ("Flash", "", 4.8),
+        ("Buttons & dial", "", 6.6), ("Strap", "", 8.8), ("Nameplate", "", 10.6),
     ]
     static let faceFront: Double = 12.4   // camera turns to face you (12.4 - 13.2)
     static let shot: Double = 13.4        // shutter + flash
@@ -593,14 +593,14 @@ final class IntroRenderer {
             let s = IntroTimeline.steps
             if t < IntroTimeline.faceFront + 0.4 {
                 let a = min(smooth(t / 0.4), 1 - smooth((t - IntroTimeline.faceFront) / 0.4))
-                Self.drawCentered("Building your camera  ·  نركّب كاميرتك", font: UIFont.systemFont(ofSize: W * 0.04, weight: .heavy),
+                Self.drawCentered("Building your camera", font: UIFont.systemFont(ofSize: W * 0.04, weight: .heavy),
                                   color: UIColor(white: 1, alpha: 0.7 * a), y: H * 0.125, width: W)
                 if let idx = s.lastIndex(where: { t >= $0.2 }) {
                     let st = s[idx]
                     let k = smooth((t - st.2) / 0.3)
                     let out = idx + 1 < s.count ? 1 - smooth((t - (s[idx + 1].2 - 0.2)) / 0.2) : 1 - smooth((t - IntroTimeline.faceFront) / 0.4)
                     let al = min(k, out)
-                    let label = "\(idx + 1)  \(st.0)  ·  \(st.1)"
+                    let label = "\(idx + 1)  \(st.0)"
                     let font = UIFont.systemFont(ofSize: W * 0.072, weight: .black)
                     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(white: 1, alpha: al)]
                     let ns = label as NSString
@@ -634,7 +634,7 @@ final class IntroRenderer {
             // "Test shot" caption
             if t > IntroTimeline.faceFront + 0.6 && t < IntroTimeline.endCard {
                 let a = min(smooth((t - IntroTimeline.faceFront - 0.6) / 0.3), 1 - smooth((t - IntroTimeline.endCard + 0.3) / 0.3))
-                Self.drawCentered("Test shot  ·  لقطة تجربة", font: UIFont.systemFont(ofSize: W * 0.06, weight: .black),
+                Self.drawCentered("Test shot", font: UIFont.systemFont(ofSize: W * 0.06, weight: .black),
                                   color: UIColor(white: 1, alpha: a), y: H * 0.135, width: W)
             }
             // flash
@@ -690,7 +690,7 @@ final class IntroRenderer {
             UIColor(red: 0.43, green: 0.86, blue: 0.47, alpha: 1).setFill()
             UIBezierPath(ovalIn: CGRect(x: 40, y: 62, width: 46, height: 46)).fill()
             let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 92, weight: .heavy), .foregroundColor: ink]
-            let s = "lahza · لحظة" as NSString
+            let s = "lahza" as NSString
             let sz = s.size(withAttributes: attrs)
             s.draw(at: CGPoint(x: (size.width - sz.width) / 2 + 30, y: (size.height - sz.height) / 2), withAttributes: attrs)
         }
@@ -723,14 +723,12 @@ final class IntroRenderer {
             cg.restoreGState()
             let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: pw * 0.095, weight: .heavy),
                                                         .foregroundColor: UIColor(red: 0.31, green: 0.24, blue: 0.22, alpha: 0.9)]
-            let s = "lahza · لحظة" as NSString
+            let s = "lahza" as NSString
             let sz = s.size(withAttributes: attrs)
             s.draw(at: CGPoint(x: -sz.width / 2, y: photo.maxY + (r.maxY - photo.maxY - sz.height) / 2), withAttributes: attrs)
             cg.restoreGState()
             drawCentered("An instant camera for the moment.", font: UIFont.systemFont(ofSize: W * 0.04, weight: .semibold),
                          color: UIColor(white: 1, alpha: 0.75), y: H * 0.78, width: W)
-            drawCentered("كاميرا فورية للّحظة.", font: UIFont.systemFont(ofSize: W * 0.042, weight: .semibold),
-                         color: UIColor(white: 1, alpha: 0.75), y: H * 0.815, width: W)
         }
     }
 

@@ -124,7 +124,13 @@ struct ViewfinderView: View {
                 if !showcase { PreviewSurface(renderer: engine.renderer) }
                 if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
                     // neutral glass until the first live frame (owner saw a solid dark red at launch)
-                    // build 15: dark glass with a soft reflection (no picture / icon placeholder)
+                    // build 15: a showcase camera (picker, Customize) shows Lahza's own photo-like scene; the live camera
+                    // shows dark glass with a soft reflection until its first frame (no picture / icon placeholder)
+                    Group { if showcase {
+                        Image(uiImage: Studio3D.demoImage).resizable().scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height).clipped()
+                            .allowsHitTesting(false)
+                    } else {
                     ZStack {
                         LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.05)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -132,6 +138,7 @@ struct ViewfinderView: View {
                         Rectangle().fill(Color.white.opacity(0.05)).frame(width: 12 * u).rotationEffect(.degrees(28)).offset(x: -4 * u)
                     }
                     .clipped()
+                    } }
                     .transition(.opacity)
                     .allowsHitTesting(false)
                 }

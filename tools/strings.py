@@ -318,7 +318,8 @@ def write(path, table, idx):
             f.write(f'"{esc(k)}" = "{esc(table[k][idx])}";\n')
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
-for i, lang in enumerate(["en", "ar"]):
+# build 15 (owner): the app is English only (no Arabic localisation)
+for i, lang in enumerate(["en"]):
     write(os.path.join(root, "Shared", "Resources", f"{lang}.lproj", "Localizable.strings"), S, i)
     write(os.path.join(root, "Shared", "Resources", f"{lang}.lproj", "InfoPlist.strings"), INFO, i)
     write(os.path.join(root, "LahzaWidgets", f"{lang}.lproj", "Localizable.strings"), WIDGET, i)

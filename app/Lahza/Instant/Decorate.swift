@@ -155,13 +155,13 @@ struct StickerArt: View {
     static func word(_ name: String) -> String {
         switch name {
         case "bubble.wow": return "WOW!"
-        case "bubble.yasalam": return "يا سلام!"
+        case "bubble.yasalam": return "Wow!"
         case "bubble.lol": return "LOL"
-        case "bubble.habibi": return "حبيبي"
+        case "bubble.habibi": return "Love it"
         case "burst.hi": return "Hi!"
-        case "burst.lahza": return "لحظة"
+        case "burst.lahza": return "lahza"
         case "burst.yay": return "YAY!"
-        case "burst.wallah": return "والله!"
+        case "burst.wallah": return "No way!"
         default: return ""
         }
     }

@@ -148,6 +148,30 @@ final class LahzaUITests: XCTestCase {
         }
     }
 
+    /// Build 15 (owner): the app is all English; no visible text may contain Arabic letters (even on an
+    /// Arabic-language device).
+    func testNoArabic() {
+        launch([], lang: "ar")
+        func check(_ screen: String) {
+            let texts = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map { $0.label + " " + (($0.value as? String) ?? "") }
+            for t in texts where t.unicodeScalars.contains(where: { (0x0600...0x06FF).contains(Int($0.value)) }) {
+                XCTFail("Arabic text on \(screen): \(t)")
+            }
+        }
+        check("camera")
+        openDrawer()
+        check("drawer")
+        tap("btn.settings")
+        sleep(1)
+        check("settings")
+        tap("settings.close")
+        sleep(1)
+        openDrawer()
+        tap("btn.customize")
+        sleep(2)
+        check("customize")
+    }
+
     /// Build 15: the viewfinder has the same frame in Photo and Video mode.
     func testViewfinderSameInVideo() {
         launch()

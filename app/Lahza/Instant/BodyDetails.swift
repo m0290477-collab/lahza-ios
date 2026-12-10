@@ -84,7 +84,7 @@ private struct Nameplate: View {
     let h: CGFloat
     var body: some View {
         let plate = t.rgb(.trim)
-        Text(verbatim: "lahza · لحظة")
+        Text(verbatim: "lahza")
             .font(.system(size: h * 0.52, weight: .heavy, design: .rounded))
             .foregroundStyle(t.ink(on: .trim).opacity(0.72))
             // embossed: a light edge under the letters

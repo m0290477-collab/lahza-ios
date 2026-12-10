@@ -1,6 +1,6 @@
 import XCTest
 
-/// Full QA sweep (owner: "ركز بكل كبسة"): taps every control on every screen, with a screenshot per step.
+/// Full QA sweep (owner: every tap): taps every control on every screen, with a screenshot per step.
 /// It does not stop at the first problem: every missing / off-screen / unhittable control, every tap that
 /// plays no sound or haptic, every overlap on the camera body and a crash or freeze are collected and
 /// reported together at the end (attachment "qa_issues" + one failing assert listing them).
@@ -95,7 +95,7 @@ final class QASweep: XCTestCase {
 
     private func dismissSystemSheet() {
         // share sheet / document picker: Close or Cancel, else swipe it down
-        for name in ["Close", "Cancel", "إغلاق", "إلغاء"] {
+        for name in ["Close", "Cancel"] {
             let b = app.buttons[name]
             if b.waitForExistence(timeout: 1.5) { b.tap(); usleep(600_000); return }
         }

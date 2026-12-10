@@ -227,7 +227,7 @@ struct FinaleTitle: View {
     @ObservedObject var director: IntroDirector
     var body: some View {
         VStack(spacing: 2) {
-            Text(verbatim: "lahza · لحظة")
+            Text(verbatim: "lahza")
                 .font(Clay.font(34, .heavy))
                 .foregroundStyle(Clay.ink)
             Text(verbatim: L("onb.tagline"))

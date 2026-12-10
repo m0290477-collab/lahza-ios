@@ -263,6 +263,8 @@ struct CameraPicker: View {
                             .environmentObject(model.roll)
                             .environmentObject(model.settings)
                             .scaleEffect(s * director.bump)
+                            .id(director.themeID)
+                            .transition(.opacity.animation(.easeInOut(duration: 0.22)))
                             .frame(width: full.width * s, height: full.height * s)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -281,36 +283,79 @@ struct CameraPicker: View {
         .ignoresSafeArea()
     }
 
+    /// One card per swipe, centred, never cut at the ends; chevrons and dots for control; a light tick per snap.
     private func cards(width: CGFloat) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(CameraTheme.presets) { t in
-                    Button { pick(t.id) } label: {
-                        ThemeCard(theme: t, selected: director.themeID == t.id)
-                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        let list = CameraTheme.presets
+        let cardW: CGFloat = 110
+        let idx = list.firstIndex(where: { $0.id == director.themeID }) ?? 0
+        return VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                chevron("chevron.left", id: "intro.prev", enabled: idx > 0) { step(-1) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 14) {
+                        ForEach(list) { t in
+                            Button { pick(t.id) } label: {
+                                ThemeCard(theme: t, selected: director.themeID == t.id)
+                                    .frame(width: cardW)
+                                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .id(t.id)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityIdentifier("intro.card.\(t.id)")
+                            .accessibilityLabel(t.number + " " + t.name)
+                            .accessibilityValue(director.themeID == t.id ? "selected" : "")
+                            .accessibilityAddTraits(director.themeID == t.id ? [.isButton, .isSelected] : .isButton)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .id(t.id)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityIdentifier("intro.card.\(t.id)")
-                    .accessibilityLabel(t.number + " " + t.name)
-                    .accessibilityValue(director.themeID == t.id ? "selected" : "")
-                    .accessibilityAddTraits(director.themeID == t.id ? [.isButton, .isSelected] : .isButton)
+                    .scrollTargetLayout()
+                    .padding(.vertical, 14)
+                }
+                // centre-snap, exactly one card per swipe (no momentum past the next card)
+                .contentMargins(.horizontal, max(10, (width - 88 - cardW) / 2), for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+                .scrollPosition(id: $centred, anchor: .center)
+                .accessibilityIdentifier("intro.carousel")
+                chevron("chevron.right", id: "intro.next", enabled: idx < list.count - 1) { step(1) }
+            }
+            .frame(height: 120)
+            // page dots
+            HStack(spacing: 5) {
+                ForEach(0..<list.count, id: \.self) { k in
+                    Capsule().fill(k == idx ? director.store.theme.color(.body) : Color.white.opacity(0.25))
+                        .frame(width: k == idx ? 16 : 6, height: 6)
                 }
             }
-            .scrollTargetLayout()
-            // the first and last cards can reach the middle; nothing is cut at the ends
-            .padding(.horizontal, max(20, width / 2 - 52))
-            .padding(.vertical, 14)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: idx)
+            .accessibilityElement()
+            .accessibilityIdentifier("intro.index")
+            .accessibilityValue("\(idx)")
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $centred, anchor: .center)
-        .frame(height: 120)
         .onChange(of: centred) { _, id in
-            if let id, Date() > tapScrollUntil { director.choose(id) }
+            guard let id else { return }
+            if Date() > tapScrollUntil { director.choose(id) }
         }
-        .onChange(of: director.themeID) { _, id in if centred != id { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { centred = id } } }
+        .onChange(of: director.themeID) { _, id in if centred != id { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { centred = id } } }
         .onAppear { centred = director.themeID }
+    }
+
+    private func chevron(_ name: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name).font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(Color.white.opacity(enabled ? 0.9 : 0.25))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityIdentifier(id)
+    }
+
+    private func step(_ d: Int) {
+        let list = CameraTheme.presets
+        guard let i = list.firstIndex(where: { $0.id == director.themeID }) else { return }
+        let n = max(0, min(list.count - 1, i + d))
+        pick(list[n].id)
     }
 
     private var confirmButton: some View {
@@ -329,9 +374,9 @@ struct CameraPicker: View {
     }
 
     private func pick(_ id: String) {
-        tapScrollUntil = Date().addingTimeInterval(0.7)
+        tapScrollUntil = Date().addingTimeInterval(0.6)
         director.choose(id)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { centred = id }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { centred = id }
     }
 }
 
