@@ -34,6 +34,13 @@ final class Camera3D {
     }
 
     func node(_ name: String) -> SCNNode { nodes[name] ?? SCNNode() }
+    /// Build 15 (intro render): give a part a metal / roughness finish (gold for Luxury, worn metal for Rage).
+    func setFinish(_ p: CamPart, metal: CGFloat, rough: CGFloat) {
+        for m in mats[p] ?? [] {
+            m.metalness.contents = metal
+            m.roughness.contents = rough
+        }
+    }
     var allPaint: [SCNMaterial] { mats.values.flatMap { $0 } }
 
     // MARK: materials

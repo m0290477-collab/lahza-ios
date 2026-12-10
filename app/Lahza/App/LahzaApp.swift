@@ -63,6 +63,11 @@ struct RootView: View {
     private func launch() {
         guard !didLaunch else { return }
         didLaunch = true
+        // build 15: CI renders the intro videos offline (simulator), nothing else runs
+        if LaunchArgs.has("--render-intros") {
+            DispatchQueue.global(qos: .userInitiated).async { IntroRenderer.renderAll() }
+            return
+        }
         model.feel.prepare()
         if settings.onboarded && !LaunchArgs.has("--intro-demo") { model.engine.start() }
         applyScene()
