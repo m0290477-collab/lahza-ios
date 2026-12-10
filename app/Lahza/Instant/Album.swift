@@ -31,7 +31,7 @@ struct AlbumView: View {
             }
             .background(
                 RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(red: 0.975, green: 0.93, blue: 0.84), Color(red: 0.95, green: 0.89, blue: 0.78)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Clay.creamUI, Clay.creamDeep.opacity(0.85)], startPoint: .top, endPoint: .bottom))
                     .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.7), lineWidth: 3))
                     .shadow(color: Clay.shadow.opacity(0.25), radius: 18, y: 10)
                     .padding(.horizontal, 10)
@@ -210,9 +210,19 @@ struct PrintDetail: View {
                         .padding(.top, 4)
                 }
                 Spacer()
-                DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating)
+                // build 14: the bar only shows with a print to act on (it showed as a blank cream pill when the
+                // viewer lost its print after a decorate)
+                if currentItem != nil {
+                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating)
+                }
             }
             .padding(16)
+        }
+        .onChange(of: roll.items.map(\.id)) { _, ids in
+            // the print on screen went away (deleted elsewhere): show the next one, or close when none is left
+            if let c = current, !ids.contains(c) {
+                if let f = currentItem { current = f.id } else { close() }
+            }
         }
         .onAppear {
             current = start.id
@@ -240,6 +250,7 @@ struct PrintDetail: View {
 
     private var currentItem: RollItem? {
         roll.items.first(where: { $0.id == current }) ?? roll.items.first(where: { $0.id == start.id })
+            ?? items.lazy.compactMap { i in roll.items.first(where: { $0.id == i.id }) }.first ?? roll.items.first
     }
 
     private func deleteCurrent() {
@@ -267,11 +278,17 @@ struct DetailPage: View {
                         .padding(.vertical, 90)
                         .padding(.horizontal, 16)
                 } else {
-                    let w = min(g.size.width - 48, (g.size.height - 200) / 1.45)
-                    RollPrint(item: item, image: roll.image(item), width: w)
+                    // the live record (a decorated print has new files under the same id)
+                    let live = roll.items.first(where: { $0.id == item.id }) ?? item
+                    // centred between the top controls (close + frame choice) and the action bar (build 14)
+                    let topBand: CGFloat = 118, bottomBand: CGFloat = 112
+                    let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
+                    RollPrint(item: live, image: roll.image(live), width: w)
                         .rotationEffect(.degrees(-1.5))
                         .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, topBand)
+                        .padding(.bottom, bottomBand)
                 }
             }
         }

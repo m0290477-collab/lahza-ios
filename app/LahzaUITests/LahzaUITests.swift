@@ -135,6 +135,38 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Build 14: every mood camera body draws its decorations and keeps every control on screen, apart.
+    func testMoodBodies() {
+        let moods = ["funny", "love", "rage", "luxury", "royal", "horror", "party", "nostalgia", "chill", "mystery", "sad", "energy"]
+        for m in moods {
+            launch(["-theme", m])
+            XCTAssertEqual(value("camera.theme"), m, "camera opens as \(m)")
+            XCTAssertTrue(el("camera.mood").waitForExistence(timeout: 4), "\(m) decorations")
+            checkLayout(cameraIDs, name: "layout_mood_\(m)")
+            shot("30_mood_\(m)")
+            app.terminate()
+        }
+    }
+
+    /// Build 14: Styles lists the mood cameras; one tap picks it (selected) and the camera follows.
+    func testStylesMoodPick() {
+        launch()
+        openDrawer()
+        tap("btn.settings")
+        tap("hub.styles")
+        let card = el("styles.body.love")
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "mood cameras in Styles")
+        card.tap()
+        usleep(800_000)
+        XCTAssertEqual(card.value as? String, "selected", "picked on the first tap")
+        shot("31_styles_moods")
+        tap("hub.back")
+        tap("settings.close")
+        sleep(1)
+        XCTAssertEqual(value("camera.theme"), "love", "camera follows the Styles pick")
+        shot("32_camera_love")
+    }
+
     /// Every control on the camera body sits inside the screen and no two overlap (any iPhone size).
     func testLayoutNoOverlap() {
         launch()

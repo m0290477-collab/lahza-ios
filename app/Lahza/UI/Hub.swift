@@ -127,6 +127,10 @@ struct MiniCamera: View {
             Circle().fill(theme.color(.buttons)).frame(width: w * 0.11, height: w * 0.11).offset(x: -w * 0.34, y: h * 0.08)
             Capsule().fill(theme.color(.buttons)).frame(width: w * 0.17, height: w * 0.09).offset(x: w * 0.33, y: h * 0.08)
             Capsule().fill(theme.color(.bezel)).frame(width: w * 0.86, height: w * 0.13).offset(y: h / 2 - w * 0.12)
+            // build 14: a mood body shows its emblem on the top-left corner
+            if let m = theme.mood {
+                MoodGlyph(mood: m, d: w * 0.32).offset(x: -w * 0.3, y: -h / 2 + w * 0.02)
+            }
         }
         .frame(width: w + 8, height: h + w * 0.4)
         .shadow(color: Clay.shadow.opacity(0.25), radius: 4, y: 3)
@@ -143,27 +147,23 @@ struct HubRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(LinearGradient(colors: [tint.opacity(0.85), tint], startPoint: .top, endPoint: .bottom))
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1.5)
-                    Image(systemName: icon).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.2), radius: 0, y: 1)
+            HStack(spacing: 16) {
+                // build 14: a chunky moulded icon tile (Lahza's own: a thick glossy block with a highlight and
+                // its edge showing underneath), drawn in-app
+                ChunkyIcon(symbol: icon, tint: tint, size: 62)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: L(title)).font(Clay.font(20, .heavy)).foregroundStyle(Clay.ink)
+                    Text(verbatim: L(sub)).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Clay.inkSoft)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(width: 50, height: 50)
-                .shadow(color: tint.opacity(0.4), radius: 4, y: 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: L(title)).font(Clay.font(18, .heavy)).foregroundStyle(Clay.ink)
-                    Text(verbatim: L(sub)).font(.system(size: 13, weight: .medium)).foregroundStyle(Clay.inkSoft).lineLimit(1)
-                }
-                Spacer()
+                Spacer(minLength: 6)
                 Image(systemName: isArabicUI ? "chevron.left" : "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Clay.inkSoft)
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Clay.creamLight))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Clay.creamDeep.opacity(0.5), lineWidth: 1))
-            .shadow(color: Clay.shadow.opacity(0.1), radius: 5, y: 3)
+            .padding(.horizontal, 14).padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(LinearGradient(colors: [Clay.creamLight, Clay.creamLight.opacity(0.92)], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Clay.creamDeep.opacity(0.6), lineWidth: 1))
+            .shadow(color: Clay.shadow.opacity(0.12), radius: 7, y: 4)
         }
         .buttonStyle(PressStyle(depth: 2))
         .accessibilityIdentifier(id)
@@ -306,6 +306,8 @@ struct ControlsSettingsView: View {
 // MARK: - Styles
 
 struct StylesView: View {
+    /// observed so the page re-tints the moment a mood camera is picked (build 14)
+    @EnvironmentObject var theme: ThemeStore
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var settings: AppSettings
     @State private var importing = false
@@ -316,6 +318,9 @@ struct StylesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 SubHeader(title: L("hub.styles"))
+                // build 14: the mood camera bodies (the whole camera changes); the looks below colour the photo
+                MoodBodiesPanel()
+                PanelTitle(key: "styles.looks")
                 Text(verbatim: L("styles.intro")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
                 if let e = importError { Text(verbatim: e).font(.footnote).foregroundStyle(Clay.accent) }
                 ForEach(LookLibrary.shared.looks) { look in
@@ -650,7 +655,7 @@ struct CustomizeView: View {
             // (owner, build 10: the old 3D preview had different buttons, dial and flash)
             GeometryReader { g in
                 InstantCamera(lay: BodyLayout(size: CGSize(width: g.size.width, height: max(200, g.size.height - 40)),
-                                              insets: .zero, shape: store.theme.shape))
+                                              insets: .zero, shape: store.theme.shape, topper: store.theme.topper))
                     .id(store.revision)
                     .frame(width: g.size.width, height: max(200, g.size.height - 40))
                     .offset(y: 40)
@@ -821,5 +826,87 @@ struct CustomizeView: View {
         let r = ImageRenderer(content: card)
         r.scale = 3
         if let ui = r.uiImage { shareImage = Image(uiImage: ui) }
+    }
+}
+
+
+// MARK: - mood camera bodies (build 14)
+
+/// Styles: a grid of the 12 mood camera bodies (plus the classic colourways). One tap picks it: the camera
+/// changes at once (shown selected with a check), saved like a Customize pick.
+struct MoodBodiesPanel: View {
+    @EnvironmentObject var theme: ThemeStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(key: "styles.moods")
+            Text(verbatim: L("styles.moods.s")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                ForEach(CameraTheme.presets) { t in
+                    let selected = theme.theme.id == t.id || (theme.theme.mood != nil && theme.theme.mood == t.mood && !theme.theme.isPreset)
+                    Button {
+                        Feedback.shared.play(selected ? .toggle : .theme)
+                        if !selected { theme.commit(t) }
+                    } label: {
+                        VStack(spacing: 6) {
+                            MiniCamera(theme: t, w: 46)
+                                .frame(height: 112)
+                            HStack(spacing: 4) {
+                                if let m = t.mood { MoodGlyph(mood: m, d: 14) }
+                                Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                            .foregroundStyle(Clay.ink)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Clay.creamLight))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? Clay.ink : Color.white, lineWidth: selected ? 3 : 1.5))
+                        .overlay(alignment: .topTrailing) {
+                            if selected {
+                                Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold))
+                                    .foregroundStyle(Color.white, Clay.ink).padding(6)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(SquishStyle())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("styles.body.\(t.id)")
+                    .accessibilityLabel(t.number + " " + t.name)
+                    .accessibilityValue(selected ? "selected" : "")
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
+    }
+}
+
+
+/// A thick glossy icon block: the tile's darker edge shows under it, a soft highlight on top, the symbol
+/// embossed. Original Lahza art (build 14).
+struct ChunkyIcon: View {
+    let symbol: String
+    let tint: Color
+    let size: CGFloat
+
+    var body: some View {
+        let r = size * 0.3
+        ZStack {
+            RoundedRectangle(cornerRadius: r, style: .continuous).fill(tint.opacity(0.55))
+                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.black.opacity(0.22)))
+                .offset(y: size * 0.07)
+            RoundedRectangle(cornerRadius: r, style: .continuous)
+                .fill(LinearGradient(colors: [tint.opacity(0.78), tint], startPoint: .top, endPoint: .bottom))
+            Ellipse().fill(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                .frame(width: size * 0.78, height: size * 0.42)
+                .offset(y: -size * 0.2)
+            RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.45), lineWidth: 1.5)
+            Image(systemName: symbol).font(.system(size: size * 0.42, weight: .heavy)).foregroundStyle(.white)
+                .shadow(color: Color.black.opacity(0.28), radius: 0, x: 0, y: 2)
+        }
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(-5))
+        .shadow(color: tint.opacity(0.45), radius: 6, y: 5)
+        .drawingGroup()
     }
 }

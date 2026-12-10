@@ -74,6 +74,9 @@ struct CameraTheme: Codable, Equatable, Identifiable {
     var number: String
     var shape: CamShape
     var colors: [String: RGB]
+    /// Build 14: a mood camera body (its own decorations, shutter cap and backdrop). nil = a plain colourway.
+    /// Kept when the colours are edited part by part in Customize.
+    var mood: Mood? = nil
 
     func rgb(_ p: CamPart) -> RGB { colors[p.rawValue] ?? CameraTheme.coral.colors[p.rawValue] ?? RGB(0.9, 0.5, 0.45) }
     func color(_ p: CamPart) -> Color { rgb(p).color }
@@ -96,28 +99,33 @@ struct CameraTheme: Codable, Equatable, Identifiable {
         ])
     }
 
+    /// Space kept above the flash block for a mood's topper (the Royal crown), in body widths.
+    var topper: CGFloat { mood?.topper ?? 0 }
+
     static let cream = RGB(0.973, 0.933, 0.863)
-    static let coral = make("coral", "01", .classic, body: RGB(0.937, 0.525, 0.463), trim: cream, bezel: RGB(0.553, 0.722, 0.902),
+    static let coral = make("coral", "13", .classic, body: RGB(0.937, 0.525, 0.463), trim: cream, bezel: RGB(0.553, 0.722, 0.902),
                             buttons: RGB(0.553, 0.722, 0.902), dial: cream, flash: RGB(0.553, 0.722, 0.902), shutter: cream,
                             lens: RGB(0.553, 0.722, 0.902))
-    static let presets: [CameraTheme] = [
+    /// Build 14: the 12 mood camera bodies (owner approved the preview sheet), then the classic colourways.
+    static let presets: [CameraTheme] = Mood.allCases.map { $0.theme } + classics
+    static let classics: [CameraTheme] = [
         coral,
-        make("mint", "02", .pebble, body: RGB(0.55, 0.82, 0.71), trim: cream, bezel: RGB(0.975, 0.94, 0.87),
+        make("mint", "14", .pebble, body: RGB(0.55, 0.82, 0.71), trim: cream, bezel: RGB(0.975, 0.94, 0.87),
              buttons: RGB(0.94, 0.53, 0.46), dial: RGB(0.985, 0.96, 0.91), flash: RGB(0.975, 0.94, 0.87), shutter: RGB(0.99, 0.97, 0.93),
              lens: RGB(0.94, 0.53, 0.46)),
-        make("lilac", "03", .pebble, body: RGB(0.73, 0.65, 0.90), trim: cream, bezel: RGB(0.99, 0.86, 0.47),
+        make("lilac", "15", .pebble, body: RGB(0.73, 0.65, 0.90), trim: cream, bezel: RGB(0.99, 0.86, 0.47),
              buttons: RGB(0.99, 0.86, 0.47), dial: cream, flash: RGB(0.99, 0.86, 0.47), shutter: RGB(0.99, 0.97, 0.92),
              lens: RGB(0.99, 0.86, 0.47)),
-        make("sunny", "04", .block, body: RGB(0.99, 0.79, 0.29), trim: cream, bezel: RGB(0.18, 0.64, 0.64),
+        make("sunny", "16", .block, body: RGB(0.99, 0.79, 0.29), trim: cream, bezel: RGB(0.18, 0.64, 0.64),
              buttons: RGB(0.18, 0.64, 0.64), dial: cream, flash: RGB(0.18, 0.64, 0.64), shutter: RGB(0.99, 0.97, 0.92),
              lens: RGB(0.18, 0.64, 0.64)),
-        make("night", "05", .block, body: RGB(0.21, 0.22, 0.25), trim: RGB(0.36, 0.37, 0.41), bezel: RGB(0.98, 0.52, 0.20),
+        make("night", "17", .block, body: RGB(0.21, 0.22, 0.25), trim: RGB(0.36, 0.37, 0.41), bezel: RGB(0.98, 0.52, 0.20),
              buttons: RGB(0.98, 0.52, 0.20), dial: RGB(0.92, 0.90, 0.86), flash: RGB(0.98, 0.52, 0.20), shutter: RGB(0.95, 0.93, 0.88),
              lens: RGB(0.98, 0.52, 0.20)),
-        make("allcream", "06", .classic, body: RGB(0.95, 0.90, 0.81), trim: RGB(0.995, 0.98, 0.95), bezel: RGB(0.86, 0.78, 0.66),
+        make("allcream", "18", .classic, body: RGB(0.95, 0.90, 0.81), trim: RGB(0.995, 0.98, 0.95), bezel: RGB(0.86, 0.78, 0.66),
              buttons: RGB(0.94, 0.53, 0.46), dial: RGB(0.995, 0.98, 0.95), flash: RGB(0.86, 0.78, 0.66), shutter: RGB(0.995, 0.98, 0.95),
              lens: RGB(0.86, 0.78, 0.66)),
-        make("berry", "07", .pebble, body: RGB(0.85, 0.33, 0.48), trim: RGB(0.99, 0.93, 0.92), bezel: RGB(0.99, 0.76, 0.81),
+        make("berry", "19", .pebble, body: RGB(0.85, 0.33, 0.48), trim: RGB(0.99, 0.93, 0.92), bezel: RGB(0.99, 0.76, 0.81),
              buttons: RGB(0.99, 0.76, 0.81), dial: RGB(0.99, 0.95, 0.93), flash: RGB(0.99, 0.76, 0.81), shutter: RGB(0.99, 0.95, 0.93),
              lens: RGB(0.99, 0.76, 0.81)),
     ]
@@ -155,6 +163,8 @@ final class ThemeStore: ObservableObject {
             }
         }
         if let id = LaunchArgs.value("-theme"), let p = CameraTheme.presets.first(where: { $0.id == id }) { t = p }
+        // build 14 renumbered the colourways (the 12 moods come first): keep a saved preset's number current
+        if let p = CameraTheme.presets.first(where: { $0.id == t.id }) { t.number = p.number }
         theme = t
         saved = t
     }
@@ -162,17 +172,88 @@ final class ThemeStore: ObservableObject {
     /// Live change (not saved yet).
     func preview(_ t: CameraTheme) {
         guard t != theme else { return }
-        theme = t
-        revision &+= 1
+        // build 14: the app's colours follow the camera, cross-fading
+        withAnimation(.easeInOut(duration: 0.45)) {
+            theme = t
+            revision &+= 1
+        }
     }
 
     func commit(_ t: CameraTheme? = nil) {
         if let t { preview(t) }
         // always redraw the camera on commit (the intro's pick must show on the camera screen)
-        revision &+= 1
+        withAnimation(.easeInOut(duration: 0.45)) { revision &+= 1 }
         saved = theme
         if let d = try? JSONEncoder().encode(theme) { UserDefaults.standard.set(d, forKey: key) }
     }
 
     func revert() { preview(saved) }
+
+    /// Build 14: a stand-alone store for the intro's camera, so its previews never touch the saved camera.
+    init(local t: CameraTheme) {
+        theme = t
+        saved = t
+    }
+}
+
+// MARK: - mood camera bodies (build 14)
+
+/// Hex sRGB helper for the mood palettes.
+func hexRGB(_ h: UInt32) -> RGB { RGB(Double((h >> 16) & 0xFF) / 255, Double((h >> 8) & 0xFF) / 255, Double(h & 0xFF) / 255) }
+
+/// The 12 mood camera bodies: each is its own colourway, silhouette, decorations, shutter cap and backdrop.
+/// Every decoration is a static vector layer (no per-frame work).
+enum Mood: String, CaseIterable, Codable, Identifiable {
+    case funny, love, rage, luxury, royal, horror, party, nostalgia, chill, mystery, sad, energy
+    var id: String { rawValue }
+
+    var number: String { String(format: "%02d", (Mood.allCases.firstIndex(of: self) ?? 0) + 1) }
+
+    /// Room above the flash for a topper, in body widths.
+    var topper: CGFloat { self == .royal ? 0.075 : 0 }
+
+    /// Dark backdrop moods get light ink on the screen around the camera.
+    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery].contains(self) }
+
+    var backdrop: (top: RGB, bottom: RGB) {
+        switch self {
+        case .funny: return (hexRGB(0xFFF8DD), hexRGB(0xFFE9A8))
+        case .love: return (hexRGB(0xFFF3F7), hexRGB(0xFFD9E6))
+        case .rage: return (hexRGB(0x3A1A1C), hexRGB(0x1A0D0E))
+        case .luxury: return (hexRGB(0xF5EFE3), hexRGB(0xE3D6BC))
+        case .royal: return (hexRGB(0xF4EDFA), hexRGB(0xDCCBEE))
+        case .horror: return (hexRGB(0x2A3326), hexRGB(0x141A12))
+        case .party: return (hexRGB(0x2A1850), hexRGB(0x120A26))
+        case .nostalgia: return (hexRGB(0xF8F1E2), hexRGB(0xEBDCC0))
+        case .chill: return (hexRGB(0xEFFCF8), hexRGB(0xCDEFE9))
+        case .mystery: return (hexRGB(0x221C36), hexRGB(0x0E0C18))
+        case .sad: return (hexRGB(0xEEF2F6), hexRGB(0xD3DCE6))
+        case .energy: return (hexRGB(0xF7FFE2), hexRGB(0xE2F7A8))
+        }
+    }
+
+    var theme: CameraTheme {
+        func t(_ shape: CamShape, body: UInt32, trim: UInt32, bezel: UInt32, buttons: UInt32, dial: UInt32, flash: UInt32,
+               shutter: UInt32, lens: UInt32) -> CameraTheme {
+            var c = CameraTheme.make(rawValue, number, shape, body: hexRGB(body), trim: hexRGB(trim), bezel: hexRGB(bezel),
+                                     buttons: hexRGB(buttons), dial: hexRGB(dial), flash: hexRGB(flash), shutter: hexRGB(shutter),
+                                     lens: hexRGB(lens))
+            c.mood = self
+            return c
+        }
+        switch self {
+        case .funny: return t(.pebble, body: 0xFFD43B, trim: 0xFFFFFF, bezel: 0xFF7A1A, buttons: 0x3EC1F3, dial: 0x3EC1F3, flash: 0xFF5FA2, shutter: 0xFFFFFF, lens: 0x3EC1F3)
+        case .love: return t(.pebble, body: 0xFF8FB1, trim: 0xFFE3EC, bezel: 0xE8436F, buttons: 0xFFC2D4, dial: 0xFFE3EC, flash: 0xFFFFFF, shutter: 0xE8436F, lens: 0xFFC2D4)
+        case .rage: return t(.block, body: 0x2A2426, trim: 0xB01E23, bezel: 0x3A3436, buttons: 0xB01E23, dial: 0x5A555E, flash: 0x5A555E, shutter: 0xD7262B, lens: 0xB01E23)
+        case .luxury: return t(.classic, body: 0x232120, trim: 0xC9A44C, bezel: 0xC9A44C, buttons: 0xC9A44C, dial: 0xC9A44C, flash: 0xC9A44C, shutter: 0xE9D7A4, lens: 0xC9A44C)
+        case .royal: return t(.classic, body: 0x5B2A86, trim: 0xE7C25A, bezel: 0xE7C25A, buttons: 0xE7C25A, dial: 0xE7C25A, flash: 0xE7C25A, shutter: 0xC1364F, lens: 0xE7C25A)
+        case .horror: return t(.block, body: 0x34402F, trim: 0xE6E2CF, bezel: 0x5E7A3A, buttons: 0x8DBA3F, dial: 0xE6E2CF, flash: 0xE6E2CF, shutter: 0xC9D9A5, lens: 0x8DBA3F)
+        case .party: return t(.classic, body: 0x7B2FF7, trim: 0x22E1FF, bezel: 0xFF2E9A, buttons: 0x22E1FF, dial: 0x22E1FF, flash: 0xFFE14D, shutter: 0xFF2E9A, lens: 0x22E1FF)
+        case .nostalgia: return t(.block, body: 0xEFE3C8, trim: 0xB9B4AA, bezel: 0x6B4A2E, buttons: 0xD9813B, dial: 0xB9B4AA, flash: 0xB9B4AA, shutter: 0xD9813B, lens: 0xD9813B)
+        case .chill: return t(.pebble, body: 0x9EE3D2, trim: 0xFFFFFF, bezel: 0x2E8F9E, buttons: 0xFFB45C, dial: 0xFFB45C, flash: 0xFFFFFF, shutter: 0xFFFFFF, lens: 0xFFB45C)
+        case .mystery: return t(.classic, body: 0x2E2646, trim: 0x6E5FA8, bezel: 0x1A1628, buttons: 0x6E5FA8, dial: 0x6E5FA8, flash: 0x6E5FA8, shutter: 0xB6A8F0, lens: 0x6E5FA8)
+        case .sad: return t(.classic, body: 0x8FA3B8, trim: 0xE3EAF1, bezel: 0x4E6378, buttons: 0xC7D3DF, dial: 0xC7D3DF, flash: 0xE3EAF1, shutter: 0xE3EAF1, lens: 0xC7D3DF)
+        case .energy: return t(.block, body: 0xC6F432, trim: 0x111111, bezel: 0x111111, buttons: 0x111111, dial: 0x111111, flash: 0x111111, shutter: 0xFF4D2E, lens: 0x111111)
+        }
+    }
 }

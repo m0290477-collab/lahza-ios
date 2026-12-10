@@ -91,7 +91,13 @@ jobs:
             shoot decorate "$lang" decorate 34 --onboarded --demo-stickers
             shoot front "$lang" front 8 --onboarded
             shoot welcome "$lang" none 7 --no-onboard --skip-intro
+            shoot styles_love "$lang" styles 9 --onboarded -theme love
+            shoot settings_rage "$lang" settings 8 --onboarded -theme rage
           done
+          # build 14: every mood camera body (English), a few in Arabic
+          for m in funny love rage luxury royal horror party nostalgia chill mystery sad energy; do shoot "mood_$m" en none 7 --onboarded -theme $m; done
+          for m in royal horror energy; do shoot "mood_$m" ar none 7 --onboarded -theme $m; done
+          shoot album_party en roll 25 --onboarded -theme party
           # build 9: the saved file itself (whole print + stickers on the frame) and its photo-only cut
           shoot decorate_export en decorate 44 --onboarded --demo-stickers --demo-export
           C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
@@ -143,6 +149,8 @@ jobs:
                   print(k, "incomplete", st, fin); continue
               dur = fin - st + 0.5
               print(k, "intro %.2f s" % dur, "OK" if abs(dur - 20) <= 1.2 else "OUT OF RANGE")
+              pc = next((e for e in ev if e.get("event") == "pacing"), None)
+              print(k, "pacing", pc)
           PYX
           ls -la out/intro
       - name: UI tests
@@ -204,10 +212,12 @@ jobs:
             sz settings en settings 9
             sz decorate en decorate 30 --demo-stickers
             sz front en front 9
+            for m in royal rage love energy; do sz "mood_$m" en none 8 -theme $m; done
+            sz mood_horror ar none 8 -theme horror
             xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap -only-testing:LahzaUITests/LahzaUITests/testPrintVisible \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap -only-testing:LahzaUITests/LahzaUITests/testPrintVisible -only-testing:LahzaUITests/LahzaUITests/testMoodBodies \
               test-without-building > /tmp/test_$tag.log 2>&1; echo "$tag layout exit $?" | tee -a out/sizes/layout.txt
-            grep -E "Test Case .*(passed|failed)|error:|overlaps|leaves the screen|whole print" /tmp/test_$tag.log | cut -c1-400 >> out/sizes/layout.txt
+            grep -E "Test Case .*(passed|failed)|error:|overlaps|leaves the screen|whole print|decorations|camera opens" /tmp/test_$tag.log | cut -c1-400 >> out/sizes/layout.txt
             xcrun simctl shutdown "$U"
           done
           cat out/sizes/layout.txt; ls out/sizes

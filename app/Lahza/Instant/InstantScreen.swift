@@ -12,8 +12,10 @@ struct CameraScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current, shape: theme.theme.shape))
+            InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current, shape: theme.theme.shape, topper: theme.theme.topper))
                 .id(theme.revision)
+                // the live camera swaps at once (two copies of the live preview must never overlap)
+                .transaction { $0.animation = nil }
                 .onAppear { model.engine.setPreviewAngle(90) }
         }
         .overlay(alignment: .topLeading) {
@@ -104,16 +106,19 @@ struct BodyLayout {
         return body.minY + k * W + e
     }
 
-    init(size: CGSize, insets: UIEdgeInsets, shape: CamShape = .classic) {
+    init(size: CGSize, insets: UIEdgeInsets, shape: CamShape = .classic, topper: CGFloat = 0) {
         self.size = size
         let land = size.width > size.height * 1.05
         landscape = land
         if !land {
             // the whole object (flash block + body) is centred both ways and fills the height
-            let top: CGFloat = insets.top + 6
-            let availH: CGFloat = size.height - top - max(insets.bottom, 8) - 8
+            // (build 14: a mood topper such as the Royal crown gets its own room above the flash)
+            let availH0: CGFloat = size.height - insets.top - 6 - max(insets.bottom, 8) - 8
             let liftK: CGFloat = 0.14 * shape.flashLift
-            let W: CGFloat = max(220, min(size.width * 0.88, availH / (1.95 + liftK)))
+            let W0: CGFloat = max(200, min(size.width * 0.88, availH0 / (1.95 + liftK + topper)))
+            let top: CGFloat = insets.top + 6 + topper * W0
+            let availH: CGFloat = availH0 - topper * W0
+            let W: CGFloat = max(200, min(size.width * 0.88, availH / (1.95 + liftK)))
             let lift: CGFloat = liftK * W
             // owner (build 10, device): no empty bands above the flash or under the body; the body grows taller
             // (up to 2.25 W) so the object fills the height between the safe areas with equal margins
@@ -223,7 +228,7 @@ struct InstantCamera: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Clay.backdrop
+            CameraBackdrop()
             // the body's outline for UI tests (centring / portrait lock); draws nothing and sits under every
             // control so it never covers one
             Color.clear
@@ -238,38 +243,59 @@ struct InstantCamera: View {
             BackdropGlow(lay: lay)
                 .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
                 .drawingGroup()
+                .introPart(1)
             FlashBlock(lay: lay)
+                .introPart(3)
             CameraShell(lay: lay)
                 .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
                 .drawingGroup()
+                .introPart(1)
+            // build 14: the mood body's texture / stripe / pinstripe (static, flattened)
+            MoodBase(lay: lay)
+                .drawingGroup()
+                .introPart(1)
             // build 9: nameplate, seam, screws, vents, grille, number plate (static, flattened)
             BodyDetails(lay: lay)
                 .drawingGroup()
+                .introPart(9)
             ViewfinderWindow(lay: lay)
+                .introPart(2)
             RecLampBadge(lay: lay)
             AlbumButton(d: lay.albumD, u: lay.u)
                 .flattened(pad: 14 * lay.u)
+                .introPart(4)
                 .position(lay.albumCenter)
             SelfieSwitch(size: lay.flipSize)
                 .flattened(pad: 10 * lay.u)
+                .introPart(4)
                 .position(lay.flipCenter)
             ShutterButton(d: lay.shutterD, u: lay.u)
                 .flattened(pad: 16 * lay.u)
+                .introPart(5)
                 .position(lay.shutterCenter)
             LookDial(d: lay.dialD, u: lay.u)
                 .flattened(pad: 34 * lay.u)
+                .introPart(6)
                 .position(lay.dialCenter)
             DetailsLive(lay: lay)
+                .introPart(7)
             PrintSlot(u: lay.u)
                 .frame(width: lay.slot.width, height: lay.slot.height)
                 .flattened(pad: 8 * lay.u)
+                .introPart(7)
                 .position(x: lay.slot.midX, y: lay.slot.midY)
             Strap(lay: lay)
                 .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
                 .drawingGroup()
+                .introPart(8)
+            // build 14: the mood's toppers and pins (static, flattened, never take taps)
+            MoodTop(lay: lay)
+                .drawingGroup()
+                .introPart(10)
             ProDrawer(lay: lay)
             DrawerHandle(u: lay.u)
                 .frame(width: lay.handle.width, height: lay.handle.height)
+                .introPart(7)
                 .position(x: lay.handle.midX, y: lay.handle.midY)
             PrintStage(lay: lay)
         }
@@ -344,14 +370,16 @@ struct GlossPlastic<S: InsettableShape>: View {
 
 /// Soft light pool behind the camera and its contact shadow on the backdrop.
 struct BackdropGlow: View {
+    @EnvironmentObject var themeStore: ThemeStore
     let lay: BodyLayout
     var body: some View {
         let b = lay.body
+        let dark = themeStore.theme.mood?.darkBackdrop ?? false
         ZStack(alignment: .topLeading) {
-            RadialGradient(colors: [Color.white.opacity(0.8), .clear], center: .center, startRadius: 0, endRadius: max(b.width, b.height) * 0.7)
+            RadialGradient(colors: [Color.white.opacity(dark ? 0.10 : 0.8), .clear], center: .center, startRadius: 0, endRadius: max(b.width, b.height) * 0.7)
                 .frame(width: b.width * 1.8, height: b.height * 1.3)
                 .position(x: b.midX, y: b.midY - b.height * 0.06)
-            Ellipse().fill(Clay.shadow.opacity(0.32))
+            Ellipse().fill((dark ? Color.black : Clay.shadow).opacity(dark ? 0.55 : 0.32))
                 .frame(width: b.width * 0.9, height: 26 * lay.u)
                 .blur(radius: 16 * lay.u)
                 .position(x: b.midX + 10 * lay.u, y: b.maxY + 8 * lay.u)
@@ -582,14 +610,18 @@ struct ShutterButton: View {
                 .frame(width: collar, height: collar)
                 .shadow(color: Clay.shadow.opacity(0.35), radius: 3 * u, y: 3 * u)
             Circle().fill(t.rgb(.shutter).tone(-0.3).color.opacity(0.6)).frame(width: cap + 6 * u, height: cap + 6 * u).blur(radius: 2 * u)
-            // the cap
+            // the cap (build 14: Love, Royal and Funny moods have their own heart / gem / googly-face cap)
             ZStack {
-                Circle().fill(RadialGradient(colors: [t.rgb(.shutter).tone(0.5).color, t.color(.shutter), t.rgb(.shutter).tone(-0.14).color],
-                                             center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
-                Circle().trim(from: 0.55, to: 0.85).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 2 * u, lineCap: .round))
-                    .rotationEffect(.degrees(-20)).padding(cap * 0.1).blur(radius: 0.6)
-                Ellipse().fill(Color.white.opacity(0.55)).frame(width: cap * 0.32, height: cap * 0.16).blur(radius: 3 * u)
-                    .offset(x: -cap * 0.14, y: -cap * 0.22)
+                if let m = t.mood, MoodCap.has(m) {
+                    MoodCap(mood: m, t: t, cap: cap, u: u)
+                } else {
+                    Circle().fill(RadialGradient(colors: [t.rgb(.shutter).tone(0.5).color, t.color(.shutter), t.rgb(.shutter).tone(-0.14).color],
+                                                 center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                    Circle().trim(from: 0.55, to: 0.85).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 2 * u, lineCap: .round))
+                        .rotationEffect(.degrees(-20)).padding(cap * 0.1).blur(radius: 0.6)
+                    Ellipse().fill(Color.white.opacity(0.55)).frame(width: cap * 0.32, height: cap * 0.16).blur(radius: 3 * u)
+                        .offset(x: -cap * 0.14, y: -cap * 0.22)
+                }
                 if video {
                     Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.55, blue: 0.5), Clay.rec], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.12))
                         .frame(width: cap * (engine.isRecording ? 0.2 : 0.16), height: cap * (engine.isRecording ? 0.2 : 0.16))
@@ -1017,4 +1049,34 @@ extension View {
     func flattened(pad: CGFloat = 0) -> some View {
         padding(pad).drawingGroup().padding(-pad)
     }
+}
+
+
+// MARK: - intro staging (build 14)
+
+/// How far the intro has assembled the camera (parts with a higher stage are not there yet). 99 = whole camera.
+struct IntroStageKey: EnvironmentKey { static let defaultValue = 99 }
+extension EnvironmentValues {
+    var introStage: Int {
+        get { self[IntroStageKey.self] }
+        set { self[IntroStageKey.self] = newValue }
+    }
+}
+
+struct IntroPart: ViewModifier {
+    @Environment(\.introStage) private var stage
+    let n: Int
+    func body(content: Content) -> some View {
+        let shown = stage >= n
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.55)
+            .offset(y: shown ? 0 : -40)
+            .animation(.spring(response: 0.42, dampingFraction: 0.55), value: shown)
+    }
+}
+
+extension View {
+    /// A camera part that pops in at intro stage `n` (always shown outside the intro).
+    func introPart(_ n: Int) -> some View { modifier(IntroPart(n: n)) }
 }

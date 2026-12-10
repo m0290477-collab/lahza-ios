@@ -138,17 +138,20 @@ final class RollStore: ObservableObject {
     func replace(_ id: UUID, with media: CapturedMedia, framed: Bool) -> RollItem? {
         guard let i = items.firstIndex(where: { $0.id == id }), let d = media.data else { return nil }
         let old = items[i]
-        let nid = UUID()
-        let file = "\(nid.uuidString).\(media.fileExtension)"
+        // build 14: the print keeps its id (an open print viewer kept the old id and lost its item, which left a
+        // blank action bar); only the files get a new name
+        let nid = old.id
+        let tag = String(UUID().uuidString.prefix(8))
+        let file = "\(nid.uuidString)-\(tag).\(media.fileExtension)"
         do { try d.write(to: dir.appendingPathComponent(file)) } catch { return nil }
-        let thumbName = "\(nid.uuidString)_t.jpg"
+        let thumbName = "\(nid.uuidString)-\(tag)_t.jpg"
+        thumbs[old.id] = nil
         if let t = media.thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
             try? jpg.write(to: dir.appendingPathComponent(thumbName))
             thumbs[nid] = t
         }
-        try? FileManager.default.removeItem(at: url(old))
-        try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb))
-        thumbs[old.id] = nil
+        if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
+        if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
         let item = RollItem(id: nid, isVideo: false, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
                             favorite: old.favorite, assetID: nil, framed: framed ? true : nil)
         items[i] = item

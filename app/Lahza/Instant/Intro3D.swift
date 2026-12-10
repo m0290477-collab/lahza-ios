@@ -17,7 +17,7 @@ import UIKit
 ///    the name appears.
 /// No system permission prompt is shown during the intro: Camera is asked when the camera opens after it,
 /// Photos at the first save and Location only if geotagging is turned on.
-struct IntroView: View {
+struct IntroView3D: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var director = IntroDirector()
 
@@ -192,6 +192,11 @@ struct ThemeCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if let m = theme.mood {
+                MoodGlyph(mood: m, d: 22)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: theme.number).font(Clay.font(22, .heavy)).monospacedDigit()
                 Text(verbatim: theme.name).font(Clay.font(11, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
