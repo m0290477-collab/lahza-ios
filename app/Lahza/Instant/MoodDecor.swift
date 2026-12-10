@@ -108,7 +108,7 @@ struct MoodBase: View {
         case .love:
             for _ in 0..<30 {
                 let c = pt(), s = g.s(r.range(0.03, 0.05))
-                ctx.fill(HeartShape().path(in: CGRect(x: c.x - s / 2, y: c.y - s / 2, width: s, height: s)), with: .color(.white.opacity(0.42)))
+                ctx.fill(MoodHeart().path(in: CGRect(x: c.x - s / 2, y: c.y - s / 2, width: s, height: s)), with: .color(.white.opacity(0.42)))
             }
         case .rage:
             for _ in 0..<60 {
@@ -207,11 +207,11 @@ struct MoodTop: View {
         case .love:
             // hearts on the viewfinder's top corners, one in the right gutter
             let hs = g.s(0.095)
-            HeartShape().fill(t.rgb(.bezel).tone(0.18).color).overlay(HeartShape().stroke(Color.white.opacity(0.8), lineWidth: 1.2))
+            MoodHeart().fill(t.rgb(.bezel).tone(0.18).color).overlay(MoodHeart().stroke(Color.white.opacity(0.8), lineWidth: 1.2))
                 .frame(width: hs, height: hs).position(x: lay.window.minX + g.s(0.012), y: lay.window.minY + g.s(0.008))
-            HeartShape().fill(t.rgb(.bezel).tone(0.18).color).overlay(HeartShape().stroke(Color.white.opacity(0.8), lineWidth: 1.2))
+            MoodHeart().fill(t.rgb(.bezel).tone(0.18).color).overlay(MoodHeart().stroke(Color.white.opacity(0.8), lineWidth: 1.2))
                 .frame(width: hs, height: hs).position(x: lay.window.maxX - g.s(0.012), y: lay.window.minY + g.s(0.008))
-            HeartShape().fill(Color(red: 1, green: 0.35, blue: 0.51)).overlay(HeartShape().stroke(Color.white, lineWidth: 1.2))
+            MoodHeart().fill(Color(red: 1, green: 0.35, blue: 0.51)).overlay(MoodHeart().stroke(Color.white, lineWidth: 1.2))
                 .frame(width: g.pinD, height: g.pinD).position(g.rightPin)
         case .rage:
             // metal spikes along the top edge (left of the flash), studs on the bezel
@@ -304,8 +304,8 @@ struct MoodCap: View {
         switch mood {
         case .love:
             ZStack {
-                HeartShape().fill(RadialGradient(colors: [c.tone(0.45).color, c.color, c.tone(-0.2).color], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.7))
-                HeartShape().stroke(c.tone(-0.35).color, lineWidth: 1.5 * u)
+                MoodHeart().fill(RadialGradient(colors: [c.tone(0.45).color, c.color, c.tone(-0.2).color], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.7))
+                MoodHeart().stroke(c.tone(-0.35).color, lineWidth: 1.5 * u)
                 Ellipse().fill(Color.white.opacity(0.55)).frame(width: cap * 0.24, height: cap * 0.13).blur(radius: 2 * u).offset(x: -cap * 0.2, y: -cap * 0.18)
             }
             .frame(width: cap * 1.12, height: cap * 1.05)
@@ -333,7 +333,7 @@ struct MoodCap: View {
 
 // MARK: - small vector parts
 
-struct HeartShape: Shape {
+struct MoodHeart: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
         let n = 64
@@ -598,7 +598,7 @@ struct MoodGlyph: View {
         Group {
             switch mood {
             case .funny: Googly(look: CGPoint(x: 0.3, y: 0.3))
-            case .love: HeartShape().fill(Color(red: 0.91, green: 0.26, blue: 0.44))
+            case .love: MoodHeart().fill(Color(red: 0.91, green: 0.26, blue: 0.44))
             case .rage: SpikeShape().fill(Color(white: 0.75))
             case .luxury: Diamond().fill(Color(red: 0.79, green: 0.64, blue: 0.3))
             case .royal: CrownShape().fill(Color(red: 0.91, green: 0.76, blue: 0.35))
