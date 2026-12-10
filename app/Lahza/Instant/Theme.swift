@@ -167,6 +167,13 @@ final class ThemeStore: ObservableObject {
         if let p = CameraTheme.presets.first(where: { $0.id == t.id }) { t.number = p.number }
         theme = t
         saved = t
+        Self.applyPack(t)
+    }
+
+    /// Build 15: the camera theme picks its sound pack (Luxury, Funny, Rage, Love so far).
+    static func applyPack(_ t: CameraTheme) {
+        let packs: Set<String> = ["luxury", "funny", "rage", "love"]
+        Feedback.shared.setPack(t.mood.map(\.rawValue).flatMap { packs.contains($0) ? $0 : nil })
     }
 
     /// Live change (not saved yet).
@@ -185,6 +192,7 @@ final class ThemeStore: ObservableObject {
         withAnimation(.easeInOut(duration: 0.45)) { revision &+= 1 }
         saved = theme
         if let d = try? JSONEncoder().encode(theme) { UserDefaults.standard.set(d, forKey: key) }
+        if self === ThemeStore.shared { Self.applyPack(theme) }
     }
 
     func revert() { preview(saved) }

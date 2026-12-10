@@ -259,7 +259,7 @@ final class Feedback {
         try? s.setActive(true)
         var format: AVAudioFormat?
         for f in Feel.allCases {
-            guard let url = Bundle.main.url(forResource: f.soundFile, withExtension: "wav"),
+            guard let url = soundURL(f),
                   let file = try? AVAudioFile(forReading: url),
                   let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { continue }
             // Every node is connected with the first file's format; a buffer in any other format would
@@ -286,6 +286,28 @@ final class Feedback {
         NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             self?.wake()
         }
+    }
+
+    /// Build 15: each camera theme with a pack has its own sound set (Sounds/<pack>__<name>.wav).
+    private(set) var pack: String?
+    private func soundURL(_ f: Feel) -> URL? {
+        if let p = pack, let u = Bundle.main.url(forResource: "\(p)__\(f.soundFile)", withExtension: "wav") { return u }
+        return Bundle.main.url(forResource: f.soundFile, withExtension: "wav")
+    }
+
+    /// Switch the sound pack (nil = Lahza's default sounds). Buffers are reloaded in the engine's format.
+    func setPack(_ p: String?) {
+        guard p != pack else { return }
+        pack = p
+        guard prepared, let fmt = nodes.first?.outputFormat(forBus: 0) else { return }
+        var out: [Feel: AVAudioPCMBuffer] = [:]
+        for f in Feel.allCases {
+            guard let url = soundURL(f), let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
+                  let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                  (try? file.read(into: buf)) != nil else { if let old = buffers[f] { out[f] = old }; continue }
+            out[f] = buf
+        }
+        buffers = out
     }
 
     private func sound(_ f: Feel, volume: Float) {

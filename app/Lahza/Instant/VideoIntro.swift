@@ -90,8 +90,6 @@ final class VideoIntroDirector: ObservableObject {
             phase = .choose
             return
         }
-        // the video plays with sound even when the ring switch is on silent (it is the app's own intro)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 20
         player.automaticallyWaitsToMinimizeStalling = false
@@ -151,7 +149,6 @@ final class VideoIntroDirector: ObservableObject {
         }
         log.append(["t": CACurrentMediaTime() - appearT, "event": "finished"])
         writeLog()
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         Feedback.shared.wake()
         withAnimation(.easeInOut(duration: 0.4)) { phase = .choose }
         Feedback.shared.play(.chime, intensity: 0.6)

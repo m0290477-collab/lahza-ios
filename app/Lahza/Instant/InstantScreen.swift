@@ -214,6 +214,8 @@ struct BodyLayout {
 
     /// The viewfinder interior for a capture aspect (3:4 photo; video keeps the height at 9:16).
     func interiorFor(video: Bool) -> CGSize {
+        // build 15 (owner): the video viewfinder is exactly the photo one (no resize / jump between modes)
+        if !landscape { return interior }
         if landscape {
             return video ? CGSize(width: min(interior.height * 16 / 9, interior.width * 1.12), height: interior.height) : interior
         }

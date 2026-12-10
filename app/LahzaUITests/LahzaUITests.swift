@@ -148,6 +148,24 @@ final class LahzaUITests: XCTestCase {
         }
     }
 
+    /// Build 15: the viewfinder has the same frame in Photo and Video mode.
+    func testViewfinderSameInVideo() {
+        launch()
+        let vf = el("vf.preview")
+        XCTAssertTrue(vf.waitForExistence(timeout: 6))
+        let photo = vf.frame
+        openDrawer()
+        tap("switch.capture")
+        closeDrawer()
+        sleep(1)
+        let video = el("vf.preview").frame
+        XCTAssertEqual(photo.minX, video.minX, accuracy: 1, "same x")
+        XCTAssertEqual(photo.minY, video.minY, accuracy: 1, "same y")
+        XCTAssertEqual(photo.width, video.width, accuracy: 1, "same width")
+        XCTAssertEqual(photo.height, video.height, accuracy: 1, "same height")
+        shot("34_video_viewfinder")
+    }
+
     /// Build 15: swiping the viewfinder switches camera bodies one step at a time, quickly, and the camera shown
     /// always matches the expected one (12 swipes forward, 2 back).
     func testSwipeCameras() {
@@ -175,18 +193,17 @@ final class LahzaUITests: XCTestCase {
     func testStylesMoodPick() {
         launch()
         openDrawer()
-        tap("btn.settings")
-        tap("hub.styles")
-        let card = el("styles.body.love")
-        XCTAssertTrue(card.waitForExistence(timeout: 5), "mood cameras in Styles")
-        card.tap()
-        usleep(800_000)
-        XCTAssertEqual(card.value as? String, "selected", "picked on the first tap")
-        shot("31_styles_moods")
-        tap("hub.back")
-        tap("settings.close")
+        tap("btn.customize")
+        XCTAssertTrue(el("customize.view").waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertEqual(value("camera.theme"), "love", "camera follows the Styles pick")
+        let card = el("customize.preset.love")
+        for _ in 0..<4 where !card.isHittable { app.swipeLeft(); usleep(400_000) }
+        tapPoint("customize.preset.love")
+        sleep(1)
+        shot("31_customize_moods")
+        tapPoint("customize.done")
+        sleep(1)
+        XCTAssertEqual(value("camera.theme"), "love", "camera follows the pick")
         shot("32_camera_love")
     }
 
@@ -410,7 +427,9 @@ final class LahzaUITests: XCTestCase {
         launch()
         openDrawer()
         tap("btn.settings")
-        XCTAssertTrue(el("hub.customize").waitForExistence(timeout: 5), "settings hub")
+        XCTAssertTrue(el("hub.capture").waitForExistence(timeout: 5), "settings hub")
+        XCTAssertFalse(el("hub.customize").exists, "no Customize row (it is in PRO)")
+        XCTAssertFalse(el("hub.styles").exists, "no Styles row (looks are in PRO)")
         shot("08_settings")
         tap("hub.capture")
         let f = el("picker.format")
@@ -424,14 +443,6 @@ final class LahzaUITests: XCTestCase {
             if e.waitForExistence(timeout: 3) { e.tap(); usleep(200_000); e.tap() }
         }
         tap("ctl.test")
-        tap("hub.back")
-        tap("hub.styles")
-        tap("look.eye.baghdad_dusk")
-        tap("look.eye.baghdad_dusk")
-        shot("08c_styles")
-        tap("style.desert_gold")
-        tap("style.use")
-        sleep(1)
         tap("hub.back")
         tap("hub.guide")
         XCTAssertTrue(el("guide.diagram").waitForExistence(timeout: 4))

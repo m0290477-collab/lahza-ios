@@ -199,6 +199,7 @@
 "ring.exposure" = "EXPOSURE";
 "roll.all" = "All";
 "roll.count" = "%d prints";
+"roll.count.one" = "1 print";
 "roll.decorate" = "Decorate";
 "roll.delete" = "Remove from album";
 "roll.delete.confirm" = "Remove this print?";

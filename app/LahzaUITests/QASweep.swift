@@ -236,10 +236,10 @@ final class QASweep: XCTestCase {
         for t in ["toggle.sounds", "toggle.haptics"] { press(t, feel: false); press(t) }
         press("ctl.test")
         hubBack()
-        press("hub.styles", shotName: "styles")
-        press("look.eye.baghdad_dusk"); press("look.eye.baghdad_dusk")
-        press("style.desert_gold")
-        press("style.use")
+        press("hub.styles", required: false, shotName: "styles")
+        press("look.eye.baghdad_dusk", required: false); press("look.eye.baghdad_dusk", required: false)
+        press("style.desert_gold", required: false)
+        press("style.use", required: false)
         sleep(1)
         if el("styles.import").waitForExistence(timeout: 2) {
             press("styles.import", feel: false)
@@ -258,7 +258,7 @@ final class QASweep: XCTestCase {
         // close the hub, then Customize from the drawer
         app.swipeDown(velocity: .fast)
         sleep(1)
-        if el("hub.back").exists || el("hub.customize").exists { app.swipeDown(velocity: .fast); sleep(1) }
+        if el("hub.back").exists || el("hub.capture").exists { app.swipeDown(velocity: .fast); sleep(1) }
         openDrawer()
         press("btn.customize", wait: 3)
         if el("customize.view").waitForExistence(timeout: 5) {

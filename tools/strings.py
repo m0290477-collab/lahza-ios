@@ -73,6 +73,7 @@ S = {
  "ring.exposure": ("EXPOSURE", "التعريض"),
  "roll.all": ("All", "الكل"),
  "roll.count": ("%d prints", "%d صورة"),
+ "roll.count.one": ("1 print", "صورة وحدة"),
  "roll.delete": ("Remove from album", "إزالة من الألبوم"),
  "roll.delete.confirm": ("Remove this print?", "إزالة هذه الصورة؟"),
  "roll.delete.note": ("It is removed from Lahza's album. The copy in your Photos library stays.", "تُزال من ألبوم لحظة فقط، وتبقى نسختها في مكتبة صورك."),

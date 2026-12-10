@@ -1,0 +1,4 @@
+Lahza sounds
+============
+All sounds are original, synthesized by tools/make_assets.py; the theme packs (luxury, funny, rage, love) are
+derived from them with ffmpeg filters (tools/make_packs.sh). No third-party samples. Same licence as the app.

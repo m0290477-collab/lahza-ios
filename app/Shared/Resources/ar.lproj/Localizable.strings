@@ -199,6 +199,7 @@
 "ring.exposure" = "التعريض";
 "roll.all" = "الكل";
 "roll.count" = "%d صورة";
+"roll.count.one" = "صورة وحدة";
 "roll.decorate" = "زيّن الصورة";
 "roll.delete" = "إزالة من الألبوم";
 "roll.delete.confirm" = "إزالة هذه الصورة؟";

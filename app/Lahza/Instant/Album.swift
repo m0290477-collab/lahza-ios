@@ -68,7 +68,7 @@ struct AlbumHeader: View {
                 .accessibilityIdentifier("roll.close")
                 .accessibilityLabel(L("a11y.close"))
             Spacer()
-            Text(verbatim: String(format: L("roll.count"), items.count)).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: items.count == 1 ? L("roll.count.one") : String(format: L("roll.count"), items.count)).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft)
                 .accessibilityIdentifier("roll.title")
             Spacer()
             Button {

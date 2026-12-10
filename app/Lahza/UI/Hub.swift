@@ -22,13 +22,8 @@ struct SettingsHub: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SheetHeader(title: L("hub.title"), closeID: "settings.close") { model.showSettings = false }
-                    CameraHeroCard { customize = true }
+                    // build 15 (owner): nothing that is in the PRO panel is repeated here (camera / colours / looks)
                     VStack(spacing: 10) {
-                        HubRow(icon: "paintpalette.fill", tint: theme.theme.color(.body), title: "hub.customize", sub: "hub.customize.s", id: "hub.customize") {
-                            Feedback.shared.play(.pop)
-                            customize = true
-                        }
-                        HubRow(icon: "camera.filters", tint: Clay.accentSky, title: "hub.styles", sub: "hub.styles.s", id: "hub.styles") { go(.styles) }
                         HubRow(icon: "camera.aperture", tint: Clay.accent, title: "hub.capture", sub: "hub.capture.s", id: "hub.capture") { go(.capture) }
                         HubRow(icon: "slider.horizontal.3", tint: Color(red: 0.95, green: 0.68, blue: 0.25), title: "hub.controls", sub: "hub.controls.s", id: "hub.controls") { go(.controls) }
                         HubRow(icon: "book.fill", tint: Color(red: 0.42, green: 0.65, blue: 0.40), title: "hub.guide", sub: "hub.guide.s", id: "hub.guide") { go(.guide) }
