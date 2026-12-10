@@ -48,7 +48,12 @@ enum Clay {
     static var onBackdrop: Color { Color.white.opacity(0.8) }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        // real-body cameras (Sunny, Night): a clean grotesk, a step lighter and a touch smaller (owner: "kids' app")
+        if RealSkin.on(ThemeStore.shared.theme) {
+            let w: Font.Weight = (weight == .heavy || weight == .black) ? .semibold : (weight == .bold ? .medium : weight)
+            return .system(size: size * 0.92, weight: w, design: .default)
+        }
+        return .system(size: size, weight: weight, design: .rounded)
     }
 }
 
