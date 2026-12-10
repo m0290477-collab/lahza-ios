@@ -233,6 +233,8 @@ struct ViewfinderHUD: View {
             }
             .padding(9 * u)
             if let s = model.scrub { ScrubScale(param: s, u: u) }
+            // build 15: the viewfinder's gestures are visible (they were only found by touching it)
+            if !engine.isRecording && model.countdown == nil { GestureHints(u: u) }
             if let name = model.lookToast {
                 Text(verbatim: name)
                     .font(Clay.font(17 * u, .heavy))
@@ -491,5 +493,97 @@ struct SwitchCover: ViewModifier {
                     withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { angle = 0 }
                 }
             }
+    }
+}
+
+
+/// Build 15 (owner: "you'd never know there are controls in it"): small chips on the glass that show the
+/// viewfinder gestures and the exposure value, dim after 3 s but never vanish, pulse once on open and on a camera
+/// change; and a one-time coach card. Tap the EV chip to show the exposure scale.
+struct GestureHints: View {
+    let u: CGFloat
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var theme: ThemeStore
+    @AppStorage("coach.viewfinder.seen") private var coachSeen = false
+    @State private var bright = true
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            // EV (left edge, vertical swipe)
+            Button {
+                model.feel.play(.focusTick)
+                model.scrub = .ev
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if model.scrub == .ev { model.scrub = nil } }
+                wake()
+            } label: {
+                VStack(spacing: 2 * u) {
+                    Image(systemName: "chevron.up").font(.system(size: 7 * u, weight: .heavy))
+                    Image(systemName: "sun.max.fill").font(.system(size: 10 * u, weight: .bold))
+                    Text(verbatim: model.knobLabel(.ev)).font(Clay.font(8 * u, .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Image(systemName: "chevron.down").font(.system(size: 7 * u, weight: .heavy))
+                }
+                .foregroundStyle(Color.white)
+                .frame(width: 30 * u, height: 62 * u)
+                .background(Capsule().fill(Color.black.opacity(0.38)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: .black.opacity(0.4), radius: 2)
+                .frame(width: 44 * u, height: 70 * u)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("vf.hint.ev")
+            .accessibilityLabel(L("scrub.exposure"))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.leading, 4 * u)
+            // camera switch (bottom, horizontal swipe)
+            HStack(spacing: 5 * u) {
+                Image(systemName: "chevron.left")
+                Text(verbatim: theme.theme.name).lineLimit(1)
+                Image(systemName: "chevron.right")
+            }
+            .font(Clay.font(9 * u, .heavy))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 9 * u).frame(height: 20 * u)
+            .background(Capsule().fill(Color.black.opacity(0.38)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 30 * u)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("vf.hint.swipe")
+            if !coachSeen && !LaunchArgs.uiTesting {
+                VStack(spacing: 6 * u) {
+                    Image(systemName: "hand.point.up.left.fill").font(.system(size: 22 * u))
+                        .offset(x: pulse && !reduceMotion ? 14 * u : -14 * u)
+                    Text(verbatim: L("coach.vf")).font(Clay.font(11 * u, .heavy)).multilineTextAlignment(.center)
+                    Text(verbatim: L("coach.ok")).font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.black)
+                        .padding(.horizontal, 12 * u).frame(height: 22 * u).background(Capsule().fill(Color.white))
+                }
+                .foregroundStyle(Color.white)
+                .padding(12 * u)
+                .background(RoundedRectangle(cornerRadius: 14 * u).fill(Color.black.opacity(0.62)))
+                .onTapGesture { coachSeen = true }
+                .accessibilityIdentifier("vf.coach")
+            }
+        }
+        .opacity(bright ? 1 : 0.45)
+        .scaleEffect(pulse && !reduceMotion ? 1.0 : 1.0)
+        .onAppear { wake(); pulseOnce() }
+        .onChange(of: theme.theme.id) { _, _ in wake(); pulseOnce() }
+    }
+
+    private func wake() {
+        withAnimation(.easeOut(duration: 0.2)) { bright = true }
+        let stamp = Date()
+        lastWake = stamp
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if lastWake == stamp { withAnimation(.easeInOut(duration: 0.6)) { bright = false } } }
+    }
+    @State private var lastWake = Date()
+
+    private func pulseOnce() {
+        guard !reduceMotion else { return }
+        withAnimation(.easeInOut(duration: 0.5).repeatCount(2, autoreverses: true)) { pulse.toggle() }
     }
 }

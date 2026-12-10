@@ -63,6 +63,8 @@
 "cap.res" = "Resolution";
 "cap.res.max" = "Max";
 "cap.res.s" = "Max uses the full sensor of the lens. 12 MP makes smaller files.";
+"coach.ok" = "Got it";
+"coach.vf" = "Swipe up or down for exposure\nSwipe left or right to change camera\nTap to focus";
 "control.look" = "Look";
 "ctl.overlays" = "Overlays";
 "ctl.test" = "Test sounds & vibration";

@@ -271,6 +271,8 @@ S = {
  "intro.step.buttons": ("Buttons & dial", "الأزرار والقرص"),
  "intro.step.strap": ("Strap", "الحزام"),
  "intro.step.plate": ("Nameplate", "لوحة الاسم"),
+ "coach.vf": ("Swipe up or down for exposure\nSwipe left or right to change camera\nTap to focus", ""),
+ "coach.ok": ("Got it", ""),
  "theme.custom": ("Your colours", "ألوانك"),
  "theme.coral": ("Coral", "مرجاني"),
  "theme.mint": ("Mint", "نعناعي"),
