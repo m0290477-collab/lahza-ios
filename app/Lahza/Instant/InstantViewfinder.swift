@@ -116,6 +116,7 @@ struct ViewfinderView: View {
     @EnvironmentObject var settings: AppSettings
     @State private var dragAxis: Int = 0
     @State private var lastSteps: Int = 0
+    @AppStorage("coach.viewfinder.seen") private var coachSeen = false
 
     var body: some View {
         GeometryReader { geo in
@@ -149,6 +150,7 @@ struct ViewfinderView: View {
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { v in
+                if !coachSeen { coachSeen = true }
                 let p = CGPoint(x: v.location.x / max(1, geo.size.width), y: v.location.y / max(1, geo.size.height))
                 model.focusPoint = v.location
                 model.feel.play(.focusTick)
@@ -175,6 +177,7 @@ struct ViewfinderView: View {
                     }
                 }
                 .onEnded { v in
+                    if !coachSeen { coachSeen = true }
                     if dragAxis == 2 {
                         let dx = abs(v.predictedEndTranslation.width) > abs(v.translation.width) ? v.predictedEndTranslation.width : v.translation.width
                         if abs(dx) > 50 * u { model.switchCamera(dx < 0 ? 1 : -1) }
@@ -553,25 +556,55 @@ struct GestureHints: View {
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("vf.hint.swipe")
-            if !coachSeen && !LaunchArgs.uiTesting {
+            if showCoach {
+                // build 17 (owner: the coach never went away): a real button, fits its text, keeps clear of the EV
+                // chip on the left, hides when the PRO panel opens, after 4 s, or on any touch on the glass; seen once ever
                 VStack(spacing: 6 * u) {
-                    Image(systemName: "hand.point.up.left.fill").font(.system(size: 22 * u))
-                        .offset(x: pulse && !reduceMotion ? 14 * u : -14 * u)
-                    Text(verbatim: L("coach.vf")).font(Clay.font(11 * u, .heavy)).multilineTextAlignment(.center)
-                    Text(verbatim: L("coach.ok")).font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.black)
-                        .padding(.horizontal, 12 * u).frame(height: 22 * u).background(Capsule().fill(Color.white))
+                    Image(systemName: "hand.point.up.left.fill").font(.system(size: 20 * u))
+                        .offset(x: pulse && !reduceMotion ? 12 * u : -12 * u)
+                    Text(verbatim: L("coach.vf")).font(Clay.font(10.5 * u, .heavy)).multilineTextAlignment(.center)
+                        .lineLimit(nil).minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { dismissCoach() } label: {
+                        Text(verbatim: L("coach.ok")).font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.black)
+                            .padding(.horizontal, 14 * u).frame(minHeight: 26 * u).background(Capsule().fill(Color.white))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("vf.coach.ok")
                 }
                 .foregroundStyle(Color.white)
-                .padding(12 * u)
-                .background(RoundedRectangle(cornerRadius: 14 * u).fill(Color.black.opacity(0.62)))
-                .onTapGesture { coachSeen = true }
+                .padding(.horizontal, 12 * u).padding(.vertical, 10 * u)
+                .background(RoundedRectangle(cornerRadius: 14 * u, style: .continuous).fill(Color.black.opacity(0.66)))
+                .contentShape(RoundedRectangle(cornerRadius: 14 * u, style: .continuous))
+                .onTapGesture { dismissCoach() }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("vf.coach")
+                // the EV chip column (4 + 44 pt) stays uncovered on the left, mirrored on the right
+                .padding(.horizontal, 54 * u)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
+                .onAppear {
+                    let delay: Double = LaunchArgs.uiTesting ? 30 : 4
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { dismissCoach() }
+                }
             }
         }
         .opacity(bright ? 1 : 0.45)
         .scaleEffect(pulse && !reduceMotion ? 1.0 : 1.0)
         .onAppear { wake(); pulseOnce() }
         .onChange(of: theme.theme.id) { _, _ in wake(); pulseOnce() }
+        .onChange(of: model.drawerOpen) { _, open in if open { dismissCoach() } }
+    }
+
+    /// Shown once ever: hidden in UI tests unless a test asks for it (--coach); never while the PRO panel is open.
+    private var showCoach: Bool {
+        !coachSeen && !model.drawerOpen && (!LaunchArgs.uiTesting || LaunchArgs.has("--coach"))
+    }
+
+    private func dismissCoach() {
+        guard !coachSeen else { return }
+        withAnimation(.easeOut(duration: 0.25)) { coachSeen = true }
     }
 
     private func wake() {

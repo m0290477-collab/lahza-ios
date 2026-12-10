@@ -52,6 +52,59 @@ enum Clay {
     }
 }
 
+/// Build 17 (owner: the PRO panel and Settings looked flat grey and their labels were unreadable): warm light
+/// surfaces tinted to the selected camera (like its body), dark ink, accent text darkened until it reads at
+/// WCAG 4.5:1 or better on both the surface and the cards. Checked for every preset (b17/contrast.py).
+enum Warm {
+    static let creamRGB = RGB(0.985, 0.965, 0.925)
+    static let whiteRGB = RGB(0.998, 0.992, 0.978)
+    static let inkRGB = RGB(0.235, 0.180, 0.160)
+    static let softRGB = RGB(0.400, 0.330, 0.300)
+    static let ink = Color(red: 0.235, green: 0.180, blue: 0.160)
+    static let inkSoft = Color(red: 0.400, green: 0.330, blue: 0.300)
+
+    /// The tint: the body colour, or the camera's accent when the body is dark (Rage, Luxury, Night...).
+    private static var tintRGB: RGB {
+        let b = ThemeStore.shared.theme.rgb(.body)
+        return b.luma > 0.35 ? b : Clay.pal.accentRGB
+    }
+    static var surfaceRGB: RGB { creamRGB.mixed(tintRGB, 0.16) }
+    static var cardRGB: RGB { whiteRGB.mixed(tintRGB, 0.07) }
+    static var deepRGB: RGB { creamRGB.mixed(tintRGB, 0.26) }
+    static var surface: Color { surfaceRGB.color }
+    static var card: Color { cardRGB.color }
+    static var deep: Color { deepRGB.color }
+    /// The camera's accent as text: darkened towards the ink until it reads on the surface and the cards.
+    static var accentText: Color {
+        var a = Clay.pal.accentRGB
+        let s = surfaceRGB, c = cardRGB
+        for _ in 0..<40 {
+            if min(a.contrast(s), a.contrast(c)) >= 4.5 { break }
+            a = a.mixed(inkRGB, 0.08)
+        }
+        return a.color
+    }
+    /// Ink on a filled accent / body pill.
+    static func ink(on fill: RGB) -> Color { fill.contrast(inkRGB) >= fill.contrast(RGB(1, 1, 1)) ? ink : Color.white }
+
+    static func fill<S: InsettableShape>(_ s: S) -> ClayFill<S> {
+        ClayFill(shape: s, light: card, base: surface, deep: deep, highlight: 0.7)
+    }
+}
+
+extension RGB {
+    func mixed(_ o: RGB, _ k: Double) -> RGB { RGB(r + (o.r - r) * k, g + (o.g - g) * k, b + (o.b - b) * k) }
+    /// WCAG relative luminance and contrast ratio.
+    var relativeLuminance: Double {
+        func f(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+    }
+    func contrast(_ o: RGB) -> Double {
+        let a = relativeLuminance, b = o.relativeLuminance
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+}
+
 /// A chunky plastic fill: a vertical gradient with a soft top highlight and a darker lower edge.
 struct ClayFill<S: InsettableShape>: View {
     let shape: S
@@ -214,11 +267,12 @@ struct AppPalette {
     let accent: Color
     let accentSky: Color
     let accentLuma: Double
+    let accentRGB: RGB
 
     private static func make(_ a: UInt32, _ k: UInt32) -> AppPalette {
         let c = hexRGB(a)
         return AppPalette(surface: Color(red: 0.07, green: 0.07, blue: 0.075), surfaceLight: Color(red: 0.11, green: 0.11, blue: 0.118),
-                          surfaceDeep: Color(red: 0.2, green: 0.2, blue: 0.215), accent: c.color, accentSky: hexRGB(k).color, accentLuma: c.luma)
+                          surfaceDeep: Color(red: 0.2, green: 0.2, blue: 0.215), accent: c.color, accentSky: hexRGB(k).color, accentLuma: c.luma, accentRGB: c)
     }
 
     static func `for`(_ m: Mood?) -> AppPalette {

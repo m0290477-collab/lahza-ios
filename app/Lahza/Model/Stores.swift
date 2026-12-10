@@ -24,6 +24,8 @@ final class AppSettings: ObservableObject {
     @Published var embedLocation: Bool { didSet { d.set(embedLocation, forKey: "embedLocation") } }
     /// Saved and shared photos get the white instant-print frame (default on); off = the photo only.
     @Published var printFrame: Bool { didSet { d.set(printFrame, forKey: "printFrame") } }
+    /// Build 17 (owner: a different intro each time the app opens): play the next intro video at every cold launch.
+    @Published var introEveryLaunch: Bool { didSet { d.set(introEveryLaunch, forKey: "introEveryLaunch") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -32,7 +34,7 @@ final class AppSettings: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true])
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true])
         // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
         if !d.bool(forKey: "b8.aidsReset") {
             for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
@@ -55,6 +57,7 @@ final class AppSettings: ObservableObject {
         maxResolution = d.bool(forKey: "maxResolution")
         embedLocation = d.bool(forKey: "embedLocation")
         printFrame = d.bool(forKey: "printFrame")
+        introEveryLaunch = d.bool(forKey: "introEveryLaunch")
         if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }

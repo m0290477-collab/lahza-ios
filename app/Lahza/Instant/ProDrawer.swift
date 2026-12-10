@@ -63,12 +63,12 @@ struct DrawerTray: View {
         .padding(.vertical, 12 * u)
         .background(
             ZStack {
-                ClayFill.cream(RoundedRectangle(cornerRadius: 22 * u, style: .continuous))
+                Warm.fill(RoundedRectangle(cornerRadius: 22 * u, style: .continuous))
                 // side rails like a drawer front
                 HStack {
-                    Capsule().fill(Clay.bodyCreamDeep.opacity(0.55)).frame(width: 5 * u)
+                    Capsule().fill(Warm.deep.opacity(0.55)).frame(width: 5 * u)
                     Spacer()
-                    Capsule().fill(Clay.bodyCreamDeep.opacity(0.55)).frame(width: 5 * u)
+                    Capsule().fill(Warm.deep.opacity(0.55)).frame(width: 5 * u)
                 }
                 .padding(.horizontal, 5 * u).padding(.vertical, 18 * u)
             }
@@ -92,7 +92,7 @@ struct ModeSegment: View {
             seg(L("mode.manual"), on: man)
         }
         .padding(2 * u)
-        .background(Capsule().fill(Clay.bodyCreamDeep.opacity(0.6)))
+        .background(Capsule().fill(Warm.deep.opacity(0.6)))
         .contentShape(Capsule())
         .onTapGesture { model.toggleManual() }
         .accessibilityElement(children: .ignore)
@@ -108,7 +108,7 @@ struct ModeSegment: View {
             .font(Clay.font(11 * u, .heavy))
             .lineLimit(1)
             .fixedSize()
-            .foregroundStyle(on ? Color.white : Clay.bodyInkSoft)
+            .foregroundStyle(on ? Warm.ink(on: ThemeStore.shared.theme.rgb(.body)) : Warm.inkSoft)
             .padding(.horizontal, 9 * u)
             .frame(height: 24 * u)
             .background(Capsule().fill(on ? Clay.coral : Color.clear).shadow(color: Clay.shadow.opacity(on ? 0.3 : 0), radius: 2, y: 1))
@@ -125,9 +125,9 @@ struct CaptureSwitch: View {
     var body: some View {
         let video = engine.mode == .video
         HStack(spacing: 6 * u) {
-            Image(systemName: "camera.fill").foregroundStyle(video ? Clay.bodyInkSoft : Clay.bodyInk)
+            Image(systemName: "camera.fill").foregroundStyle(video ? Warm.inkSoft : Warm.ink)
             PillSwitch(on: video, width: 46 * u, height: 24 * u, onTone: Clay.coral, offTone: Clay.coral)
-            Image(systemName: "video.fill").foregroundStyle(video ? Clay.bodyInk : Clay.bodyInkSoft)
+            Image(systemName: "video.fill").foregroundStyle(video ? Warm.ink : Warm.inkSoft)
         }
         .font(.system(size: 12 * u, weight: .bold))
         .contentShape(Rectangle())
@@ -167,11 +167,11 @@ struct KnobRow: View {
                 .accessibilityValue(model.knobLabel(p))
             Text(verbatim: model.knobLabel(p))
                 .font(Clay.font(11 * u, .heavy)).monospacedDigit()
-                .foregroundStyle(active ? Clay.coralDeep : Clay.bodyInkSoft)
+                .foregroundStyle(active ? Warm.accentText : Warm.inkSoft)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(verbatim: L("knob.\(p.rawValue)"))
                 .font(Clay.font(9 * u, .bold))
-                .foregroundStyle(Clay.bodyInk)
+                .foregroundStyle(Warm.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
@@ -192,7 +192,7 @@ struct ClayKnob: View {
             // tick arc
             ForEach(0..<min(count, 14), id: \.self) { k in
                 let frac = Double(k) / Double(max(1, min(count, 14) - 1))
-                Circle().fill(Clay.bodyInk.opacity(0.35))
+                Circle().fill(Warm.ink.opacity(0.35))
                     .frame(width: 2.6 * u, height: 2.6 * u)
                     .offset(y: -d / 2 - 5 * u)
                     .rotationEffect(.degrees(-135 + 270 * frac))
@@ -220,7 +220,7 @@ struct ClayKnob: View {
         switch tone {
         case .sky: ClayFill.sky(Circle())
         case .coral: ClayFill.coral(Circle())
-        case .cream: ClayFill(shape: Circle(), light: Clay.bodyCreamLight, base: Clay.cream, deep: Clay.bodyCreamDeep, highlight: 0.8)
+        case .cream: ClayFill(shape: Circle(), light: Warm.card, base: Clay.cream, deep: Warm.deep, highlight: 0.8)
         }
     }
 }
@@ -233,8 +233,8 @@ struct FilmStripPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * u) {
             HStack(spacing: 6 * u) {
-                Text(verbatim: L("drawer.look")).font(Clay.font(9 * u, .bold)).foregroundStyle(Clay.bodyInkSoft)
-                Text(verbatim: model.look.name).font(Clay.font(11 * u, .heavy)).foregroundStyle(Clay.coralDeep)
+                Text(verbatim: L("drawer.look")).font(Clay.font(9 * u, .bold)).foregroundStyle(Warm.inkSoft)
+                Text(verbatim: model.look.name).font(Clay.font(11 * u, .heavy)).foregroundStyle(Warm.accentText)
                     .accessibilityIdentifier("drawer.lookName")
                 Spacer()
             }
@@ -315,7 +315,7 @@ struct AidToggles: View {
             model.toggleAid(b.wrappedValue)
         } label: {
             VStack(spacing: 5 * u) {
-                Text(verbatim: caption).font(Clay.font(9 * u, .heavy)).foregroundStyle(Clay.bodyInk).lineLimit(1).minimumScaleFactor(0.6)
+                Text(verbatim: caption).font(Clay.font(9 * u, .heavy)).foregroundStyle(Warm.ink).lineLimit(1).minimumScaleFactor(0.6)
                 PillSwitch(on: b.wrappedValue, width: 40 * u, height: 22 * u)
             }
             .frame(maxWidth: .infinity)
@@ -337,10 +337,10 @@ struct LensRow: View {
     var body: some View {
         HStack(spacing: 8 * u) {
             VStack(alignment: .leading, spacing: 3 * u) {
-                Text(verbatim: L("drawer.lens")).font(Clay.font(9 * u, .bold)).foregroundStyle(Clay.bodyInkSoft)
+                Text(verbatim: L("drawer.lens")).font(Clay.font(9 * u, .bold)).foregroundStyle(Warm.inkSoft)
                 HStack(spacing: 6 * u) {
                     if model.isFront {
-                        Text(verbatim: L("lens.front")).font(Clay.font(12 * u, .heavy)).foregroundStyle(Clay.bodyInk)
+                        Text(verbatim: L("lens.front")).font(Clay.font(12 * u, .heavy)).foregroundStyle(Warm.ink)
                     } else {
                         LensChips(u: u * 0.86, prefix: "lens", light: true)
                     }
@@ -348,10 +348,10 @@ struct LensRow: View {
                         Button { model.toggleMacro() } label: {
                             Image(systemName: "camera.macro")
                                 .font(.system(size: 14 * u, weight: .bold))
-                                .foregroundStyle(engine.macroOn ? Color.white : Clay.bodyInk)
+                                .foregroundStyle(engine.macroOn ? Warm.ink(on: ThemeStore.shared.theme.rgb(.buttons)) : Warm.ink)
                                 .frame(width: 33 * u, height: 33 * u)
-                                .background(Circle().fill(engine.macroOn ? Clay.sky : Clay.bodyCreamLight))
-                                .overlay(Circle().strokeBorder(Clay.bodyCreamDeep, lineWidth: 1.5))
+                                .background(Circle().fill(engine.macroOn ? Clay.sky : Warm.card))
+                                .overlay(Circle().strokeBorder(Warm.deep, lineWidth: 1.5))
                                 .shadow(color: Clay.shadow.opacity(0.25), radius: 2, y: 2)
                         }
                         .buttonStyle(SquishStyle())
@@ -368,11 +368,11 @@ struct LensRow: View {
                     Text(verbatim: settings.timer == 0 ? L("timer.off") : "\(settings.timer)s")
                         .font(Clay.font(12 * u, .heavy)).monospacedDigit()
                 }
-                .foregroundStyle(settings.timer > 0 ? Color.white : Clay.bodyInk)
+                .foregroundStyle(settings.timer > 0 ? Warm.ink(on: ThemeStore.shared.theme.rgb(.body)) : Warm.ink)
                 .padding(.horizontal, 11 * u)
                 .frame(height: 33 * u)
-                .background(Capsule().fill(settings.timer > 0 ? Clay.coral : Clay.bodyCreamLight))
-                .overlay(Capsule().strokeBorder(Clay.bodyCreamDeep, lineWidth: 1.5))
+                .background(Capsule().fill(settings.timer > 0 ? Clay.coral : Warm.card))
+                .overlay(Capsule().strokeBorder(Warm.deep, lineWidth: 1.5))
                 .shadow(color: Clay.shadow.opacity(0.25), radius: 2, y: 2)
             }
             .buttonStyle(SquishStyle())

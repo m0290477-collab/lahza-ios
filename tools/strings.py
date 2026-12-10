@@ -151,6 +151,7 @@ S = {
  "aid.peak": ("PEAK", "حدّة"),
  "settings.intro": ("Intro", "المقدّمة"),
  "settings.replay": ("Replay intro", "إعادة عرض المقدّمة"),
+ "settings.introEvery": ("Play an intro at every launch", ""),
  "settings.drawer.note": ("RAW, grid, histogram, zebra, focus peaking, lenses, macro and the self-timer are in the pro drawer: pull up the PRO tab above the print slot.", "‏RAW والشبكة والمدرّج والزيبرا وإبراز الحدّة والعدسات والماكرو والمؤقّت كلها في درج الاحتراف: اسحب لسان «احترافي» فوق فتحة الطباعة للأعلى."),
  "intro.skip": ("Skip", "تخطّي"),
  "onb.title": ("Lahza", "لحظة"),

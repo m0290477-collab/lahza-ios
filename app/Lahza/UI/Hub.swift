@@ -36,7 +36,7 @@ struct SettingsHub: View {
                 }
                 .padding(18)
             }
-            .background(Clay.creamUI.ignoresSafeArea())
+            .background(Warm.surface.ignoresSafeArea())
             .navigationBarHidden(true)
             .navigationDestination(for: HubRoute.self) { r in
                 Group {
@@ -49,12 +49,12 @@ struct SettingsHub: View {
                     case .achievements: AchievementsView()
                     }
                 }
-                .background(Clay.creamUI.ignoresSafeArea())
+                .background(Warm.surface.ignoresSafeArea())
             }
         }
-        .foregroundStyle(Clay.ink)
-        .tint(Clay.accent)
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(Warm.ink)
+        .tint(Warm.accentText)
+        .environment(\.colorScheme, .light)
         .fullScreenCover(isPresented: $customize) {
             CustomizeView()
                 .environmentObject(model)
@@ -81,16 +81,16 @@ struct CameraHeroCard: View {
         HStack(spacing: 14) {
             MiniCamera(theme: t, w: 70)
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: L("hub.yourCamera")).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft)
+                Text(verbatim: L("hub.yourCamera")).font(Clay.font(12, .heavy)).foregroundStyle(Warm.inkSoft)
                 Text(verbatim: t.isPreset ? "\(t.number) \(t.name)" : L("theme.custom")).font(Clay.font(22, .heavy))
-                Text(verbatim: t.shape.title).font(Clay.font(13, .semibold)).foregroundStyle(Clay.inkSoft)
+                Text(verbatim: t.shape.title).font(Clay.font(13, .semibold)).foregroundStyle(Warm.inkSoft)
             }
             Spacer()
             // no separate paintbrush button (it did the same as the Customize row); the card itself opens Customize
-            Image(systemName: "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Clay.inkSoft)
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.inkSoft)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(LinearGradient(colors: [t.light(.body).opacity(0.45), Clay.creamLight], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(LinearGradient(colors: [t.light(.body).opacity(0.45), Warm.card], startPoint: .topLeading, endPoint: .bottomTrailing)))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.9), lineWidth: 2))
         .shadow(color: Clay.shadow.opacity(0.14), radius: 8, y: 4)
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -147,17 +147,17 @@ struct HubRow: View {
                 // its edge showing underneath), drawn in-app
                 ChunkyIcon(symbol: icon, tint: tint, size: 62)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: L(title)).font(Clay.font(20, .heavy)).foregroundStyle(Clay.ink)
-                    Text(verbatim: L(sub)).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L(title)).font(Clay.font(20, .heavy)).foregroundStyle(Warm.ink)
+                    Text(verbatim: L(sub)).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Warm.inkSoft)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 6)
-                Image(systemName: isArabicUI ? "chevron.left" : "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Clay.inkSoft)
+                Image(systemName: isArabicUI ? "chevron.left" : "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.inkSoft)
             }
             .padding(.horizontal, 14).padding(.vertical, 14)
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(LinearGradient(colors: [Clay.creamLight, Clay.creamLight.opacity(0.92)], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Clay.creamDeep.opacity(0.6), lineWidth: 1))
+                .fill(LinearGradient(colors: [Warm.card, Warm.card.opacity(0.92)], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Warm.deep.opacity(0.6), lineWidth: 1))
             .shadow(color: Clay.shadow.opacity(0.12), radius: 7, y: 4)
         }
         .buttonStyle(PressStyle(depth: 2))
@@ -193,7 +193,7 @@ struct CaptureSettingsView: View {
                 CreamPanel {
                     PanelTitle(key: "cap.hdr")
                     SettingToggle(key: "cap.hdr.t", isOn: $settings.hdr, id: "toggle.hdr")
-                    Text(verbatim: L("cap.hdr.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("cap.hdr.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 CreamPanel {
                     PanelTitle(key: "cap.res")
@@ -206,7 +206,7 @@ struct CaptureSettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("picker.resolution")
-                    Text(verbatim: L("cap.res.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("cap.res.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 CreamPanel {
                     PanelTitle(key: "settings.format")
@@ -226,7 +226,7 @@ struct CaptureSettingsView: View {
                 CreamPanel {
                     PanelTitle(key: "cap.frame")
                     SettingToggle(key: "cap.frame.t", isOn: $settings.printFrame, id: "toggle.frame")
-                    Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 CreamPanel {
                     PanelTitle(key: "cap.data")
@@ -241,9 +241,9 @@ struct CaptureSettingsView: View {
                             }
                         }
                     }), id: "toggle.location")
-                    Text(verbatim: L("cap.location.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("cap.location.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                     SettingToggle(key: "cap.mirror", isOn: $settings.mirrorSelfie, id: "toggle.mirror")
-                    Text(verbatim: L("cap.mirror.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("cap.mirror.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
             }
             .padding(18)
@@ -264,7 +264,7 @@ struct ControlsSettingsView: View {
                     PanelTitle(key: "settings.feel")
                     SettingToggle(key: "settings.sounds", isOn: $settings.sounds, id: "toggle.sounds")
                     SettingToggle(key: "settings.haptics", isOn: $settings.haptics, id: "toggle.haptics")
-                    Text(verbatim: L("settings.feel.note")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("settings.feel.note")).font(.footnote).foregroundStyle(Warm.inkSoft)
                     Button {
                         Feedback.shared.wake()
                         let seq: [Feel] = [.snap, .knob, .clack, .chime]
@@ -281,7 +281,7 @@ struct ControlsSettingsView: View {
                     .buttonStyle(PressStyle(depth: 2))
                     .accessibilityIdentifier("ctl.test")
                     if tested {
-                        Text(verbatim: L("ctl.test.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                        Text(verbatim: L("ctl.test.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                     }
                 }
                 CreamPanel {
@@ -316,8 +316,8 @@ struct StylesView: View {
                 // build 14: the mood camera bodies (the whole camera changes); the looks below colour the photo
                 MoodBodiesPanel()
                 PanelTitle(key: "styles.looks")
-                Text(verbatim: L("styles.intro")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
-                if let e = importError { Text(verbatim: e).font(.footnote).foregroundStyle(Clay.accent) }
+                Text(verbatim: L("styles.intro")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
+                if let e = importError { Text(verbatim: e).font(.footnote).foregroundStyle(Warm.accentText) }
                 ForEach(LookLibrary.shared.looks) { look in
                     StyleRow(look: look)
                 }
@@ -338,7 +338,7 @@ struct StyleRow: View {
         let hidden = settings.hiddenLooks.contains(look.id)
         let current = model.look.id == look.id
         NavigationLink {
-            StyleDetailView(look: look).background(Clay.creamUI.ignoresSafeArea())
+            StyleDetailView(look: look).background(Warm.surface.ignoresSafeArea())
         } label: {
             HStack(spacing: 12) {
                 ZStack {
@@ -350,10 +350,10 @@ struct StyleRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(current ? Clay.accent : Color.white, lineWidth: current ? 3 : 1.5))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(verbatim: look.code).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft).monospacedDigit()
-                        Text(verbatim: look.name).font(Clay.font(17, .heavy)).foregroundStyle(Clay.ink).lineLimit(1)
+                        Text(verbatim: look.code).font(Clay.font(12, .heavy)).foregroundStyle(Warm.inkSoft).monospacedDigit()
+                        Text(verbatim: look.name).font(Clay.font(17, .heavy)).foregroundStyle(Warm.ink).lineLimit(1)
                     }
-                    Text(verbatim: look.note).font(.system(size: 12)).foregroundStyle(Clay.inkSoft).lineLimit(2)
+                    Text(verbatim: look.note).font(.system(size: 12)).foregroundStyle(Warm.inkSoft).lineLimit(2)
                 }
                 Spacer(minLength: 4)
                 if look.id != "natural" {
@@ -362,9 +362,9 @@ struct StyleRow: View {
                         if hidden { settings.hiddenLooks.removeAll { $0 == look.id } } else { settings.hiddenLooks.append(look.id) }
                     } label: {
                         Image(systemName: hidden ? "eye.slash" : "eye").font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(hidden ? Clay.inkSoft : Clay.accentSky)
+                            .foregroundStyle(hidden ? Warm.inkSoft : Warm.accentText)
                             .frame(width: 40, height: 40)
-                            .background(Circle().fill(Clay.creamLight))
+                            .background(Circle().fill(Warm.card))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("look.eye.\(look.id)")
@@ -373,7 +373,7 @@ struct StyleRow: View {
                 }
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Clay.creamLight))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Warm.card))
             .opacity(hidden ? 0.6 : 1)
         }
         .buttonStyle(.plain)
@@ -400,12 +400,12 @@ struct StyleDetailView: View {
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white, lineWidth: 4))
                 .shadow(color: Clay.shadow.opacity(0.25), radius: 10, y: 6)
                 HStack {
-                    Text(verbatim: look.code).font(Clay.font(14, .heavy)).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: look.code).font(Clay.font(14, .heavy)).foregroundStyle(Warm.inkSoft)
                     Text(verbatim: look.name).font(Clay.font(26, .heavy))
                 }
-                Text(verbatim: look.note).font(.system(size: 15)).foregroundStyle(Clay.ink)
+                Text(verbatim: look.note).font(.system(size: 15)).foregroundStyle(Warm.ink)
                 if look.isCustom {
-                    Text(verbatim: L("styles.custom.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("styles.custom.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 Button {
                     model.selectLook(id: look.id, animated: true, sound: true)
@@ -473,15 +473,15 @@ struct StatsGrid: View {
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 HStack(spacing: 8) {
-                    Image(systemName: it.0).font(.system(size: 14, weight: .bold)).foregroundStyle(Clay.accent).frame(width: 22)
+                    Image(systemName: it.0).font(.system(size: 14, weight: .bold)).foregroundStyle(Warm.accentText).frame(width: 22)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: it.2).font(Clay.font(17, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(verbatim: L(it.1)).font(.system(size: 11, weight: .medium)).foregroundStyle(Clay.inkSoft).lineLimit(1)
+                        Text(verbatim: L(it.1)).font(.system(size: 11, weight: .medium)).foregroundStyle(Warm.inkSoft).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Clay.cream))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Warm.surface))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("stat.\(it.1)")
             }
@@ -495,7 +495,7 @@ struct StatsDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SubHeader(title: L("stats.title"))
                 CreamPanel { StatsGrid() }
-                Text(verbatim: L("stats.private")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                Text(verbatim: L("stats.private")).font(.footnote).foregroundStyle(Warm.inkSoft)
             }
             .padding(18)
         }
@@ -527,11 +527,11 @@ struct BadgeView: View {
         VStack(spacing: 5) {
             ZStack {
                 Circle().fill(badge.done ? LinearGradient(colors: [Color(red: 1, green: 0.82, blue: 0.4), Color(red: 0.93, green: 0.55, blue: 0.25)], startPoint: .top, endPoint: .bottom)
-                                         : LinearGradient(colors: [Clay.cream, Clay.creamDeep], startPoint: .top, endPoint: .bottom))
+                                         : LinearGradient(colors: [Clay.cream, Warm.deep], startPoint: .top, endPoint: .bottom))
                 Circle().trim(from: 0, to: badge.progress).stroke(Clay.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90)).padding(2)
                 Image(systemName: badge.icon).font(.system(size: size * 0.36, weight: .bold))
-                    .foregroundStyle(badge.done ? Color.white : Clay.inkSoft)
+                    .foregroundStyle(badge.done ? Color.white : Warm.inkSoft)
             }
             .frame(width: size, height: size)
             .shadow(color: badge.done ? Color.orange.opacity(0.4) : .clear, radius: 5, y: 3)
@@ -553,11 +553,11 @@ struct AchievementsView: View {
                     ForEach(stats.badges) { b in
                         VStack(spacing: 6) {
                             BadgeView(badge: b, size: 74)
-                            Text(verbatim: b.detail).font(.system(size: 12)).foregroundStyle(Clay.inkSoft).multilineTextAlignment(.center)
+                            Text(verbatim: b.detail).font(.system(size: 12)).foregroundStyle(Warm.inkSoft).multilineTextAlignment(.center)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Clay.creamLight))
+                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Warm.card))
                     }
                 }
             }
@@ -606,7 +606,7 @@ struct GuideView: View {
                                 .frame(width: 24, height: 24).background(Circle().fill(Clay.accent))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: L(c.0)).font(Clay.font(15, .heavy))
-                                Text(verbatim: L(c.0 + ".s")).font(.system(size: 13)).foregroundStyle(Clay.inkSoft).fixedSize(horizontal: false, vertical: true)
+                                Text(verbatim: L(c.0 + ".s")).font(.system(size: 13)).foregroundStyle(Warm.inkSoft).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
@@ -621,7 +621,7 @@ struct GuideView: View {
                 }
                 CreamPanel {
                     PanelTitle(key: "settings.lock")
-                    Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
                 }
             }
             .padding(18)
@@ -901,7 +901,7 @@ struct MoodBodiesPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             PanelTitle(key: "styles.moods")
-            Text(verbatim: L("styles.moods.s")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: L("styles.moods.s")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                 ForEach(CameraTheme.presets) { t in
                     let selected = theme.theme.id == t.id || (theme.theme.mood != nil && theme.theme.mood == t.mood && !theme.theme.isPreset)
@@ -916,16 +916,16 @@ struct MoodBodiesPanel: View {
                                 if let m = t.mood { MoodGlyph(mood: m, d: 14) }
                                 Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                             }
-                            .foregroundStyle(Clay.ink)
+                            .foregroundStyle(Warm.ink)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Clay.creamLight))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? Clay.ink : Color.white, lineWidth: selected ? 3 : 1.5))
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Warm.card))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? Warm.ink : Color.white, lineWidth: selected ? 3 : 1.5))
                         .overlay(alignment: .topTrailing) {
                             if selected {
                                 Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold))
-                                    .foregroundStyle(Color.white, Clay.ink).padding(6)
+                                    .foregroundStyle(Color.white, Warm.ink).padding(6)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

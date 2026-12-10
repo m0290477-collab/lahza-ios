@@ -70,7 +70,8 @@ struct RootView: View {
             return
         }
         model.feel.prepare()
-        if settings.onboarded && !LaunchArgs.has("--intro-demo") { model.engine.start() }
+        // build 17: not while an intro plays at launch (introFinished starts it)
+        if settings.onboarded && !LaunchArgs.has("--intro-demo") && !model.showIntro { model.engine.start() }
         applyScene()
     }
 

@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     @Published var showSettings = false
     @Published var showRoll = false
     @Published var showIntro = false
+    /// Build 17: the intro is playing at a normal launch (already set up): no picker afterwards, the saved camera stays.
+    var introReturning = false
     @Published var showWelcome = false
     @Published var drawerOpen = false
     @Published var showCustomize = false
@@ -83,6 +85,12 @@ final class AppModel: ObservableObject {
         lookRotor = DetentRotor(count: vis.count, index: vis.firstIndex(where: { $0.id == s.lookID }) ?? 0, wraps: true)
         if !s.onboarded {
             if LaunchArgs.has("--skip-intro") { showWelcome = true } else { showIntro = true }
+        }
+        else if s.introEveryLaunch && !LaunchArgs.has("--skip-intro") && !LaunchArgs.has("--intro-demo")
+                    && (!LaunchArgs.uiTesting || LaunchArgs.has("--intro-every")) {
+            // build 17: every cold launch plays the next intro video (rotating through the four)
+            showIntro = true
+            introReturning = true
         }
         if LaunchArgs.has("--intro-demo") { showIntro = true }
         wire()
@@ -526,6 +534,7 @@ final class AppModel: ObservableObject {
 
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)
+        introReturning = false
         withAnimation(.easeInOut(duration: 0.45)) { showIntro = false }
         if !settings.onboarded { settings.onboarded = true }
         feel.play(.chime, intensity: 0.6)
@@ -538,6 +547,7 @@ final class AppModel: ObservableObject {
     }
 
     func replayIntro() {
+        introReturning = false
         showSettings = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true }
     }

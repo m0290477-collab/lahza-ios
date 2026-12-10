@@ -37,7 +37,9 @@ struct IntroVideoView: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("intro.view")
-        .onAppear { director.appear(replay: model.settings.onboarded) { theme in model.introFinished(theme: theme) } }
+        .onAppear {
+            director.appear(replay: model.settings.onboarded, returning: model.introReturning) { theme in model.introFinished(theme: theme) }
+        }
         .onDisappear { director.teardown() }
     }
 }
@@ -78,8 +80,24 @@ final class VideoIntroDirector: ObservableObject {
         IntroVariant.allCases.map(\.rawValue).filter { Bundle.main.url(forResource: "intro_\($0)", withExtension: "mp4") != nil }
     }
 
-    func appear(replay: Bool, done: @escaping (CameraTheme) -> Void) {
+    /// Build 17: the four intros take turns (Funny, Luxury, Rage, Love), never the same one twice in a row.
+    static let rotation = ["funny", "luxury", "rage", "love"]
+    static func nextVariant(_ vids: [String]) -> String? {
+        let order = rotation.filter { vids.contains($0) } + vids.filter { !rotation.contains($0) }
+        guard !order.isEmpty else { return nil }
+        let d = UserDefaults.standard
+        let last = d.string(forKey: "intro.lastVariant")
+        let i = last.flatMap { order.firstIndex(of: $0) }.map { ($0 + 1) % order.count } ?? 0
+        let v = order[i]
+        d.set(v, forKey: "intro.lastVariant")
+        return v
+    }
+
+    private var returning = false
+
+    func appear(replay: Bool, returning: Bool = false, done: @escaping (CameraTheme) -> Void) {
         onDone = done
+        self.returning = returning
         appearT = CACurrentMediaTime()
         Feedback.shared.prepare()
         Feedback.shared.wake()
@@ -89,13 +107,16 @@ final class VideoIntroDirector: ObservableObject {
         } else if LaunchArgs.uiTesting, let first = vids.first {
             variant = first
         } else {
-            variant = vids.randomElement() ?? "funny"
+            variant = Self.nextVariant(vids) ?? "funny"
         }
-        if let m = Mood(rawValue: variant) { setChoice(m.theme, sound: false) }
+        // a returning launch keeps the saved camera (the video only plays, no picker afterwards)
+        if returning {
+            chosen = ThemeStore.shared.theme
+        } else if let m = Mood(rawValue: variant) { setChoice(m.theme, sound: false) }
         log.append(["t": 0, "variant": variant, "feel": Feedback.shared.status])
         guard let url = Bundle.main.url(forResource: "intro_\(variant)", withExtension: "mp4") else {
-            // no video in this build: straight to the picker
-            phase = .choose
+            // no video in this build: straight to the picker (or the camera on a returning launch)
+            if returning { finishReturning() } else { phase = .choose }
             return
         }
         let item = AVPlayerItem(url: url)
@@ -158,6 +179,7 @@ final class VideoIntroDirector: ObservableObject {
         log.append(["t": CACurrentMediaTime() - appearT, "event": "finished"])
         writeLog()
         Feedback.shared.wake()
+        if returning { finishReturning(); return }
         withAnimation(.easeInOut(duration: 0.25)) { phase = .choose } // cross-fade <= 250 ms
         Feedback.shared.play(.chime, intensity: 0.6)
         // heat/memory: the picker does not show the video, so free the decoder once the cross-fade is done
@@ -194,6 +216,17 @@ final class VideoIntroDirector: ObservableObject {
         finished = true
         Feedback.shared.play(.snap)
         ThemeStore.shared.commit(chosen)
+        withAnimation(.easeInOut(duration: 0.25)) { fade = 0 }
+        let t = chosen
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.onDone?(t) }
+    }
+
+    /// Returning launch: the video ended, fade straight to the camera with the saved colourway.
+    private func finishReturning() {
+        guard !confirmed else { return }
+        confirmed = true
+        finished = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.releasePlayer() }
         withAnimation(.easeInOut(duration: 0.25)) { fade = 0 }
         let t = chosen
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.onDone?(t) }

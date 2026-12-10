@@ -235,6 +235,7 @@
 "settings.raw" = "RAW (ProRAW where available)";
 "settings.raw.note" = "With RAW on, Lahza saves the RAW file next to a photo with your look applied. No AI processing is added.";
 "settings.replay" = "Replay intro";
+"settings.introEvery" = "Play an intro at every launch";
 "settings.sounds" = "Mechanical sounds";
 "settings.support" = "Support";
 "settings.title" = "Settings";

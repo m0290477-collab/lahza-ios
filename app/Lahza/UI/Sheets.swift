@@ -31,8 +31,8 @@ struct CreamPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Clay.creamLight))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Clay.creamDeep.opacity(0.6), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Warm.card))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Warm.deep.opacity(0.6), lineWidth: 1))
             .shadow(color: Clay.shadow.opacity(0.12), radius: 6, y: 3)
     }
 }
@@ -43,7 +43,7 @@ struct PanelTitle: View {
         Text(verbatim: isArabicUI ? L(key) : L(key).uppercased())
             .font(Clay.font(11, .heavy))
             .latinTracking(1.1)
-            .foregroundStyle(Clay.accent)
+            .foregroundStyle(Warm.accentText)
     }
 }
 
@@ -66,6 +66,7 @@ struct SettingToggle: View {
 
 struct IntroPanel: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         CreamPanel {
@@ -80,13 +81,14 @@ struct IntroPanel: View {
                     Spacer()
                     Image(systemName: "play.fill")
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Warm.ink(on: ThemeStore.shared.theme.rgb(.body)))
                 .padding(.horizontal, 16)
                 .frame(height: 46)
                 .background(ClayFill.coral(Capsule()))
             }
             .buttonStyle(SquishStyle())
             .accessibilityIdentifier("settings.replay")
+            SettingToggle(key: "settings.introEvery", isOn: $settings.introEveryLaunch, id: "settings.introEvery")
         }
     }
 }
@@ -106,7 +108,7 @@ struct CapturePanel: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("picker.format")
-            Text(verbatim: L("settings.drawer.note")).font(.footnote).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: L("settings.drawer.note")).font(.footnote).foregroundStyle(Warm.inkSoft)
         }
     }
 }
@@ -119,7 +121,7 @@ struct FeelPanel: View {
             PanelTitle(key: "settings.feel")
             SettingToggle(key: "settings.sounds", isOn: $settings.sounds, id: "toggle.sounds")
             SettingToggle(key: "settings.haptics", isOn: $settings.haptics, id: "toggle.haptics")
-            Text(verbatim: L("settings.feel.note")).font(.footnote).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: L("settings.feel.note")).font(.footnote).foregroundStyle(Warm.inkSoft)
         }
     }
 }
@@ -128,7 +130,7 @@ struct LockPanel: View {
     var body: some View {
         CreamPanel {
             PanelTitle(key: "settings.lock")
-            Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: L("settings.lock.note")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
         }
     }
 }
@@ -137,7 +139,7 @@ struct AboutPanel: View {
     var body: some View {
         CreamPanel {
             PanelTitle(key: "settings.privacy")
-            Text(verbatim: L("settings.privacy.note")).font(.system(size: 14)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: L("settings.privacy.note")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
             HStack(spacing: 16) {
                 Link(L("settings.privacyLink"), destination: URL(string: "https://irqus.com/lahza/privacy")!)
                 Link(L("settings.support"), destination: URL(string: "https://irqus.com/lahza/support")!)
@@ -146,7 +148,7 @@ struct AboutPanel: View {
             .tint(Clay.skyDeep)
             Text(verbatim: "lahza  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                  + " (" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") + ")")
-                .font(.footnote).foregroundStyle(Clay.inkSoft)
+                .font(.footnote).foregroundStyle(Warm.inkSoft)
         }
     }
 }

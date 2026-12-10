@@ -570,4 +570,29 @@ final class LahzaUITests: XCTestCase {
         shot("15d_camera_lilac")
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    /// Build 17 (owner: the viewfinder coach never went away): Got it hides it, and it stays gone after a relaunch.
+    func testCoachDismiss() {
+        launch(["--coach"])
+        let coach = el("vf.coach")
+        XCTAssertTrue(coach.waitForExistence(timeout: 6), "coach shows on the first camera open")
+        shot("40_coach")
+        tap("vf.coach.ok")
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: el("vf.coach"))
+        waitForExpectations(timeout: 3)
+        XCTAssertTrue(el("btn.shutter").exists)
+        app.terminate()
+        // relaunch WITHOUT --reset: the "seen" flag must survive
+        app.launchArguments = ["--ui-testing", "--demo", "--onboarded", "--coach", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 8))
+        sleep(2)
+        XCTAssertFalse(el("vf.coach").exists, "coach stays gone after relaunch")
+        // and not behind the PRO panel either
+        openDrawer()
+        XCTAssertFalse(el("vf.coach").exists, "no coach with the PRO panel open")
+        shot("41_coach_gone")
+    }
 }
