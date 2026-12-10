@@ -20,6 +20,30 @@ struct ViewfinderWindow: View {
         let oh: CGFloat = inner.height + 2 * ring
         let shape = TVShape(radius: 0.22, bulge: 0.014)
         let glass = TVShape(radius: 0.17, bulge: 0.012)
+        if RealSkin.on(t) && !lay.landscape {
+            // photoreal: live preview in a squarer glass, the rendered anodised bezel on top (its hole shows the
+            // preview), moving glass reflections, then the HUD
+            let W = lay.body.width
+            let clip = RoundedRectangle(cornerRadius: 0.03 * W, style: .continuous)
+            ZStack {
+                Color.black.frame(width: inner.width, height: inner.height)
+                ViewfinderView(u: u, lay: lay)
+                    .frame(width: inner.width, height: inner.height)
+                    .modifier(SwitchCover(switching: engine.switching, flipping: engine.flipping))
+                    .clipShape(clip)
+                if !engine.hot {
+                    RealGlass().frame(width: inner.width, height: inner.height).clipShape(clip)
+                }
+                RealPart(t: t, name: "bezel", size: CGSize(width: lay.window.width + 0.10 * W, height: lay.window.height + 0.12 * W))
+                    .offset(y: 0.01 * W)
+                    .allowsHitTesting(false)
+                ViewfinderHUD(u: u)
+                    .frame(width: inner.width, height: inner.height)
+                    .clipShape(clip)
+            }
+            .frame(width: ow, height: oh)
+            .position(x: lay.window.midX, y: lay.window.midY)
+        } else {
         ZStack {
             // bezel, groove, lip and glass: static, flattened into one layer under the live preview (heat)
             ZStack {
@@ -58,6 +82,7 @@ struct ViewfinderWindow: View {
         .frame(width: ow, height: oh)
         .position(x: lay.window.midX, y: lay.window.midY)
         .animation(.spring(response: 0.42, dampingFraction: 0.8), value: video)
+        }
     }
 }
 

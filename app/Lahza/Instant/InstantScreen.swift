@@ -226,8 +226,10 @@ struct BodyLayout {
 struct InstantCamera: View {
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var themeStore: ThemeStore
 
     var body: some View {
+        let real = RealSkin.on(themeStore.theme)
         ZStack(alignment: .topLeading) {
             CameraBackdrop()
             // the body's outline for UI tests (centring / portrait lock); draws nothing and sits under every
@@ -247,18 +249,26 @@ struct InstantCamera: View {
                 .introPart(1)
             FlashBlock(lay: lay)
                 .introPart(3)
-            CameraShell(lay: lay)
-                .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
-                .drawingGroup()
-                .introPart(1)
-            // build 14: the mood body's texture / stripe / pinstripe (static, flattened)
-            MoodBase(lay: lay)
-                .drawingGroup()
-                .introPart(1)
-            // build 9: nameplate, seam, screws, vents, grille, number plate (static, flattened)
-            BodyDetails(lay: lay)
-                .drawingGroup()
-                .introPart(9)
+            if real {
+                // photoreal body: rendered plate (frame, face, nameplate, screws, slot, seats) + a moving sheen
+                RealPlate(t: themeStore.theme, lay: lay)
+                    .introPart(1)
+                RealSheen(lay: lay)
+                    .introPart(1)
+            } else {
+                CameraShell(lay: lay)
+                    .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+                    .drawingGroup()
+                    .introPart(1)
+                // build 14: the mood body's texture / stripe / pinstripe (static, flattened)
+                MoodBase(lay: lay)
+                    .drawingGroup()
+                    .introPart(1)
+                // build 9: nameplate, seam, screws, vents, grille, number plate (static, flattened)
+                BodyDetails(lay: lay)
+                    .drawingGroup()
+                    .introPart(9)
+            }
             ViewfinderWindow(lay: lay)
                 .introPart(2)
             RecLampBadge(lay: lay)
@@ -285,10 +295,15 @@ struct InstantCamera: View {
                 .flattened(pad: 8 * lay.u)
                 .introPart(7)
                 .position(x: lay.slot.midX, y: lay.slot.midY)
-            Strap(lay: lay)
-                .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
-                .drawingGroup()
-                .introPart(8)
+            if real {
+                RealStrap(t: themeStore.theme, lay: lay)
+                    .introPart(8)
+            } else {
+                Strap(lay: lay)
+                    .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+                    .drawingGroup()
+                    .introPart(8)
+            }
             // build 14: the mood's toppers and pins (static, flattened, never take taps)
             MoodTop(lay: lay)
                 .drawingGroup()
@@ -478,6 +493,25 @@ struct FlashBlock: View {
         let chipH: CGFloat = min(19 * u, band)
         let chipY: CGFloat = winBottom + 2 * u + band / 2
         Button { model.tapFlash() } label: {
+            if RealSkin.on(t) {
+                ZStack(alignment: .top) {
+                    // rendered housing (the part above the body's top edge), lamp glow when on
+                    RealPart(t: t, name: "flash", size: CGSize(width: 0.29 * lay.body.width, height: 0.24 * lay.body.width))
+                        .offset(y: -0.045 * lay.body.width)
+                    if on {
+                        RoundedRectangle(cornerRadius: 2 * u).fill(Color(red: 1, green: 0.96, blue: 0.85).opacity(0.85))
+                            .frame(width: f.width * 0.64, height: 0.05 * lay.body.width)
+                            .blur(radius: 2 * u)
+                            .shadow(color: Color(red: 1, green: 0.9, blue: 0.6), radius: 8)
+                            .offset(x: 0.006 * lay.body.width, y: 0.0225 * lay.body.width)
+                    }
+                    FlashStateChip(mode: engine.flash == .auto ? 2 : (on ? 1 : 0), u: u, chip: min(15 * u, chipH),
+                                   fill: Color.black.opacity(0.55), glyph: Color.white.opacity(0.9))
+                        .rotationEffect(.degrees(model.iconAngle))
+                        .offset(y: 0.098 * lay.body.width)
+                }
+                .frame(width: f.width, height: f.height)
+            } else {
             ZStack(alignment: .top) {
                 // block shadow on the body
                 blockShape.fill(Clay.shadow.opacity(0.25)).blur(radius: 4 * u).offset(x: 4 * u, y: 6 * u)
@@ -503,8 +537,9 @@ struct FlashBlock: View {
             }
             .frame(width: f.width, height: f.height)
             .flattened(pad: 14 * u)
+            }
         }
-        .buttonStyle(PressStyle(depth: 4 * lay.u))
+        .buttonStyle(PressStyle(depth: (RealSkin.on(t) ? 1.5 : 4) * lay.u))
         .accessibilityIdentifier("btn.flash")
         .accessibilityLabel(L("a11y.flash"))
         .accessibilityValue(flashValue)
@@ -599,7 +634,24 @@ struct ShutterButton: View {
         let video = engine.mode == .video
         let cap: CGFloat = d * 0.66
         let collar: CGFloat = d * 0.86
+        let real = RealSkin.on(t)
         ZStack {
+          if real {
+            // rendered machined cap in an anodised knurled collar; pressed = the cap sunk 1.2 % W into the collar
+            RealPart(t: t, name: down ? "shutter_down" : "shutter_up", size: CGSize(width: d * 0.38 / 0.29, height: d * 0.38 / 0.29))
+                .offset(y: down ? 0.8 * u : 0)
+            // a small specular glint that follows the phone's tilt
+            RealGlint(d: cap)
+            if video {
+                Circle().fill(RadialGradient(colors: [Color(red: 0.95, green: 0.45, blue: 0.4), Color(red: 0.62, green: 0.1, blue: 0.08)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.12))
+                    .frame(width: cap * (engine.isRecording ? 0.18 : 0.14), height: cap * (engine.isRecording ? 0.18 : 0.14))
+                    .shadow(color: engine.isRecording ? Clay.rec : .clear, radius: recPulse ? 8 : 2)
+                    .offset(y: down ? 0.8 * u : 0)
+            }
+            if let c = model.countdown {
+                Text(verbatim: "\(c)").font(.system(size: cap * 0.3, weight: .semibold, design: .monospaced)).foregroundStyle(Color.black.opacity(0.7))
+            }
+          } else {
             // recess in the body
             Circle().fill(RadialGradient(colors: [t.darker(.body), t.deep(.body)], center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: d * 0.5))
                 .frame(width: d, height: d)
@@ -636,6 +688,7 @@ struct ShutterButton: View {
             .shadow(color: Clay.shadow.opacity(down ? 0.12 : 0.45), radius: down ? 1 : 5 * u, y: down ? 1 : 6 * u)
             .scaleEffect(down ? 0.93 : 1)
             .offset(y: down ? 4 * u : 0)
+          }
         }
         .frame(width: d, height: d)
         .contentShape(Circle())
@@ -673,9 +726,13 @@ struct AlbumButton: View {
             model.showRoll = true
         } label: {
             ZStack {
+              if RealSkin.on(t) {
+                RealPart(t: t, name: "album", size: CGSize(width: d * 0.18 / 0.115, height: d * 0.18 / 0.115))
+              } else {
                 Circle().fill(t.darker(.body).opacity(0.6)).frame(width: d + 5 * u, height: d + 5 * u).blur(radius: 1.5 * u)
                 GlossPlastic(shape: Circle(), base: t.rgb(.buttons), sheen: 0.7, edge: 2 * u)
                     .shadow(color: Clay.shadow.opacity(0.35), radius: 2.5 * u, y: 3 * u)
+              }
                 ZStack {
                     RoundedRectangle(cornerRadius: 1.5 * u).fill(t.rgb(.trim).tone(-0.1).color).frame(width: d * 0.36, height: d * 0.42).rotationEffect(.degrees(-12))
                     MiniPrint(image: roll.items.first.flatMap { roll.thumbnail($0) }, w: d * 0.36).rotationEffect(.degrees(6))
@@ -688,11 +745,12 @@ struct AlbumButton: View {
         .buttonStyle(PressStyle(depth: 2.5 * u))
         .overlay(alignment: .topTrailing) {
             if !roll.items.isEmpty {
+                let real = RealSkin.on(t)
                 Text(verbatim: "\(min(roll.items.count, 99))")
-                    .font(Clay.font(8.5 * u, .heavy)).foregroundStyle(Color.white).monospacedDigit()
-                    .frame(minWidth: 15 * u, minHeight: 15 * u)
-                    .background(Circle().fill(t.darker(.body)))
-                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.2))
+                    .font(real ? .system(size: 7.5 * u, weight: .semibold) : Clay.font(8.5 * u, .heavy)).foregroundStyle(Color.white).monospacedDigit()
+                    .frame(minWidth: (real ? 13 : 15) * u, minHeight: (real ? 13 : 15) * u)
+                    .background(Circle().fill(real ? Color(white: 0.1) : t.darker(.body)))
+                    .overlay(Circle().strokeBorder(real ? Color.white.opacity(0.35) : Color.white, lineWidth: real ? 0.7 : 1.2))
                     // inside the button's top-right, clear of the seam line above it (owner, build 10)
                     .offset(x: 1 * u, y: 1 * u)
                     .allowsHitTesting(false)
@@ -736,6 +794,29 @@ struct SelfieSwitch: View {
         let on = model.isFront
         let h = size.height
         Button { model.flipCamera() } label: {
+            if RealSkin.on(t) {
+                ZStack {
+                    RealPart(t: t, name: "fliptrack", size: CGSize(width: size.width * 0.26 / 0.19, height: size.height * 0.16 / 0.095))
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: h * 0.28, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                        .rotationEffect(.degrees(model.iconAngle))
+                        .frame(width: size.width - h, height: h)
+                        .frame(maxWidth: .infinity, alignment: on ? .leading : .trailing)
+                        .padding(.horizontal, 2)
+                    ZStack {
+                        RealPart(t: t, name: "flipknob", size: CGSize(width: h * 0.12 / 0.095, height: h * 0.12 / 0.095))
+                        Image(systemName: on ? "person.fill" : "camera.fill")
+                            .font(.system(size: h * 0.26, weight: .medium))
+                            .foregroundStyle(Color.black.opacity(0.6))
+                            .rotationEffect(.degrees(model.iconAngle))
+                    }
+                    .frame(width: h, height: h)
+                    .frame(maxWidth: .infinity, alignment: on ? .trailing : .leading)
+                }
+                .frame(width: size.width, height: h)
+                .animation(.spring(response: 0.22, dampingFraction: 0.7), value: on)
+            } else {
             ZStack {
                 Capsule().fill(t.darker(.body).opacity(0.6)).frame(width: size.width + 4, height: h + 4).blur(radius: 1.5)
                 GlossPlastic(shape: Capsule(), base: t.rgb(.buttons), sheen: 0.7, edge: 2)
@@ -762,6 +843,7 @@ struct SelfieSwitch: View {
             }
             .frame(width: size.width, height: h)
             .animation(.spring(response: 0.26, dampingFraction: 0.55), value: on)
+            }
         }
         .buttonStyle(PressStyle(depth: 2))
         .opacity(model.frontIndex == nil ? 0.5 : 1)
@@ -781,7 +863,14 @@ struct LookDial: View {
 
     var body: some View {
         let t = themeStore.theme
+        let real = RealSkin.on(t)
         ZStack {
+          if real {
+            // rendered knurled aluminium wheel; the look marks are engraved on top and turn with it
+            RealPart(t: t, name: "dial", size: CGSize(width: d * 0.32 / 0.235, height: d * 0.32 / 0.235))
+            RealDialMarks(rotor: model.lookRotor, count: model.visibleLooks.count, d: d, marks: model.visibleLooks.map { LookTint.mark($0.id) },
+                          ink: t.id == "night" ? Color(white: 0.12) : Color(white: 0.1))
+          } else {
             // the dial's side (its thickness) and its shadow on the body
             Circle().fill(Clay.shadow.opacity(0.35)).frame(width: d, height: d).offset(x: 3 * u, y: 7 * u).blur(radius: 4 * u)
             Circle().fill(t.rgb(.dial).tone(-0.28).color).frame(width: d, height: d).offset(y: 4.5 * u)
@@ -794,6 +883,7 @@ struct LookDial: View {
             Triangle().fill(t.rgb(.trim).tone(0.4).color).frame(width: 6 * u, height: 5 * u)
                 .rotationEffect(.degrees(-90))
                 .offset(x: -d / 2 - 8 * u)
+          }
         }
         .frame(width: d, height: d)
         .rotary(model.lookRotor, degPerStep: 360.0 / Double(max(model.visibleLooks.count, 8)), size: d)
@@ -802,9 +892,10 @@ struct LookDial: View {
         .accessibilityLabel(L("control.look"))
         .accessibilityValue(model.look.name)
         .overlay(alignment: .bottom) {
-            Text(verbatim: model.look.name)
-                .font(Clay.font(9.5 * u, .heavy))
-                .foregroundStyle(t.ink(on: .body).opacity(0.85))
+            Text(verbatim: real ? model.look.name.uppercased() : model.look.name)
+                .font(real ? .system(size: 7.5 * u, weight: .semibold) : Clay.font(9.5 * u, .heavy))
+                .tracking(real ? 1.4 * u : 0)
+                .foregroundStyle(real ? RealSkin.ink(t).opacity(0.75) : t.ink(on: .body).opacity(0.85))
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .frame(width: d * 1.3)
                 // clear of the dial's knurled edge and its side (owner, build 10: "Natural" touched the dial)
@@ -929,6 +1020,9 @@ struct PrintSlot: View {
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             ZStack {
+              if RealSkin.on(t) {
+                Color.clear
+              } else {
                 GlossPlastic(shape: Capsule(), base: t.rgb(.bezel), sheen: 0.75, edge: 3 * u)
                     .shadow(color: Clay.shadow.opacity(0.35), radius: 4 * u, y: 4 * u)
                 Capsule().fill(LinearGradient(colors: [Color(red: 0.10, green: 0.08, blue: 0.09), Color(red: 0.26, green: 0.20, blue: 0.20)],
@@ -938,6 +1032,7 @@ struct PrintSlot: View {
                     .offset(y: h * 0.06)
                 Capsule().trim(from: 0.55, to: 0.95).stroke(Color.white.opacity(0.35), lineWidth: 1.2)
                     .frame(width: w * 0.78, height: h * 0.32).offset(y: h * 0.06)
+              }
             }
         }
         .contentShape(Capsule())
@@ -959,6 +1054,9 @@ struct DrawerHandle: View {
         let t = themeStore.theme
         GeometryReader { g in
             let h = g.size.height
+            if RealSkin.on(t) {
+                RealTab(t: t, open: model.drawerOpen, u: u)
+            } else {
             ZStack {
                 GlossPlastic(shape: RoundedRectangle(cornerRadius: h * 0.42, style: .continuous), base: t.rgb(.trim), sheen: 0.8, edge: 1.5 * u)
                     .shadow(color: Clay.shadow.opacity(0.35), radius: 2 * u, y: 2 * u)
@@ -975,6 +1073,7 @@ struct DrawerHandle: View {
                 }
                 .foregroundStyle(Clay.bodyInk.opacity(0.85))
                 .padding(.horizontal, 8 * u)
+            }
             }
         }
         .contentShape(Rectangle().inset(by: -6 * u))

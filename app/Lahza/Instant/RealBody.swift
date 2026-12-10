@@ -1,0 +1,312 @@
+import CoreMotion
+import SwiftUI
+import UIKit
+
+// Real body (owner, 2026-12-10: "theirs looks real, ours looks drawn / like a kids' app").
+// For the Sunny and Night colourways the camera is drawn from photoreal Cycles renders (tools/realbody.py):
+// a body plate plus separate parts (window bezel, shutter up / pressed, dial, album button, flip switch, flash,
+// strap, drop shadow) so every control still moves. Renders are in body widths W on the 1.95 W portrait body;
+// the plate is cut into bands that follow BodyLayout's stretch, so every part lines up with the live controls.
+
+enum RealSkin {
+    static let themes: Set<String> = ["sunny", "night"]
+
+    /// The real body is used for an unedited Sunny / Night preset (part-by-part edits fall back to the drawn body).
+    static func on(_ t: CameraTheme) -> Bool {
+        guard t.mood == nil, t.shape == .block, themes.contains(t.id), !LaunchArgs.has("--drawnBody"),
+              let p = CameraTheme.classics.first(where: { $0.id == t.id }), p.colors == t.colors else { return false }
+        return image(t, "plate") != nil
+    }
+
+    static func image(_ t: CameraTheme, _ part: String) -> UIImage? { Art.image("rb_\(t.id)_\(part).png") }
+
+    /// Ink for printed labels on the body (engraved look).
+    static func ink(_ t: CameraTheme) -> Color { t.id == "night" ? Color(white: 0.86) : Color(red: 0.16, green: 0.14, blue: 0.11) }
+
+    /// Plate bands (in mockup body widths) and how much of the stretch each gap takes (BodyLayout.ky).
+    static let plateTop: CGFloat = -0.02
+    static let plateBottom: CGFloat = 1.97
+
+    /// A mockup y (body widths) on screen, consistent with how the plate bands are placed.
+    static func y(_ k: CGFloat, _ lay: BodyLayout) -> CGFloat {
+        let W = lay.body.width, e = lay.stretch
+        if k <= 0.10 { return lay.body.minY + k * W }
+        if k <= 1.25 { return lay.body.minY + k * W + 0.35 * e }
+        if k <= 1.66 { return lay.body.minY + k * W + 0.60 * e }
+        return lay.body.minY + k * W + e
+    }
+
+    private static var sliceCache: [String: UIImage] = [:]
+    /// A horizontal band of the plate image between two mockup ys.
+    static func band(_ t: CameraTheme, _ k0: CGFloat, _ k1: CGFloat) -> UIImage? {
+        let key = "\(t.id)_\(k0)_\(k1)"
+        if let i = sliceCache[key] { return i }
+        guard let img = image(t, "plate"), let cg = img.cgImage else { return nil }
+        let ppw = CGFloat(cg.height) / (plateBottom - plateTop)
+        let y0 = max(0, ((k0 - plateTop) * ppw).rounded(.down))
+        let y1 = min(CGFloat(cg.height), ((k1 - plateTop) * ppw).rounded(.up))
+        guard y1 > y0, let c = cg.cropping(to: CGRect(x: 0, y: y0, width: CGFloat(cg.width), height: y1 - y0)) else { return nil }
+        let out = UIImage(cgImage: c, scale: 3, orientation: .up)
+        sliceCache[key] = out
+        return out
+    }
+}
+
+/// Device tilt for moving reflections (low-passed, 20 Hz, only while a real-body view is on screen).
+final class RealMotion: ObservableObject {
+    static let shared = RealMotion()
+    @Published private(set) var tilt: CGSize = .zero
+    private let mm = CMMotionManager()
+    private var users = 0
+
+    func start() {
+        users += 1
+        guard users == 1, mm.isDeviceMotionAvailable, !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
+        mm.deviceMotionUpdateInterval = 1.0 / 20
+        mm.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
+            guard let self, let m else { return }
+            let x = CGFloat(max(-1, min(1, m.gravity.x / 0.5)))
+            let y = CGFloat(max(-1, min(1, (m.gravity.z + 0.55) / 0.5)))
+            let n = CGSize(width: self.tilt.width * 0.75 + x * 0.25, height: self.tilt.height * 0.75 + y * 0.25)
+            if abs(n.width - self.tilt.width) + abs(n.height - self.tilt.height) > 0.006 { self.tilt = n }
+        }
+    }
+
+    func stop() {
+        users = max(0, users - 1)
+        if users == 0 { mm.stopDeviceMotionUpdates() }
+    }
+}
+
+/// The plate (body, frame, nameplate, screws, slot, seats) in bands, plus the drop shadow under it.
+struct RealPlate: View {
+    let t: CameraTheme
+    let lay: BodyLayout
+
+    var body: some View {
+        let W = lay.body.width, e = lay.stretch
+        let x0 = lay.body.minX - 0.02 * W, pw = 1.04 * W
+        // bands: [k0, k1] drawn at RealSkin.y, then a 2-px filler row stretched over each stretch gap
+        let bands: [(CGFloat, CGFloat, CGFloat)] = [(RealSkin.plateTop, 0.10, 0), (0.10, 1.25, 0.35 * e), (1.25, 1.66, 0.60 * e), (1.66, RealSkin.plateBottom, e)]
+        let gaps: [(CGFloat, CGFloat)] = [(0.10, 0.35 * e), (1.25, 0.25 * e), (1.66, 0.40 * e)]
+        ZStack(alignment: .topLeading) {
+            if let sh = RealSkin.image(t, "shadow") {
+                Image(uiImage: sh).resizable()
+                    .frame(width: 1.6 * W, height: 2.65 * W + e)
+                    .offset(x: lay.body.minX - 0.3 * W, y: lay.body.minY - 0.3 * W)
+            }
+            ForEach(Array(gaps.enumerated()), id: \.offset) { _, g in
+                if g.1 > 0.5, let row = RealSkin.band(t, g.0 - 0.004, g.0) {
+                    Image(uiImage: row).resizable()
+                        .frame(width: pw, height: g.1 + 2)
+                        .offset(x: x0, y: RealSkin.y(g.0 - 0.0001, lay) - 1)
+                }
+            }
+            ForEach(Array(bands.enumerated()), id: \.offset) { _, b in
+                if let img = RealSkin.band(t, b.0, b.1) {
+                    let top = lay.body.minY + b.0 * W + b.2
+                    Image(uiImage: img).resizable()
+                        .frame(width: pw, height: (b.1 - b.0) * W + 0.6)
+                        .offset(x: x0, y: top)
+                }
+            }
+        }
+        .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A broad soft light that slides across the body as the phone tilts (satin paint / leather sheen).
+struct RealSheen: View {
+    let lay: BodyLayout
+    @ObservedObject private var motion = RealMotion.shared
+
+    var body: some View {
+        let b = lay.body, W = b.width
+        let tx = motion.tilt.width, ty = motion.tilt.height
+        RoundedRectangle(cornerRadius: lay.corner, style: .continuous)
+            .fill(RadialGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.0)],
+                                 center: UnitPoint(x: 0.3 - 0.35 * tx, y: 0.22 - 0.18 * ty), startRadius: 0, endRadius: W * 0.95))
+            .blendMode(.softLight)
+            .overlay(
+                // a thin highlight running along the frame's top edge, brightest where the light is
+                RoundedRectangle(cornerRadius: lay.corner, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0)],
+                                                 startPoint: UnitPoint(x: 0.3 - 0.4 * tx, y: 0), endPoint: UnitPoint(x: 0.7 - 0.4 * tx, y: 0.25)),
+                                  lineWidth: 0.008 * W)
+                    .blendMode(.screen)
+            )
+            .frame(width: b.width, height: b.height)
+            .position(x: b.midX, y: b.midY)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear { RealMotion.shared.start() }
+            .onDisappear { RealMotion.shared.stop() }
+    }
+}
+
+/// Reflections on the viewfinder glass that move with the phone (a sky band and a soft corner bloom).
+struct RealGlass: View {
+    @ObservedObject private var motion = RealMotion.shared
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let tx = motion.tilt.width, ty = motion.tilt.height
+            ZStack {
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color.white.opacity(0.10), location: 0.42),
+                    .init(color: Color.white.opacity(0.03), location: 0.5),
+                    .init(color: .clear, location: 0.62),
+                ], startPoint: UnitPoint(x: -0.2 - 0.5 * tx, y: -0.1 - 0.3 * ty), endPoint: UnitPoint(x: 1.0 - 0.5 * tx, y: 0.9 - 0.3 * ty))
+                RadialGradient(colors: [Color.white.opacity(0.12), .clear], center: UnitPoint(x: 0.15 - 0.3 * tx, y: 0.08 - 0.2 * ty),
+                               startRadius: 0, endRadius: w * 0.45)
+                // inner shade where the glass meets the bezel (depth)
+                RoundedRectangle(cornerRadius: w * 0.04, style: .continuous)
+                    .stroke(Color.black.opacity(0.55), lineWidth: 6).blur(radius: 4)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// A rendered part placed by its centre (render squares are centred on the part).
+struct RealPart: View {
+    let t: CameraTheme
+    let name: String
+    let size: CGSize
+    var body: some View {
+        if let i = RealSkin.image(t, name) {
+            Image(uiImage: i).resizable().interpolation(.high).frame(width: size.width, height: size.height)
+        }
+    }
+}
+
+/// The PRO pull tab on a real body: a small black rubber tab with a fine label.
+struct RealTab: View {
+    let t: CameraTheme
+    let open: Bool
+    let u: CGFloat
+    var body: some View {
+        GeometryReader { g in
+            let h = g.size.height
+            ZStack {
+                RoundedRectangle(cornerRadius: h * 0.28, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.07)], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: h * 0.28, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.black.opacity(0.4)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(0.45), radius: 1.5 * u, y: 1.5 * u)
+                HStack(spacing: 4 * u) {
+                    Image(systemName: open ? "chevron.down" : "chevron.up").font(.system(size: h * 0.28, weight: .semibold))
+                    Text(verbatim: "PRO").font(.system(size: h * 0.32, weight: .semibold)).tracking(h * 0.08)
+                }
+                .foregroundStyle(Color.white.opacity(0.78))
+            }
+        }
+    }
+}
+
+/// Mechanical counter digits for a real body (white numerals on black wheels).
+struct RealCounter: View {
+    let value: Int
+    let w: CGFloat
+    let h: CGFloat
+    var body: some View {
+        let digits = String(format: "%03d", min(999, value))
+        HStack(spacing: h * 0.07) {
+            ForEach(Array(digits.enumerated()), id: \.offset) { _, ch in
+                Text(verbatim: String(ch))
+                    .font(.system(size: h * 0.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color(white: 0.92))
+                    .frame(width: h * 0.42, height: h * 0.66)
+                    .background(LinearGradient(colors: [Color(white: 0.02), Color(white: 0.14), Color(white: 0.02)], startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 1.2))
+            }
+        }
+        .frame(width: w, height: h)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// Self-timer mini button on a real body: a small black rubber key with a fine label.
+struct RealTimerKey: View {
+    let seconds: Int
+    let d: CGFloat
+    var body: some View {
+        HStack(spacing: d * 0.08) {
+            Image(systemName: "timer").font(.system(size: d * 0.36, weight: .medium))
+            Text(verbatim: seconds == 0 ? "OFF" : "\(seconds)s").font(.system(size: d * 0.3, weight: .semibold)).tracking(d * 0.02)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .foregroundStyle(Color.white.opacity(0.8))
+        .padding(.horizontal, d * 0.2)
+        .frame(width: d * 2.1, height: d * 0.82)
+        .background(RoundedRectangle(cornerRadius: d * 0.2, style: .continuous)
+            .fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
+            .shadow(color: .black.opacity(0.5), radius: d * 0.05, y: d * 0.05))
+        .overlay(RoundedRectangle(cornerRadius: d * 0.2, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// A tiny specular glint on the machined shutter cap that follows the phone's tilt.
+struct RealGlint: View {
+    let d: CGFloat
+    @ObservedObject private var motion = RealMotion.shared
+    var body: some View {
+        Ellipse().fill(RadialGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0)], center: .center, startRadius: 0, endRadius: d * 0.16))
+            .frame(width: d * 0.34, height: d * 0.2)
+            .rotationEffect(.degrees(-30))
+            .offset(x: -d * 0.16 - d * 0.14 * motion.tilt.width, y: -d * 0.2 - d * 0.1 * motion.tilt.height)
+            .blendMode(.screen)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Look marks engraved on the real dial's top, turning with the detent rotor.
+struct RealDialMarks: View {
+    @ObservedObject var rotor: DetentRotor
+    let count: Int
+    let d: CGFloat
+    let marks: [String]
+    let ink: Color
+    var body: some View {
+        let n = max(1, count)
+        let step = 360.0 / Double(max(n, 8))
+        ZStack {
+            ForEach(0..<n, id: \.self) { k in
+                Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
+                    .font(.system(size: d * 0.095, weight: .medium))
+                    .foregroundStyle(ink.opacity(0.78))
+                    .shadow(color: Color.white.opacity(0.35), radius: 0, y: 0.6)
+                    .offset(y: -d * 0.29)
+                    .rotationEffect(.degrees(-Double(k) * step))
+            }
+        }
+        .frame(width: d, height: d)
+        .rotationEffect(.degrees(rotor.position * step))
+        .allowsHitTesting(false)
+    }
+}
+
+/// Leather wrist strap from a steel ring on the left side (rendered with its own shadow).
+struct RealStrap: View {
+    let t: CameraTheme
+    let lay: BodyLayout
+    var body: some View {
+        let W = lay.body.width
+        ZStack(alignment: .topLeading) {
+            if let i = RealSkin.image(t, "strap") {
+                Image(uiImage: i).resizable()
+                    .frame(width: 0.13 * W, height: 1.334 * W)
+                    .offset(x: lay.body.minX - 0.10 * W, y: lay.lug.y - 0.05 * W)
+            }
+        }
+        .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

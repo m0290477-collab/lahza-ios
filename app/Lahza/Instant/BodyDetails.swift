@@ -146,7 +146,26 @@ struct DetailsLive: View {
         let t = themeStore.theme
         let g = BodyGrid(lay: lay)
         ZStack(alignment: .topLeading) {
-            if !lay.landscape {
+            if !lay.landscape && RealSkin.on(t) {
+                // real body: the LED glows behind the rendered lens, a black mechanical counter, a rubber timer key
+                ReadyLED(d: g.s(0.02), ready: engine.running && !engine.capturing, blinking: model.countdown != nil)
+                    .opacity(0.85)
+                    .position(x: lay.body.minX + 0.355 * lay.body.width, y: RealSkin.y(0.055, lay))
+                RealCounter(value: todayCount, w: g.s(0.19), h: g.s(0.066))
+                    .position(g.p(0.155, 1.43))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("body.counter")
+                    .accessibilityLabel(L("a11y.printsToday"))
+                    .accessibilityValue("\(todayCount)")
+                Button { model.cycleTimer() } label: {
+                    RealTimerKey(seconds: settings.timer, d: g.s(0.085))
+                }
+                .buttonStyle(PressStyle(depth: 1.2))
+                .position(g.p(0.155, 1.555))
+                .accessibilityIdentifier("btn.timerMini")
+                .accessibilityLabel(L("a11y.timer"))
+                .accessibilityValue(settings.timer == 0 ? L("a11y.off") : "\(settings.timer)")
+            } else if !lay.landscape {
                 ReadyLED(d: g.s(0.026), ready: engine.running && !engine.capturing, blinking: model.countdown != nil)
                     .position(x: BodyDetails.plateX(lay) - BodyDetails.plateW(lay) / 2 + g.s(0.035), y: g.p(0, 0.055).y)
                 CounterWindow(t: t, value: todayCount, w: g.s(0.2), h: g.s(0.078))

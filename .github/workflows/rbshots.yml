@@ -1,0 +1,91 @@
+name: rbshots
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label"
+        required: false
+        default: "macos-15"
+permissions:
+  contents: read
+concurrency:
+  group: lahza-rbshots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: github.actor == 'm0290477-collab'
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode + XcodeGen
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
+          XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          "$XG" generate --spec app/project.yml
+      - name: Build
+        id: build
+        run: |
+          mkdir -p out
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[-1])")
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          echo "RT=$RT" >> $GITHUB_ENV
+          UDID=$(xcrun simctl create lahza "$DT" "$RT"); echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UDID" \
+            -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || {
+            echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -80; grep -E "error:" -A3 /tmp/build.log | head -300 > out/build_errors.txt; exit 1; }
+          echo build ok
+      - name: Shots
+        run: |
+          set +e
+          APP=$(find build/dd/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "Lahza.app" | head -1)
+          BID=com.irqus.lahza
+          mkdir -p out/shots
+          run() { # udid tag
+            local U=$1 tag=$2
+            xcrun simctl install "$U" "$APP"
+            xcrun simctl status_bar "$U" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+            shoot() { local name=$1 scene=$2 wait=$3; shift 3
+              xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
+              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@"
+              sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${tag}_${name}.png" > /dev/null 2>&1; }
+            for th in sunny night; do
+              shoot "${th}_before" none 9 -theme $th --drawnBody
+              shoot "${th}_after" none 9 -theme $th
+            done
+            shoot sunny_drawer drawer 9 -theme sunny -look baghdad_dusk
+            shoot night_print print 10 --hold-print -theme night -look desert_gold
+            shoot night_flash none 8 -theme night -flash on
+            shoot coral_after none 8 -theme coral
+          }
+          run "$UDID" pro
+          for tag in se promax; do
+            DT=$(xcrun simctl list devicetypes -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devicetypes']
+          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
+          c=[x['identifier'] for w in want for x in d if x['name']==w]
+          print(c[0] if c else '')")
+            [ -z "$DT" ] && continue
+            U=$(xcrun simctl create "lz-$tag" "$DT" "$RT"); xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+            xcrun simctl install "$U" "$APP"
+            xcrun simctl terminate "$U" "$BID" 2>/dev/null
+            for th in sunny night; do
+              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene none -theme $th
+              sleep 9; xcrun simctl io "$U" screenshot "out/shots/${tag}_${th}_after.png" > /dev/null 2>&1
+              xcrun simctl terminate "$U" "$BID"; sleep 1
+            done
+            xcrun simctl shutdown "$U"
+          done
+          ls out/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rbshots
+          path: out
+          retention-days: 3
