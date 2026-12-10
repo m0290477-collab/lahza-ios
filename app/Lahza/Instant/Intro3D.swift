@@ -158,11 +158,8 @@ struct ColourCarousel: View {
                 HStack(spacing: 10) {
                     Text(verbatim: L("intro.confirm"))
                         .font(Clay.font(18, .heavy))
-                    // the time left to choose: the pick is confirmed when the ring runs out
-                    Circle().trim(from: 0, to: director.chooseLeft)
-                        .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .frame(width: 18, height: 18)
+                    // no countdown (owner, 23:22): the picker waits until the user confirms
+                    Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy))
                 }
                 .foregroundStyle(.white)
                 .frame(width: 200, height: 54)
@@ -423,10 +420,8 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         phase = .choose
         chooseLeft = 1
         // UI tests pick a card and tap "This one" themselves (the test runner can stall the app for seconds)
-        if !(testing && !auto) {
-            DispatchQueue.main.async { withAnimation(.linear(duration: Self.chooseTime)) { self.chooseLeft = 0 } }
-            after(Self.chooseTime) { [weak self] in self?.confirm() }
-        }
+        // no automatic timeout (owner, 2026-12-09 23:22): the screen stays until a style is picked and confirmed;
+        // only the scripted demo recording below confirms by itself
         play(.chime, 0.7)
         log.append(["t": CACurrentMediaTime() - appearT, "event": "choose"])
         // the camera sways slowly while you pick
