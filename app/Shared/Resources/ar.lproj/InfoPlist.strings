@@ -2,4 +2,5 @@
 "NSCameraUsageDescription" = "تستخدم لحظة الكاميرا لالتقاط الصور والفيديو.";
 "NSLocationWhenInUseUsageDescription" = "تضيف لحظة مكان التقاط الصورة داخل الصورة نفسها، فقط إذا سمحت. ولا يغادر هاتفك أبداً.";
 "NSMicrophoneUsageDescription" = "تسجّل لحظة الصوت فقط أثناء تسجيل الفيديو.";
-"NSPhotoLibraryAddUsageDescription" = "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك، ولا تقرأ صورك أبداً.";
+"NSPhotoLibraryAddUsageDescription" = "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك.";
+"NSPhotoLibraryUsageDescription" = "تحدّث لحظة الصورة التي حفظتها عندما تزيّن تلك الصورة، لتبقى كل لقطة صورة واحدة في مكتبتك.";

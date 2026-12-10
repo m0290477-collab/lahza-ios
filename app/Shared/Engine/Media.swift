@@ -50,6 +50,49 @@ enum PhotoSaver {
     }
 }
 
+extension PhotoSaver {
+    /// A decorated print takes the place of its shot in Photos: the shot's asset gets the decorated picture as an
+    /// edit (revertible in Photos), so each shot stays exactly one photo in the library. Editing needs library
+    /// access; when it is not given, or the asset is gone, the decorated picture is added once instead.
+    static func saveDecorated(_ media: CapturedMedia, replacing assetID: String?, completion: @escaping (String?) -> Void) {
+        if LaunchArgs.uiTesting { FeelProbe.shared.notePhotoAdd() }
+        if LaunchArgs.demo { completion(nil); return }
+        guard let assetID, let data = media.data else { addOnly(media, completion); return }
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+            guard status == .authorized || status == .limited,
+                  let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject,
+                  asset.canPerform(.content) else { addOnly(media, completion); return }
+            let opts = PHContentEditingInputRequestOptions()
+            opts.isNetworkAccessAllowed = true
+            asset.requestContentEditingInput(with: opts) { input, _ in
+                guard let input else { addOnly(media, completion); return }
+                let out = PHContentEditingOutput(contentEditingInput: input)
+                out.adjustmentData = PHAdjustmentData(formatIdentifier: "com.irqus.lahza.decorate", formatVersion: "1",
+                                                      data: Data("stickers".utf8))
+                guard let img = UIImage(data: data), let jpg = img.jpegData(compressionQuality: 0.92),
+                      (try? jpg.write(to: out.renderedContentURL)) != nil else { addOnly(media, completion); return }
+                PHPhotoLibrary.shared().performChanges({
+                    PHAssetChangeRequest(for: asset).contentEditingOutput = out
+                }, completionHandler: { ok, _ in
+                    if ok { completion(assetID) } else { addOnly(media, completion) }
+                })
+            }
+        }
+    }
+
+    private static func addOnly(_ media: CapturedMedia, _ completion: @escaping (String?) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited, let d = media.data else { completion(nil); return }
+            var placeholder: String?
+            PHPhotoLibrary.shared().performChanges({
+                let req = PHAssetCreationRequest.forAsset()
+                req.addResource(with: .photo, data: d, options: nil)
+                placeholder = req.placeholderForCreatedAsset?.localIdentifier
+            }, completionHandler: { ok, _ in completion(ok ? placeholder : nil) })
+        }
+    }
+}
+
 /// Writes looked video frames (the same look as the viewfinder) plus microphone audio.
 final class Recorder {
     let url: URL

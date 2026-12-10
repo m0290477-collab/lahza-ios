@@ -42,7 +42,8 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
         INFOPLIST_KEY_NSCameraUsageDescription: "Lahza uses the camera to take photos and videos."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Lahza records sound only while you record video."
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lahza saves the photos and videos you take to your library. It never reads your photos."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lahza saves the photos and videos you take to your library."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Lahza updates a photo it saved when you decorate that print, so each shot stays one photo in your library."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Lahza adds where you took a photo to the photo itself, only when you allow it. It never leaves your phone."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

@@ -275,7 +275,8 @@ INFO = {
  "CFBundleDisplayName": ("Lahza", "لحظة"),
  "NSCameraUsageDescription": ("Lahza uses the camera to take photos and videos.", "تستخدم لحظة الكاميرا لالتقاط الصور والفيديو."),
  "NSMicrophoneUsageDescription": ("Lahza records sound only while you record video.", "تسجّل لحظة الصوت فقط أثناء تسجيل الفيديو."),
- "NSPhotoLibraryAddUsageDescription": ("Lahza saves the photos and videos you take to your library. It never reads your photos.", "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك، ولا تقرأ صورك أبداً."),
+ "NSPhotoLibraryAddUsageDescription": ("Lahza saves the photos and videos you take to your library.", "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك."),
+ "NSPhotoLibraryUsageDescription": ("Lahza updates a photo it saved when you decorate that print, so each shot stays one photo in your library.", "تحدّث لحظة الصورة التي حفظتها عندما تزيّن تلك الصورة، لتبقى كل لقطة صورة واحدة في مكتبتك."),
 }
 
 WIDGET = {

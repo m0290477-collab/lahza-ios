@@ -684,6 +684,7 @@ struct DecorateView: View {
                                   lookID: item.lookID, thumbnail: FrameProcessor.thumbnail(from: data))
         // the decorated print takes the plain one's place in the album (one print per shot); Photos gets the
         // decorated version once
+        let shotAsset = item.assetID
         let added = roll.replace(item.id, with: media, framed: true) ?? roll.add(media, framed: true)
         Feedback.shared.play(.chime)
         saved = true
@@ -691,7 +692,8 @@ struct DecorateView: View {
         if let added {
             let toPhotos = CapturedMedia(kind: .photo, data: photoData, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                          lookID: item.lookID, thumbnail: media.thumbnail)
-            PhotoSaver.save(toPhotos) { asset in
+            // one photo per shot in Photos: the decorated print becomes an edit of the shot already saved
+            PhotoSaver.saveDecorated(toPhotos, replacing: shotAsset) { asset in
                 DispatchQueue.main.async { roll.setAsset(added.id, asset) }
             }
         }
