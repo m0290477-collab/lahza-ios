@@ -342,11 +342,30 @@ struct DecorateView: View {
                         .shadow(color: Clay.shadow.opacity(0.3), radius: 12, y: 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                Text(verbatim: L("deco.hint"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Clay.inkSoft)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
+                if let sel = selected, stickers.contains(where: { $0.id == sel }) {
+                    // build 18: a big, easy delete for the selected sticker (the small × on the sticker stays too)
+                    Button {
+                        Feedback.shared.play(.button)
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            stickers.removeAll { $0.id == sel }
+                            selected = nil
+                        }
+                    } label: {
+                        Label(L("deco.delete"), systemImage: "trash.fill")
+                            .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .background(Capsule().fill(Color(red: 0.86, green: 0.22, blue: 0.2)))
+                    }
+                    .buttonStyle(PressStyle(depth: 2))
+                    .accessibilityIdentifier("deco.delete")
+                } else {
+                    Text(verbatim: L("deco.hint"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                        .frame(minHeight: 44)
+                }
                 FrameChoice(withFrame: $settings.printFrame, compact: true)
                 shop
             }
@@ -474,13 +493,13 @@ struct DecorateView: View {
                         stickers.removeAll { $0.id == st.id }
                         selected = nil
                     } label: {
-                        Image(systemName: "xmark").font(.system(size: 11 / max(0.3, sc), weight: .heavy)).foregroundStyle(.white)
-                            .frame(width: 24 / max(0.3, sc), height: 24 / max(0.3, sc))
+                        Image(systemName: "xmark").font(.system(size: 13 / max(0.3, sc), weight: .heavy)).foregroundStyle(.white)
+                            .frame(width: 30 / max(0.3, sc), height: 30 / max(0.3, sc))
                             .background(Circle().fill(Color.black.opacity(0.8)))
                     }
                     .buttonStyle(.plain)
                     .offset(x: 14 / max(0.3, sc), y: -14 / max(0.3, sc))
-                    .accessibilityIdentifier("deco.delete")
+                    .accessibilityIdentifier("deco.delete.x")
                     .accessibilityLabel(L("deco.delete"))
                 }
             }

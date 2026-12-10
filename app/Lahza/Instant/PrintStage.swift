@@ -74,7 +74,7 @@ struct PrintFlight: View {
             }
         }()
         let scale: CGFloat = phase == .flying ? 0.14 : (phase == .presented ? fitK : 1)
-        let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo)
+        let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo, frame: print.frame)
         card
             .mask(alignment: .top) {
                 Rectangle().padding(.top, hidden)
@@ -143,6 +143,7 @@ struct PrintCard: View {
     let develop: Double
     let width: CGFloat
     var isVideo = false
+    var frame: PrintFrame = .classic
 
     static func height(for w: CGFloat) -> CGFloat {
         let photo: CGFloat = w * 0.88
@@ -174,11 +175,8 @@ struct PrintCard: View {
             Spacer(minLength: 0)
         }
         .frame(width: width, height: Self.height(for: width))
-        .background(
-            RoundedRectangle(cornerRadius: width * 0.025, style: .continuous)
-                .fill(LinearGradient(colors: [Color.white, Color(red: 0.97, green: 0.965, blue: 0.955)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(RoundedRectangle(cornerRadius: width * 0.025, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
+        // build 18: the camera's own frame (paper, pattern, mark), drawn by the same code as the saved file
+        .background(Image(uiImage: PrintFrameArt.card(frame, width: max(20, width))).resizable())
     }
 }
 

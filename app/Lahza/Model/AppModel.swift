@@ -9,6 +9,8 @@ struct PrintOut: Identifiable, Equatable {
     let id = UUID()
     var image: UIImage?
     var isVideo: Bool
+    /// Build 18: the selected camera's frame.
+    var frame: PrintFrame = PrintFrame.current
     static func == (a: PrintOut, b: PrintOut) -> Bool { a.id == b.id && a.image === b.image }
 }
 
@@ -448,7 +450,8 @@ final class AppModel: ObservableObject {
                               lookID: m.lookID, thumbnail: m.thumbnail)
         }
         stats.recordShot(look: m.lookID, video: m.kind == .video, front: isFront)
-        let item = roll.add(m)
+        let frame = PrintFrame.current
+        let item = roll.add(m, frame: frame)
         if m.kind == .photo, let d = m.data {
             DispatchQueue.global(qos: .userInitiated).async {
                 let img = Self.downsample(d, maxPixel: 1000) ?? m.thumbnail
@@ -465,7 +468,7 @@ final class AppModel: ObservableObject {
         if settings.printFrame, m.kind == .photo, m.rawURL == nil {
             let loc = settings.embedLocation ? location.last : nil
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                var out = PrintExport.framedMedia(m) ?? m
+                var out = PrintExport.framedMedia(m, frame: frame) ?? m
                 if let loc, let d = out.data, let tagged = GeoTag.add(loc, to: d) {
                     out = CapturedMedia(kind: out.kind, data: tagged, fileURL: nil, rawURL: nil, fileExtension: out.fileExtension,
                                         lookID: out.lookID, thumbnail: out.thumbnail)
@@ -574,7 +577,7 @@ final class AppModel: ObservableObject {
                 }
             }
             DispatchQueue.main.async {
-                for m in list { self.roll.add(m) }
+                for m in list { self.roll.add(m, frame: PrintFrame.current) }
                 if let first = self.roll.items.first { self.roll.toggleFavorite(first.id) }
                 done()
             }

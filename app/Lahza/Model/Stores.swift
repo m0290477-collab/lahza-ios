@@ -26,6 +26,8 @@ final class AppSettings: ObservableObject {
     @Published var printFrame: Bool { didSet { d.set(printFrame, forKey: "printFrame") } }
     /// Build 17 (owner: a different intro each time the app opens): play the next intro video at every cold launch.
     @Published var introEveryLaunch: Bool { didSet { d.set(introEveryLaunch, forKey: "introEveryLaunch") } }
+    /// Build 18: prints take the selected camera's frame (off: the plain white frame).
+    @Published var themedFrames: Bool { didSet { d.set(themedFrames, forKey: "themedFrames") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -34,7 +36,7 @@ final class AppSettings: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true])
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true, "themedFrames": true])
         // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
         if !d.bool(forKey: "b8.aidsReset") {
             for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
@@ -58,6 +60,7 @@ final class AppSettings: ObservableObject {
         embedLocation = d.bool(forKey: "embedLocation")
         printFrame = d.bool(forKey: "printFrame")
         introEveryLaunch = d.bool(forKey: "introEveryLaunch")
+        themedFrames = d.bool(forKey: "themedFrames")
         if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
@@ -76,6 +79,8 @@ struct RollItem: Codable, Identifiable, Equatable {
     var assetID: String?
     /// The file is a whole print (white frame included, e.g. stickers on the frame): drawn as it is.
     var framed: Bool?
+    /// Build 18: the camera frame this print was made with (nil: the white frame of earlier builds).
+    var frameSpec: PrintFrame? = nil
 }
 
 /// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
@@ -112,7 +117,7 @@ final class RollStore: ObservableObject {
     }
 
     @discardableResult
-    func add(_ media: CapturedMedia, framed: Bool = false) -> RollItem? {
+    func add(_ media: CapturedMedia, framed: Bool = false, frame: PrintFrame? = nil) -> RollItem? {
         let id = UUID()
         let file = "\(id.uuidString).\(media.fileExtension)"
         let dest = dir.appendingPathComponent(file)
@@ -129,7 +134,8 @@ final class RollStore: ObservableObject {
             thumbs[id] = t
         }
         let item = RollItem(id: id, isVideo: media.kind == .video, file: file, thumb: thumbName, date: Date(),
-                            lookID: media.lookID, favorite: false, assetID: nil, framed: framed ? true : nil)
+                            lookID: media.lookID, favorite: false, assetID: nil, framed: framed ? true : nil,
+                            frameSpec: frame)
         items.insert(item, at: 0)
         trim()
         save()
@@ -156,7 +162,7 @@ final class RollStore: ObservableObject {
         if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
         if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
         let item = RollItem(id: nid, isVideo: false, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
-                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil)
+                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil, frameSpec: old.frameSpec)
         items[i] = item
         save()
         return item

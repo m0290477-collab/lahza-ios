@@ -29,14 +29,8 @@ struct AlbumView: View {
                     }
                 }
             }
-            .background(
-                RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .fill(LinearGradient(colors: [Clay.creamUI, Clay.creamDeep.opacity(0.85)], startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.7), lineWidth: 3))
-                    .shadow(color: Clay.shadow.opacity(0.25), radius: 18, y: 10)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-            )
+            // build 18: the board follows the selected camera (texture, light, depth)
+            .background(AlbumBoardView())
             if let s = selected {
                 PrintDetail(items: items, start: s) {
                     model.feel.play(.pop)
@@ -68,7 +62,10 @@ struct AlbumHeader: View {
                 .accessibilityIdentifier("roll.close")
                 .accessibilityLabel(L("a11y.close"))
             Spacer()
-            Text(verbatim: items.count == 1 ? L("roll.count.one") : String(format: L("roll.count"), items.count)).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft)
+            Text(verbatim: items.count == 1 ? L("roll.count.one") : String(format: L("roll.count"), items.count)).font(Clay.font(13, .heavy)).foregroundStyle(Color.white)
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .accessibilityIdentifier("roll.title")
             Spacer()
             Button {
@@ -100,8 +97,12 @@ struct AlbumEmpty: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-            PrintCard(image: nil, develop: 0, width: 120).rotationEffect(.degrees(-4)).shadow(color: Clay.shadow.opacity(0.25), radius: 8, y: 5)
-            Text(verbatim: L("roll.empty")).font(Clay.font(15, .semibold)).foregroundStyle(Clay.inkSoft).multilineTextAlignment(.center)
+            PrintCard(image: nil, develop: 0, width: 120, frame: PrintFrame.current).rotationEffect(.degrees(-4))
+                .shadow(color: Color.black.opacity(0.35), radius: 1.2, y: 1)
+                .shadow(color: Color.black.opacity(0.3), radius: 9, x: 3, y: 8)
+            Text(verbatim: L("roll.empty")).font(Clay.font(15, .semibold)).foregroundStyle(Color.white).multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.55)))
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -149,7 +150,10 @@ struct PinnedPrint: View {
         let pin = index % 3 == 1 ? Clay.sky : Clay.coral
         ZStack(alignment: .top) {
             RollPrint(item: item, image: roll.thumbnail(item), width: width)
-                .shadow(color: Clay.shadow.opacity(0.28), radius: 4, x: 1, y: 4)
+                // build 18: a contact shadow plus a soft lifted shadow (the print curls off the board a little)
+                .compositingGroup()
+                .shadow(color: Color.black.opacity(0.4), radius: 1, x: 0, y: 1)
+                .shadow(color: Color.black.opacity(0.32), radius: 7, x: 2.5, y: 6)
                 .overlay(alignment: .bottomTrailing) {
                     if item.favorite {
                         Image(systemName: "heart.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Clay.coral).padding(6)

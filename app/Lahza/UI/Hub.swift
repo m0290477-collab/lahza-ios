@@ -226,6 +226,8 @@ struct CaptureSettingsView: View {
                 CreamPanel {
                     PanelTitle(key: "cap.frame")
                     SettingToggle(key: "cap.frame.t", isOn: $settings.printFrame, id: "toggle.frame")
+                    // build 18: prints take the selected camera's own frame (off: the plain white frame)
+                    SettingToggle(key: "cap.frame.theme", isOn: $settings.themedFrames, id: "toggle.themedFrames")
                     Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 CreamPanel {
@@ -730,6 +732,7 @@ struct CustomizeView: View {
                 }
                 .accessibilityIdentifier("customize.3d")
             VStack(spacing: 12) {
+                ScrollViewReader { strip in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(CameraTheme.presets) { t in
@@ -737,6 +740,7 @@ struct CustomizeView: View {
                                 ThemeCard(theme: t, selected: working.id == t.id).scaleEffect(0.72).frame(width: 80, height: 62)
                             }
                             .buttonStyle(.plain)
+                            .id(t.id)
                             .accessibilityIdentifier("customize.preset.\(t.id)")
                         }
                     }
@@ -744,6 +748,10 @@ struct CustomizeView: View {
                     // room above the cards so the selected card's check badge is not cut by the strip
                     .padding(.top, 12)
                     .padding(.bottom, 4)
+                }
+                .accessibilityIdentifier("customize.presets")
+                // build 18: open with the camera you have centred in the strip (it was often off screen)
+                .onAppear { DispatchQueue.main.async { strip.scrollTo(working.id, anchor: .center) } }
                 }
                 ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {

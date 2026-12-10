@@ -17,7 +17,7 @@ enum PrintGeo {
 /// Saved / shared versions of a print: the whole print with its white frame (default), or the photo only.
 enum PrintExport {
     /// Draws the whole print (white frame + the photo aspect-filled into the window), sized to keep the photo's detail.
-    static func framed(_ img: UIImage, maxWidth: CGFloat = 4000) -> UIImage {
+    static func framed(_ img: UIImage, frame: PrintFrame = .classic, maxWidth: CGFloat = 4000) -> UIImage {
         let px = min(img.size.width * img.scale, img.size.height * img.scale)
         let w = (min(maxWidth, max(900, px / PrintGeo.windowK))).rounded()
         let size = CGSize(width: w, height: (w * PrintGeo.heightK).rounded())
@@ -26,28 +26,15 @@ enum PrintExport {
         fmt.opaque = true
         return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
             let c = ctx.cgContext
+            // the corners outside the rounded card stay white (JPEG has no transparency)
             UIColor.white.setFill()
             c.fill(CGRect(origin: .zero, size: size))
-            let card = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: w * 0.025)
-            c.saveGState()
-            card.addClip()
-            let cs = CGColorSpaceCreateDeviceRGB()
-            if let g = CGGradient(colorsSpace: cs, colors: [UIColor.white.cgColor,
-                                                              UIColor(red: 0.97, green: 0.965, blue: 0.955, alpha: 1).cgColor] as CFArray,
-                                  locations: [0, 1]) {
-                c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            }
-            c.restoreGState()
+            PrintFrameArt.draw(frame, in: c, size: size)
             let win = PrintGeo.window(w)
-            UIColor(red: 0.36, green: 0.33, blue: 0.36, alpha: 1).setFill()
-            c.fill(win)
             c.saveGState()
             c.clip(to: win)
             img.draw(in: aspectFill(img.size, into: win))
             c.restoreGState()
-            UIColor(white: 0, alpha: 0.06).setStroke()
-            card.lineWidth = max(1, w / 360)
-            card.stroke()
         }
     }
 
@@ -70,13 +57,13 @@ enum PrintExport {
     static func jpeg(_ img: UIImage) -> Data? { img.jpegData(compressionQuality: 0.92) }
 
     /// Writes the export of a roll file to a temporary JPEG and returns its URL.
-    static func write(source: URL, sourceFramed: Bool, frame: Bool, name: String) throws -> URL {
+    static func write(source: URL, sourceFramed: Bool, frame: Bool, name: String, spec: PrintFrame = .classic) throws -> URL {
         guard let img = UIImage(contentsOfFile: source.path) else { throw CocoaError(.fileReadCorruptFile) }
         let out: UIImage
         switch (sourceFramed, frame) {
         case (true, true): out = img
         case (true, false): out = photoOnly(fromFramed: img)
-        case (false, true): out = framed(img)
+        case (false, true): out = framed(img, frame: spec)
         case (false, false): out = img
         }
         guard let data = jpeg(out) else { throw CocoaError(.fileWriteUnknown) }
@@ -89,9 +76,9 @@ enum PrintExport {
     }
 
     /// A captured photo with the white frame drawn around it (for Photos), or nil when it can't be made.
-    static func framedMedia(_ m: CapturedMedia) -> CapturedMedia? {
+    static func framedMedia(_ m: CapturedMedia, frame: PrintFrame = .classic) -> CapturedMedia? {
         guard m.kind == .photo, let d = m.data, let img = UIImage(data: d) else { return nil }
-        let out = framed(img)
+        let out = framed(img, frame: frame)
         guard let data = jpeg(out) else { return nil }
         return CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                              lookID: m.lookID, thumbnail: m.thumbnail)
@@ -104,10 +91,11 @@ struct SharedPrint: Transferable {
     let sourceFramed: Bool
     let frame: Bool
     let name: String
+    var spec: PrintFrame = .classic
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .jpeg) { p in
-            SentTransferredFile(try PrintExport.write(source: p.source, sourceFramed: p.sourceFramed, frame: p.frame, name: p.name))
+            SentTransferredFile(try PrintExport.write(source: p.source, sourceFramed: p.sourceFramed, frame: p.frame, name: p.name, spec: p.spec))
         }
     }
 }
@@ -115,7 +103,7 @@ struct SharedPrint: Transferable {
 extension RollStore {
     func shared(_ item: RollItem, frame: Bool) -> SharedPrint {
         SharedPrint(source: url(item), sourceFramed: item.framed == true, frame: frame,
-                    name: "Lahza-" + String(item.id.uuidString.prefix(8)))
+                    name: "Lahza-" + String(item.id.uuidString.prefix(8)), spec: item.frameSpec ?? .classic)
     }
 }
 
@@ -132,7 +120,7 @@ struct RollPrint: View {
                 .frame(width: width, height: PrintCard.height(for: width))
                 .clipShape(RoundedRectangle(cornerRadius: width * 0.025, style: .continuous))
         } else {
-            PrintCard(image: image, develop: 1, width: width, isVideo: item.isVideo)
+            PrintCard(image: image, develop: 1, width: width, isVideo: item.isVideo, frame: item.frameSpec ?? .classic)
         }
     }
 }

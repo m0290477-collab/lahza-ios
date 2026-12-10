@@ -44,6 +44,14 @@ final class LahzaUITests: XCTestCase {
         usleep(350_000)
     }
 
+    /// Swipe a horizontal strip until the element is hittable (right first: back towards the start, then left).
+    private func reveal(_ id: String, in strip: String) {
+        let e = el(id), s = el(strip)
+        guard s.waitForExistence(timeout: 6) else { return }
+        for _ in 0..<8 where !(e.exists && e.isHittable) { s.swipeRight(velocity: 400); usleep(450_000) }
+        for _ in 0..<12 where !(e.exists && e.isHittable) { s.swipeLeft(velocity: 400); usleep(450_000) }
+    }
+
     private func tapIfPresent(_ id: String) {
         let e = el(id)
         if e.waitForExistence(timeout: 2) { e.tap(); usleep(300_000) }
@@ -204,10 +212,14 @@ final class LahzaUITests: XCTestCase {
             XCTAssertEqual(value("camera.theme"), order[k], "swipe \(k) shows \(order[k])")
         }
         shot("33_swiped_12")
+        // back swipes: wait for each change to land (Energy and Coral have different body shapes, so the
+        // viewfinder moves while the body re-forms)
+        sleep(1)
         vf.swipeRight(velocity: .fast)
-        usleep(450_000)
-        vf.swipeRight(velocity: .fast)
-        usleep(450_000)
+        sleep(1)
+        XCTAssertEqual(value("camera.theme"), order[11], "one swipe back")
+        el("vf.preview").swipeRight(velocity: .fast)
+        sleep(1)
         XCTAssertEqual(value("camera.theme"), order[10], "two swipes back")
         XCTAssertTrue(el("btn.shutter").exists)
         XCTAssertEqual(app.state, .runningForeground)
@@ -220,11 +232,12 @@ final class LahzaUITests: XCTestCase {
         tap("btn.customize")
         XCTAssertTrue(el("customize.view").waitForExistence(timeout: 5))
         sleep(1)
-        let card = el("customize.preset.love")
-        for _ in 0..<4 where !card.isHittable { app.swipeLeft(); usleep(400_000) }
+        reveal("customize.preset.love", in: "customize.presets")
         tapPoint("customize.preset.love")
         sleep(1)
         shot("31_customize_moods")
+        // the pick sweeps the camera; Done comes back once the sweep settles
+        XCTAssertTrue(el("customize.done").waitForExistence(timeout: 20), "done")
         tapPoint("customize.done")
         sleep(1)
         XCTAssertEqual(value("camera.theme"), "love", "camera follows the pick")
@@ -375,13 +388,16 @@ final class LahzaUITests: XCTestCase {
         sleep(1)
         shot("22_decorate")
         tap("deco.delete")
+        sleep(1)
         XCTAssertFalse(el("deco.sticker.4").exists, "removed")
         tap("deco.save")
         XCTAssertTrue(el("deco.saved").waitForExistence(timeout: 5), "saved")
         sleep(2)
         let close = el("roll.detail.close")
         if close.waitForExistence(timeout: 4) { close.tap() }
-        XCTAssertTrue(el("roll.item.1").waitForExistence(timeout: 4), "the decorated copy is a new print in the album")
+        // build 10+: the decorated print replaces its plain one (one print per shot)
+        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 4), "the decorated print is in the album")
+        XCTAssertFalse(el("roll.item.1").exists, "no second copy")
         shot("23_album_decorated")
         XCTAssertEqual(app.state, .runningForeground)
     }
@@ -393,6 +409,8 @@ final class LahzaUITests: XCTestCase {
         tap("btn.customize")
         XCTAssertTrue(el("customize.view").waitForExistence(timeout: 5), "customize opens")
         sleep(2)
+        // build 18: the strip opens centred on the current camera; bring Mint into view like a person would
+        reveal("customize.preset.mint", in: "customize.presets")
         tap("customize.preset.mint")
         sleep(1)
         shot("19_customize")
@@ -555,8 +573,14 @@ final class LahzaUITests: XCTestCase {
         // intro log in the recording step, because the test runner stalls the app while it reads the screen)
         let confirm = el("intro.confirm")
         XCTAssertTrue(confirm.waitForExistence(timeout: 60), "choose your camera step")
+        // build 16+: the picker opens on the camera the video assembled; step to Lilac with the chevrons
         let card = el("intro.card.lilac")
-        if card.waitForExistence(timeout: 5) { card.tap() }
+        for _ in 0..<24 where (card.value as? String) != "selected" {
+            let next = el("intro.next")
+            guard next.exists, next.isEnabled else { break }
+            next.tap(); usleep(450_000)
+        }
+        XCTAssertEqual(card.value as? String, "selected", "lilac picked")
         sleep(2)
         XCTAssertEqual(springboard.alerts.count, 0, "no system alert while choosing")
         shot("15b_intro_choose")
@@ -594,5 +618,20 @@ final class LahzaUITests: XCTestCase {
         openDrawer()
         XCTAssertFalse(el("vf.coach").exists, "no coach with the PRO panel open")
         shot("41_coach_gone")
+    }
+
+    /// Build 18: the album board and the print frame follow the selected camera.
+    func testThemedBoard() {
+        launch(["-theme", "horror"])
+        tap("btn.shutter")
+        sleep(6)
+        tap("btn.roll")
+        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 6), "print in the album")
+        sleep(1)
+        shot("42_board_horror")
+        let board = el("roll.board")
+        if board.exists { XCTAssertEqual(board.value as? String, "horror", "board follows the camera") }
+        tap("roll.close")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 }
