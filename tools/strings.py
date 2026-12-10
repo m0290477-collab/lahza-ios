@@ -186,7 +186,7 @@ S = {
  "cap.res.s": ("Max uses the full sensor of the lens. 12 MP makes smaller files.", "القصوى تستخدم كامل حسّاس العدسة. 12 ميغابكسل تعطي ملفات أصغر."),
  "ctl.overlays": ("Overlays", "الطبقات"),
  "ctl.test": ("Test sounds & vibration", "جرّب الأصوات والاهتزاز"),
- "ctl.test.s": ("You should hear four clicks and feel each one. Sounds play even in silent mode.", "لازم تسمع أربع نقرات وتحس بكل وحدة. الأصوات تشتغل حتى بالوضع الصامت."),
+ "ctl.test.s": ("You should hear four clicks and feel each one. Sounds follow the silent switch; vibrations always play.", "لازم تسمع أربع نقرات وتحس بكل وحدة. الأصوات تشتغل حتى بالوضع الصامت."),
  "customize.done": ("Done", "تم"),
  "customize.share": ("My Lahza camera", "كاميرتي لحظة"),
  "customize.wheel": ("Any colour", "أي لون"),

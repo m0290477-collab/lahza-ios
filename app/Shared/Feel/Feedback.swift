@@ -251,9 +251,9 @@ final class Feedback {
 
     private func setupAudio() {
         let s = AVAudioSession.sharedInstance()
-        // .playback: the camera's sounds play even with the ring/silent switch on silent (owner's request),
-        // mixed with whatever else is playing. Haptics and system sounds stay allowed while recording.
-        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        // Build 15 (owner): UI sounds follow the silent switch. .ambient is muted by the switch and mixes with
+        // other audio; haptics still play. Haptics and system sounds stay allowed while recording.
+        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? s.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
