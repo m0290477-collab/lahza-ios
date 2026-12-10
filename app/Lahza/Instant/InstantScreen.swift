@@ -547,7 +547,7 @@ struct DrawerHandle: View {
                 .offset(x: 22 * u)
         }
         .shadow(color: Clay.shadow.opacity(0.35), radius: 3, y: 2)
-        .contentShape(Rectangle().inset(by: -10 * u))
+        .contentShape(Rectangle())
         .onTapGesture { model.setDrawer(!model.drawerOpen) }
         .gesture(DragGesture(minimumDistance: 8).onEnded { v in
             if v.translation.height < -10 { model.setDrawer(true) }

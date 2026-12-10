@@ -66,9 +66,9 @@ struct IntroSceneView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(frame: .zero, options: nil)
-        v.backgroundColor = .clear
-        v.isOpaque = false
-        v.antialiasingMode = .multisampling4X
+        v.backgroundColor = UIColor(red: 0.975, green: 0.94, blue: 0.89, alpha: 1)
+        v.isOpaque = true
+        v.antialiasingMode = IntroDirector.lite ? .none : .multisampling4X
         v.preferredFramesPerSecond = 60
         v.rendersContinuously = true
         v.isPlaying = true
@@ -108,6 +108,14 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     private var sceneStart: CFTimeInterval = 0
 
     static let total = 8.75
+    /// Software-rendered simulator: fewer effects so it keeps up.
+    static var lite: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
+    }
 
     func appear(done: @escaping () -> Void) {
         onDone = done
@@ -223,13 +231,13 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let key = SCNNode()
         key.light = SCNLight()
         key.light!.type = .directional
-        key.light!.intensity = 1050
+        key.light!.intensity = 820
         key.light!.color = UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
         key.light!.castsShadow = true
         key.light!.shadowMode = .deferred
         key.light!.shadowRadius = 14
-        key.light!.shadowSampleCount = 16
-        key.light!.shadowMapSize = CGSize(width: 2048, height: 2048)
+        key.light!.shadowSampleCount = Self.lite ? 4 : 16
+        key.light!.shadowMapSize = Self.lite ? CGSize(width: 1024, height: 1024) : CGSize(width: 2048, height: 2048)
         key.light!.orthographicScale = 7
         key.light!.shadowColor = UIColor(red: 0.42, green: 0.24, blue: 0.18, alpha: 0.32)
         key.eulerAngles = SCNVector3(-0.75, -0.55, 0)
@@ -238,7 +246,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let rim = SCNNode()
         rim.light = SCNLight()
         rim.light!.type = .directional
-        rim.light!.intensity = 520
+        rim.light!.intensity = 380
         rim.light!.color = UIColor(red: 0.8, green: 0.88, blue: 1, alpha: 1)
         rim.eulerAngles = SCNVector3(-0.4, 2.6, 0)
         scene.rootNode.addChildNode(rim)
@@ -246,7 +254,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light!.type = .omni
-        fill.light!.intensity = 300
+        fill.light!.intensity = 220
         fill.light!.color = UIColor(red: 1, green: 0.9, blue: 0.85, alpha: 1)
         fill.position = SCNVector3(4, -1, 6)
         scene.rootNode.addChildNode(fill)
@@ -254,7 +262,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let amb = SCNNode()
         amb.light = SCNLight()
         amb.light!.type = .ambient
-        amb.light!.intensity = 220
+        amb.light!.intensity = 160
         amb.light!.color = UIColor(red: 1, green: 0.95, blue: 0.9, alpha: 1)
         scene.rootNode.addChildNode(amb)
 
@@ -266,7 +274,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         scene.rootNode.addChildNode(flashLight)
 
         scene.lightingEnvironment.contents = Self.studioEnvironment()
-        scene.lightingEnvironment.intensity = 1.1
+        scene.lightingEnvironment.intensity = 0.9
+        // the studio backdrop is part of the scene (an opaque view: transparency + HDR came out black)
+        scene.background.contents = Self.backdropImage()
     }
 
     /// Invisible floor + wall that only catch the camera's soft shadow.
@@ -290,21 +300,16 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         c.fieldOfView = 28
         c.zNear = 0.1
         c.zFar = 80
-        c.wantsHDR = true
-        c.wantsExposureAdaptation = false
-        c.exposureOffset = 0.15
-        c.bloomIntensity = 0.55
-        c.bloomThreshold = 0.9
-        c.bloomBlurRadius = 12
-        c.wantsDepthOfField = true
-        c.focusDistance = 11
-        c.fStop = 1.6
-        c.motionBlurIntensity = 0.35
-        c.screenSpaceAmbientOcclusionIntensity = 0.6
-        c.screenSpaceAmbientOcclusionRadius = 0.25
-        c.vignettingIntensity = 0.15
-        c.vignettingPower = 0.6
-        c.saturation = 1.05
+        // No HDR: with HDR the cream backdrop and the clay washed out to white. Depth of field and
+        // contact shading stay on a real phone; the simulator renders in software, so it gets a lite pass.
+        c.wantsHDR = false
+        if !Self.lite {
+            c.wantsDepthOfField = true
+            c.focusDistance = 11
+            c.fStop = 2.2
+            c.screenSpaceAmbientOcclusionIntensity = 0.5
+            c.screenSpaceAmbientOcclusionRadius = 0.25
+        }
         camNode.camera = c
         camNode.position = SCNVector3(0, 0.15, 11)
         rig.addChildNode(camNode)
@@ -352,7 +357,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     float lzk = smoothstep(-0.07, 0.07, lzd);
     _surface.diffuse.rgb = mix(_surface.diffuse.rgb, paintColor, lzk);
     float lzb = exp(-(lzd * lzd) / 0.0045);
-    _surface.emission.rgb += float3(1.0, 0.92, 0.78) * lzb * 0.85;
+    _surface.emission.rgb += float3(1.0, 0.92, 0.78) * lzb * 0.6;
     """
 
     private func paint(_ final: UIColor, rough: CGFloat = 0.42, metal: CGFloat = 0, coat: CGFloat = 0.35) -> SCNMaterial {
@@ -430,7 +435,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         gm.lightingModel = .physicallyBased
         gm.diffuse.contents = Self.demoImage()
         gm.emission.contents = Self.demoImage()
-        gm.emission.intensity = 0.35
+        gm.emission.intensity = 0.15
         gm.roughness.contents = 0.08
         gm.clearCoat.contents = 1.0
         gm.clearCoatRoughness.contents = 0.05
@@ -758,14 +763,14 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     }
 
     private func fireFlash() {
-        flashWindow?.emission.intensity = 6
+        flashWindow?.emission.intensity = 2
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0.45
         flashWindow?.emission.intensity = 0.25
         SCNTransaction.commit()
-        flashLight.light?.intensity = 9000
+        flashLight.light?.intensity = 2500
         flashLight.runAction(.customAction(duration: 0.5) { n, e in
-            n.light?.intensity = 9000 * pow(1 - e / 0.5, 2)
+            n.light?.intensity = 2500 * pow(1 - e / 0.5, 2)
         })
         flash = 0.85
         withAnimation(.easeOut(duration: 0.4)) { flash = 0 }
@@ -787,6 +792,19 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         if let url = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg"), let i = UIImage(contentsOfFile: url.path) { return i }
         return UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { c in
             UIColor(red: 0.5, green: 0.7, blue: 0.9, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+    }
+
+    /// The same cream-to-sky backdrop as the camera screen.
+    static func backdropImage() -> UIImage {
+        let size = CGSize(width: 64, height: 512)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let colors = [UIColor(red: 0.985, green: 0.952, blue: 0.900, alpha: 1).cgColor,
+                          UIColor(red: 0.965, green: 0.930, blue: 0.880, alpha: 1).cgColor,
+                          UIColor(red: 0.860, green: 0.910, blue: 0.965, alpha: 1).cgColor] as CFArray
+            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.45, 1]) {
+                ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
         }
     }
 

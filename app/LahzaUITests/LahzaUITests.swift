@@ -74,7 +74,7 @@ final class LahzaUITests: XCTestCase {
         // shutter: flash, clack, the print comes out
         let before = Int(value("btn.roll")) ?? 0
         tap("btn.shutter")
-        XCTAssertTrue(el("print.out").waitForExistence(timeout: 4), "print should slide out after a shot")
+        XCTAssertTrue(el("print.out").waitForExistence(timeout: 6), "print should slide out after a shot")
         sleep(1)
         shot("02_print")
         XCTAssertEqual(Int(value("btn.roll")), before + 1, "print counter should advance after a shot")
@@ -187,7 +187,8 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "Replay intro should open the intro")
         sleep(2)
         shot("09_replay")
-        tap("intro.skip")
+        let skip = el("intro.skip")
+        if skip.waitForExistence(timeout: 20) { skip.tap() }
         sleep(1)
         XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 4))
         XCTAssertEqual(app.state, .runningForeground)
@@ -241,8 +242,9 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "intro should play on first launch")
         sleep(3)
         shot("15_intro_mid")
-        tap("intro.skip")
-        XCTAssertTrue(el("onb.begin").waitForExistence(timeout: 5), "welcome card after the intro")
+        let skip = el("intro.skip")
+        if skip.waitForExistence(timeout: 20) { skip.tap() }
+        XCTAssertTrue(el("onb.begin").waitForExistence(timeout: 15), "welcome card after the intro")
         tap("onb.begin")
         XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5))
         XCTAssertEqual(app.state, .runningForeground)

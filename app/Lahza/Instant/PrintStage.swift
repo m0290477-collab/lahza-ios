@@ -49,50 +49,50 @@ struct PrintFlight: View {
             .accessibilityLabel(L("a11y.print"))
             .accessibilityValue(develop > 0.98 ? L("print.ready") : L("print.developing"))
             .accessibilityAddTraits(.isButton)
-        ZStack(alignment: .topLeading) {
+        // one view, no branch switches: position, tilt, scale and the slot mask all follow `phase`
+        let center: CGPoint = {
             switch phase {
-            case .inside, .ejecting:
-                // emerging from the slot: only the part below the opening shows
-                card
-                    .offset(x: wiggle ? 0.6 : -0.6)
-                    .position(x: lay.body.midX, y: emergeY)
-                    .mask(alignment: .topLeading) {
-                        Rectangle().frame(width: lay.size.width, height: max(0, lay.size.height - slotY)).offset(y: slotY)
-                    }
-            case .presented:
-                card
-                    .rotationEffect(.degrees(-3.5))
-                    .shadow(color: Clay.shadow.opacity(0.35), radius: 16 * u, y: 12 * u)
-                    .position(restCenter)
-                    .transition(.asymmetric(insertion: .offset(y: 120 * u).combined(with: .scale(scale: 0.9)), removal: .identity))
-            case .flying:
-                card
-                    .rotationEffect(.degrees(12))
-                    .scaleEffect(0.16)
-                    .opacity(0.0)
-                    .position(lay.albumCenter)
+            case .inside: return CGPoint(x: lay.body.midX, y: slotY - h / 2)
+            case .ejecting: return CGPoint(x: lay.body.midX, y: emergeY)
+            case .presented: return restCenter
+            case .flying: return lay.albumCenter
             }
-        }
-        .task { await run() }
-        .onChange(of: print.image != nil) { _, has in if has { startDevelop() } }
+        }()
+        let top: CGFloat = center.y - h / 2
+        let hidden: CGFloat = (phase == .inside || phase == .ejecting) ? max(0, min(h, slotY - top)) : 0
+        let angle: Double = phase == .presented ? -3.5 : (phase == .flying ? 12 : 0)
+        let scale: CGFloat = phase == .flying ? 0.16 : 1
+        card
+            .mask(alignment: .top) {
+                Rectangle().padding(.top, hidden)
+            }
+            .offset(x: wiggle ? 0.6 : -0.6)
+            .rotationEffect(.degrees(angle))
+            .scaleEffect(scale)
+            .shadow(color: Clay.shadow.opacity(phase == .presented ? 0.35 : 0), radius: 16 * u, y: 12 * u)
+            .opacity(phase == .flying ? 0 : 1)
+            .frame(width: w, height: h)
+            .position(center)
+            .onAppear { start() }
+            .onChange(of: print.image != nil) { _, has in if has && phase == .presented { startDevelop() } }
     }
 
-    private func run() async {
-        // motor: the print feeds out of the slot (the whirr was started with the shutter)
-        withAnimation(.easeInOut(duration: 0.12).repeatCount(8, autoreverses: true)) { wiggle.toggle() }
-        withAnimation(.timingCurve(0.3, 0.1, 0.4, 1.0, duration: 0.95)) { phase = .ejecting }
-        try? await Task.sleep(nanoseconds: 950_000_000)
-        model.feel.play(.printSlide)
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { phase = .presented }
-        if print.image != nil { startDevelop() }
-        if hold { return }
-        // develop, then file it into the album
-        try? await Task.sleep(nanoseconds: 4_300_000_000)
-        guard !Task.isCancelled else { return }
-        model.feel.play(.pop)
-        withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
-        try? await Task.sleep(nanoseconds: 470_000_000)
-        model.printDone(print.id)
+    private func start() {
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: 0.12).repeatCount(8, autoreverses: true)) { wiggle.toggle() }
+            withAnimation(.timingCurve(0.3, 0.1, 0.4, 1.0, duration: 0.95)) { phase = .ejecting }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            model.feel.play(.printSlide)
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { phase = .presented }
+            if print.image != nil || model.printOut?.image != nil { startDevelop() }
+            guard !hold else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.3) {
+                model.feel.play(.pop)
+                withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { model.printDone(print.id) }
+            }
+        }
     }
 
     private func startDevelop() {

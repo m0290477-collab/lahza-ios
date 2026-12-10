@@ -11,7 +11,7 @@ struct ProDrawer: View {
 
     var body: some View {
         let u = lay.u
-        let bottom = lay.handle.minY + 6 * u
+        let bottom = lay.handle.minY - 3 * u
         let maxTop = lay.window.minY + 40 * u
         let avail = bottom - maxTop
         let du = u * min(1, avail / Self.needed(u))
