@@ -20,8 +20,8 @@ def srgb(h):
 # muted, grown-up versions of the app colourways (real materials, not candy plastic)
 THEMES = {
     # Sunny: ochre satin-painted metal face, brushed aluminium frame, deep teal anodised parts
-    "sunny": dict(face=0xC99A3A, face_kind="paint", frame=0xB8B6B0, part=0x1E5A5A, part_metal=0.85, cap=0xD9D7D2,
-                  plate=0x18191B, strap=0x3B2A1E, label="N\u00B016  SUNNY", accent=0xC24A2C),
+    "sunny": dict(face=0xCF9B2E, face_kind="paint", frame=0xB8B6B0, part=0x1E5A5A, part_metal=0.85, cap=0xD9D7D2,
+                  plate=0x18191B, strap=0x5A3A22, label="N\u00B016  SUNNY", accent=0xC24A2C),
     # Orange (the Night colourway): black pebbled leatherette, gunmetal frame, burnt-orange anodised parts
     "night": dict(face=0x1A1A1C, face_kind="leather", frame=0x5A5B60, part=0xB5521F, part_metal=0.85, cap=0xB5521F,
                   plate=0x101012, strap=0x2A1C14, label="N\u00B017  NIGHT", accent=0xD06A2A),
@@ -41,7 +41,7 @@ except Exception: pass
 sc.cycles.max_bounces = 8
 sc.render.film_transparent = True
 sc.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
+for lk in ("AgX - Punchy", "AgX - Medium High Contrast", "Medium High Contrast"):
     try:
         sc.view_settings.look = lk; break
     except Exception: pass
@@ -123,8 +123,8 @@ M = {
     "frame": brushed("frame", T["frame"]),
     "part": mat("part", T["part"], rough=0.3, metal=T["part_metal"], noise=(900, 0.03)),
     "partb": brushed("partb", T["part"], rough=0.32),
-    "cap": turned("cap", T["cap"], metal=1.0 if THEME == "sunny" else 0.85, rough=0.22),
-    "alu": turned("alu", 0xC9C8C4, rough=0.26),
+    "cap": turned("cap", T["cap"], metal=1.0 if THEME == "sunny" else 0.85, rough=0.3),
+    "alu": turned("alu", 0xC9C8C4, rough=0.3),
     "steel": mat("steel", 0x8E8F93, rough=0.3, metal=1.0),
     "chrome": mat("chrome", 0xE6E6E8, rough=0.08, metal=1.0),
     "black": mat("black", 0x070708, rough=0.55),
@@ -290,8 +290,10 @@ def shutter(layer, pressed):
     knurl("collarknurl", layer, M["part"], SHUT[0], SHUT[1], collarR, 0.012, -0.015, n=120, h=0.0025)
     capR = SHUT[2] / 2 * 0.66
     travel = 0.012 if pressed else 0.0
-    disc("capside", layer, M["alu"], SHUT[0], SHUT[1], capR, 0.02, front=-0.036 + travel, edge=0.004)
-    dome("captop", layer, M["cap"], SHUT[0], SHUT[1], capR * 0.985, 0.14, -0.036 + travel)
+    # machined button: straight knurled-free side, flat turned top with a soft chamfer and a dished centre ring
+    disc("capside", layer, M["alu"], SHUT[0], SHUT[1], capR, 0.022, front=-0.038 + travel, edge=0.007)
+    disc("captop", layer, M["cap"], SHUT[0], SHUT[1], capR * 0.8, 0.002, front=-0.0392 + travel, edge=0.0015)
+    disc("capring", layer, M["black"], SHUT[0], SHUT[1], capR * 0.82, 0.0012, front=-0.0386 + travel, edge=0.0)
 shutter("shutter_up", False); shutter("shutter_down", True)
 
 # dial: knurled aluminium wheel with a turned top
@@ -334,7 +336,7 @@ cu.extrude = 0.0
 so = bpy.data.objects.new("strap", cu); sc.collection.objects.link(so)
 # flat strap: give the curve width with a solidify-free trick, a thin bevel object rectangle
 prof = bpy.data.curves.new("prof", "CURVE"); prof.dimensions = "2D"
-ps = prof.splines.new("POLY"); rp = rr_points(0.032, 0.006, 0.0025, n=3); ps.points.add(len(rp) - 1)
+ps = prof.splines.new("POLY"); rp = rr_points(0.007, 0.034, 0.003, n=3); ps.points.add(len(rp) - 1)
 for p_, (px, py) in zip(ps.points, rp): p_.co = (px, py, 0, 1)
 ps.use_cyclic_u = True
 po = bpy.data.objects.new("prof", prof); sc.collection.objects.link(po); po.hide_render = True
@@ -358,7 +360,7 @@ wn = world.node_tree; env = wn.nodes.new("ShaderNodeTexEnvironment")
 hdr = sorted(glob.glob(os.path.join(os.path.dirname(bpy.app.binary_path), "*", "datafiles", "studiolights", "world", "*.exr")))
 pick = [h for h in hdr if "studio" in os.path.basename(h)] or [h for h in hdr if "interior" in os.path.basename(h)] or hdr
 if pick: env.image = bpy.data.images.load(pick[0]); print("HDRI", pick[0])
-bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.35
+bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.28
 wn.links.new(env.outputs["Color"], bgn.inputs["Color"])
 
 def area(name, loc, size, power, color=(1, 1, 1)):
@@ -366,7 +368,7 @@ def area(name, loc, size, power, color=(1, 1, 1)):
     lo = bpy.data.objects.new(name, ld); sc.collection.objects.link(lo); lo.location = loc
     e = bpy.data.objects.new(name + "_t", None); sc.collection.objects.link(e); e.location = (0.5, 0, -0.95)
     tc = lo.constraints.new("TRACK_TO"); tc.target = e; tc.track_axis = "TRACK_NEGATIVE_Z"; tc.up_axis = "UP_Y"
-area("key", (-1.6, -2.4, 1.8), 1.6, 420, (1.0, 0.96, 0.9))     # soft box top-left front
+area("key", (-0.7, -1.5, 0.75), 1.1, 230, (1.0, 0.96, 0.9))     # soft box top-left front
 area("fill", (2.6, -2.2, -1.2), 2.4, 110, (0.88, 0.93, 1.0))   # cool fill right
 area("top", (0.5, -0.6, 2.6), 1.2, 160)                      # top strip: highlights on upper edges
 area("rim", (2.2, 1.2, 1.2), 0.8, 90)
@@ -380,13 +382,13 @@ PASSES = {
     # name: (layers shown, holdout layers, catchers, rect x0, y0, x1, y1 in W, px per W)
     "plate": (["plate"], [], [], (-0.02, -0.02, 1.02, BH + 0.02), PX),
     "shadow": ([], ["plate"], ["wall"], (-0.3, -0.3, 1.3, BH + 0.4), 300),
-    "bezel": (["bezel"], [], ["facecatch"], (WIN[0] - 0.05, WIN[1] - 0.05, WIN[0] + WIN[2] + 0.05, WIN[1] + WIN[3] + 0.07), PX),
-    "shutter_up": (["shutter_up"], [], ["facecatch"], (SHUT[0] - 0.19, SHUT[1] - 0.19, SHUT[0] + 0.19, SHUT[1] + 0.19), PX),
-    "shutter_down": (["shutter_down"], [], ["facecatch"], (SHUT[0] - 0.19, SHUT[1] - 0.19, SHUT[0] + 0.19, SHUT[1] + 0.19), PX),
-    "dial": (["dial"], [], ["facecatch"], (DIAL[0] - 0.16, DIAL[1] - 0.16, DIAL[0] + 0.16, DIAL[1] + 0.16), PX),
-    "album": (["album"], [], ["facecatch"], (ALBUM[0] - 0.09, ALBUM[1] - 0.09, ALBUM[0] + 0.09, ALBUM[1] + 0.09), PX),
-    "fliptrack": (["fliptrack"], [], ["facecatch"], (FLIP[0] - 0.13, FLIP[1] - 0.08, FLIP[0] + 0.13, FLIP[1] + 0.08), PX),
-    "flipknob": (["flipknob"], [], ["facecatch"], (KN[0] - 0.06, KN[1] - 0.06, KN[0] + 0.06, KN[1] + 0.06), PX),
+    "bezel": (["bezel"], [], ["facecatch"], (WIN[0] - 0.07, WIN[1] - 0.08, WIN[0] + WIN[2] + 0.07, WIN[1] + WIN[3] + 0.10), PX),
+    "shutter_up": (["shutter_up"], [], ["facecatch"], (SHUT[0] - 0.22, SHUT[1] - 0.22, SHUT[0] + 0.22, SHUT[1] + 0.22), PX),
+    "shutter_down": (["shutter_down"], [], ["facecatch"], (SHUT[0] - 0.22, SHUT[1] - 0.22, SHUT[0] + 0.22, SHUT[1] + 0.22), PX),
+    "dial": (["dial"], [], ["facecatch"], (DIAL[0] - 0.19, DIAL[1] - 0.19, DIAL[0] + 0.19, DIAL[1] + 0.19), PX),
+    "album": (["album"], [], ["facecatch"], (ALBUM[0] - 0.11, ALBUM[1] - 0.11, ALBUM[0] + 0.11, ALBUM[1] + 0.11), PX),
+    "fliptrack": (["fliptrack"], [], ["facecatch"], (FLIP[0] - 0.15, FLIP[1] - 0.10, FLIP[0] + 0.15, FLIP[1] + 0.10), PX),
+    "flipknob": (["flipknob"], [], ["facecatch"], (KN[0] - 0.07, KN[1] - 0.07, KN[0] + 0.07, KN[1] + 0.07), PX),
     "flash": (["flash"], ["plate"], [], (FLASH[0] - 0.04, -0.22, FLASH[0] + FLASH[2] + 0.04, 0.02), PX),
     "strap": (["strap"], ["plate"], ["wall"], (-0.10, LUG[1] - 0.05, 0.03, BH - 0.1), PX),
 }

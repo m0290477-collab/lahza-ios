@@ -34,7 +34,7 @@ struct ViewfinderWindow: View {
                 if !engine.hot {
                     RealGlass().frame(width: inner.width, height: inner.height).clipShape(clip)
                 }
-                RealPart(t: t, name: "bezel", size: CGSize(width: lay.window.width + 0.10 * W, height: lay.window.height + 0.12 * W))
+                RealPart(t: t, name: "bezel", size: CGSize(width: lay.window.width + 0.14 * W, height: lay.window.height + 0.18 * W))
                     .offset(y: 0.01 * W)
                     .allowsHitTesting(false)
                 ViewfinderHUD(u: u)

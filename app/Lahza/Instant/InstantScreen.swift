@@ -638,7 +638,7 @@ struct ShutterButton: View {
         ZStack {
           if real {
             // rendered machined cap in an anodised knurled collar; pressed = the cap sunk 1.2 % W into the collar
-            RealPart(t: t, name: down ? "shutter_down" : "shutter_up", size: CGSize(width: d * 0.38 / 0.29, height: d * 0.38 / 0.29))
+            RealPart(t: t, name: down ? "shutter_down" : "shutter_up", size: CGSize(width: d * 0.44 / 0.29, height: d * 0.44 / 0.29))
                 .offset(y: down ? 0.8 * u : 0)
             // a small specular glint that follows the phone's tilt
             RealGlint(d: cap)
@@ -727,7 +727,7 @@ struct AlbumButton: View {
         } label: {
             ZStack {
               if RealSkin.on(t) {
-                RealPart(t: t, name: "album", size: CGSize(width: d * 0.18 / 0.115, height: d * 0.18 / 0.115))
+                RealPart(t: t, name: "album", size: CGSize(width: d * 0.22 / 0.115, height: d * 0.22 / 0.115))
               } else {
                 Circle().fill(t.darker(.body).opacity(0.6)).frame(width: d + 5 * u, height: d + 5 * u).blur(radius: 1.5 * u)
                 GlossPlastic(shape: Circle(), base: t.rgb(.buttons), sheen: 0.7, edge: 2 * u)
@@ -796,7 +796,7 @@ struct SelfieSwitch: View {
         Button { model.flipCamera() } label: {
             if RealSkin.on(t) {
                 ZStack {
-                    RealPart(t: t, name: "fliptrack", size: CGSize(width: size.width * 0.26 / 0.19, height: size.height * 0.16 / 0.095))
+                    RealPart(t: t, name: "fliptrack", size: CGSize(width: size.width * 0.30 / 0.19, height: size.height * 0.20 / 0.095))
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.system(size: h * 0.28, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.55))
@@ -805,7 +805,7 @@ struct SelfieSwitch: View {
                         .frame(maxWidth: .infinity, alignment: on ? .leading : .trailing)
                         .padding(.horizontal, 2)
                     ZStack {
-                        RealPart(t: t, name: "flipknob", size: CGSize(width: h * 0.12 / 0.095, height: h * 0.12 / 0.095))
+                        RealPart(t: t, name: "flipknob", size: CGSize(width: h * 0.14 / 0.095, height: h * 0.14 / 0.095))
                         Image(systemName: on ? "person.fill" : "camera.fill")
                             .font(.system(size: h * 0.26, weight: .medium))
                             .foregroundStyle(Color.black.opacity(0.6))
@@ -867,7 +867,7 @@ struct LookDial: View {
         ZStack {
           if real {
             // rendered knurled aluminium wheel; the look marks are engraved on top and turn with it
-            RealPart(t: t, name: "dial", size: CGSize(width: d * 0.32 / 0.235, height: d * 0.32 / 0.235))
+            RealPart(t: t, name: "dial", size: CGSize(width: d * 0.38 / 0.235, height: d * 0.38 / 0.235))
             RealDialMarks(rotor: model.lookRotor, count: model.visibleLooks.count, d: d, marks: model.visibleLooks.map { LookTint.mark($0.id) },
                           ink: t.id == "night" ? Color(white: 0.12) : Color(white: 0.1))
           } else {
