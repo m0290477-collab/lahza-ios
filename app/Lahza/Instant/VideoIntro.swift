@@ -339,6 +339,11 @@ struct CameraPicker: View {
         let cardW: CGFloat = 110
         let idx = list.firstIndex(where: { $0.id == director.themeID }) ?? 0
         return VStack(spacing: 8) {
+            // build 19: say when the carousel has reached the occasion cameras
+            Text(verbatim: list.indices.contains(idx) && list[idx].isOccasion ? L("picker.occasions") : " ")
+                .font(Clay.font(13, .heavy)).foregroundStyle(Color.white.opacity(0.85))
+                .frame(height: 16)
+                .accessibilityIdentifier("intro.group")
             HStack(spacing: 0) {
                 chevron("chevron.left", id: "intro.prev", enabled: idx > 0) { step(-1) }
                 ScrollView(.horizontal, showsIndicators: false) {

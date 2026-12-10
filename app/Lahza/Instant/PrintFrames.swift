@@ -237,6 +237,46 @@ enum PrintFrameArt {
                 c.addLine(to: CGPoint(x: x + w * 0.05 + h, y: 0)); c.addLine(to: CGPoint(x: x + h, y: 0)); c.closePath(); c.fillPath()
                 x += w * 0.13
             }
+        case "christmas":
+            // snowflakes on cranberry paper, a pine-green ribbon across the bottom margin with a gold bow dot
+            c.setLineCap(.round)
+            for _ in 0..<38 {
+                let cx = rnd(0, w), cy = rnd(0, h), R = w * rnd(0.01, 0.022)
+                c.setStrokeColor(UIColor.white.withAlphaComponent(rnd(0.35, 0.7)).cgColor)
+                c.setLineWidth(max(1, w * 0.0025))
+                for k in 0..<6 {
+                    let a = CGFloat(k) * .pi / 3
+                    c.move(to: CGPoint(x: cx, y: cy)); c.addLine(to: CGPoint(x: cx + R * cos(a), y: cy + R * sin(a)))
+                }
+                c.strokePath()
+            }
+            let top = PrintGeo.window(w).maxY + w * 0.035
+            c.setFillColor(UIColor(red: 0.12, green: 0.36, blue: 0.24, alpha: 0.85).cgColor)
+            c.fill(CGRect(x: 0, y: top, width: w, height: w * 0.022))
+        case "halloween":
+            // bats and a cobweb corner on pumpkin paper
+            c.setStrokeColor(UIColor(red: 0.11, green: 0.08, blue: 0.13, alpha: 0.35).cgColor)
+            c.setLineWidth(max(1, w * 0.0018))
+            let o = CGPoint(x: w, y: 0)
+            for k in 0...6 {
+                let a = CGFloat.pi * (0.5 + 0.5 * CGFloat(k) / 6)
+                c.move(to: o); c.addLine(to: CGPoint(x: o.x + cos(a) * w * 0.3, y: o.y + sin(a) * w * 0.3))
+            }
+            for rr in stride(from: w * 0.06, through: w * 0.28, by: w * 0.055) {
+                c.move(to: CGPoint(x: o.x, y: o.y + rr))
+                for k in 1...6 {
+                    let a = CGFloat.pi * (0.5 + 0.5 * CGFloat(k) / 6)
+                    c.addLine(to: CGPoint(x: o.x + cos(a) * rr, y: o.y + sin(a) * rr))
+                }
+            }
+            c.strokePath()
+            for _ in 0..<9 {
+                let bw = w * rnd(0.05, 0.08)
+                let rect = CGRect(x: rnd(0, w - bw), y: rnd(0, h), width: bw, height: bw * 0.42)
+                c.setFillColor(UIColor(red: 0.11, green: 0.08, blue: 0.13, alpha: rnd(0.4, 0.7)).cgColor)
+                c.addPath(BatShape().path(in: rect).cgPath)
+                c.fillPath()
+            }
         default:
             // classic colourways: an accent band across the bottom margin, two pin stripes
             let top = PrintGeo.window(w).maxY + w * 0.03

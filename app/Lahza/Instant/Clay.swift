@@ -290,6 +290,8 @@ struct AppPalette {
         case .mystery: return make(0xA795FF, 0x6E5FA8)
         case .sad: return make(0x8FB3D9, 0xC7D3DF)
         case .energy: return make(0xC6F432, 0xFFFFFF)
+        case .christmas: return make(0xE2B24E, 0xE0473F)
+        case .halloween: return make(0xFF8A2A, 0x8FD14F)
         }
     }
 }

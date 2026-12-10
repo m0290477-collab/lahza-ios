@@ -133,6 +133,11 @@ final class AppModel: ObservableObject {
         engine.onCaptured = { [weak self] m in self?.captured(m) }
         engine.onShutterFired = { [weak self] in self?.shutterFired() }
         engine.onLookFromControl = { [weak self] i in self?.selectLook(i, animated: true, sound: false) }
+        // build 19: an occasion camera brings its own look
+        NotificationCenter.default.addObserver(forName: ThemeStore.occasionLook, object: nil, queue: .main) { [weak self] n in
+            guard let id = n.object as? String, LookLibrary.shared.looks.contains(where: { $0.id == id }) else { return }
+            self?.selectLook(id: id, animated: true, sound: false)
+        }
 
         lookRotor.onStep = { [weak self] i, k in
             f.play(.knob, intensity: k)

@@ -107,7 +107,9 @@ struct CameraTheme: Codable, Equatable, Identifiable {
                             buttons: RGB(0.553, 0.722, 0.902), dial: cream, flash: RGB(0.553, 0.722, 0.902), shutter: cream,
                             lens: RGB(0.553, 0.722, 0.902))
     /// Build 14: the 12 mood camera bodies (owner approved the preview sheet), then the classic colourways.
-    static let presets: [CameraTheme] = Mood.allCases.map { $0.theme } + classics
+    static let presets: [CameraTheme] = Mood.everyday.map { $0.theme } + classics + Mood.occasions.map { $0.theme }
+    /// Build 19: the occasion cameras (shown in their own "Occasions" group in the pickers).
+    var isOccasion: Bool { mood?.isOccasion ?? false }
     static let classics: [CameraTheme] = [
         coral,
         make("mint", "14", .pebble, body: RGB(0.55, 0.82, 0.71), trim: cream, bezel: RGB(0.975, 0.94, 0.87),
@@ -141,6 +143,7 @@ struct CameraTheme: Codable, Equatable, Identifiable {
 /// The camera's current colourway. Changes apply live (Customize previews) and are saved on commit.
 final class ThemeStore: ObservableObject {
     static let shared = ThemeStore()
+    static let occasionLook = Notification.Name("lahza.occasionLook")
 
     @Published private(set) var theme: CameraTheme
     /// Bumped on every change so the camera faceplate redraws.
@@ -187,12 +190,19 @@ final class ThemeStore: ObservableObject {
     }
 
     func commit(_ t: CameraTheme? = nil) {
+        let before = saved.mood
         if let t { preview(t) }
         // always redraw the camera on commit (the intro's pick must show on the camera screen)
         withAnimation(.easeInOut(duration: 0.45)) { revision &+= 1 }
         saved = theme
         if let d = try? JSONEncoder().encode(theme) { UserDefaults.standard.set(d, forKey: key) }
-        if self === ThemeStore.shared { Self.applyPack(theme) }
+        if self === ThemeStore.shared {
+            Self.applyPack(theme)
+            // build 19: switching to an occasion camera also picks its own photo look
+            if let look = theme.mood?.occasionLook, before != theme.mood {
+                NotificationCenter.default.post(name: ThemeStore.occasionLook, object: look)
+            }
+        }
     }
 
     func revert() { preview(saved) }
@@ -213,15 +223,33 @@ func hexRGB(_ h: UInt32) -> RGB { RGB(Double((h >> 16) & 0xFF) / 255, Double((h 
 /// Every decoration is a static vector layer (no per-frame work).
 enum Mood: String, CaseIterable, Codable, Identifiable {
     case funny, love, rage, luxury, royal, horror, party, nostalgia, chill, mystery, sad, energy
+    /// Build 19: occasion cameras (after the classic colourways in the pickers, numbered from 20).
+    case christmas, halloween
     var id: String { rawValue }
 
-    var number: String { String(format: "%02d", (Mood.allCases.firstIndex(of: self) ?? 0) + 1) }
+    static let occasions: [Mood] = [.christmas, .halloween]
+    static let everyday: [Mood] = allCases.filter { !$0.isOccasion }
+    var isOccasion: Bool { Mood.occasions.contains(self) }
+
+    var number: String {
+        if let k = Mood.occasions.firstIndex(of: self) { return String(format: "%02d", 20 + k) }
+        return String(format: "%02d", (Mood.everyday.firstIndex(of: self) ?? 0) + 1)
+    }
+
+    /// Build 19: an occasion camera brings its own photo look (selected with the camera).
+    var occasionLook: String? {
+        switch self {
+        case .christmas: return "fireside"
+        case .halloween: return "pumpkin_night"
+        default: return nil
+        }
+    }
 
     /// Room above the flash for a topper, in body widths.
     var topper: CGFloat { self == .royal ? 0.075 : 0 }
 
     /// Dark backdrop moods get light ink on the screen around the camera.
-    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery].contains(self) }
+    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween].contains(self) }
 
     var backdrop: (top: RGB, bottom: RGB) {
         switch self {
@@ -237,6 +265,8 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .mystery: return (hexRGB(0x221C36), hexRGB(0x0E0C18))
         case .sad: return (hexRGB(0xEEF2F6), hexRGB(0xD3DCE6))
         case .energy: return (hexRGB(0xF7FFE2), hexRGB(0xE2F7A8))
+        case .christmas: return (hexRGB(0x1B3A2B), hexRGB(0x0C1D15))
+        case .halloween: return (hexRGB(0x2B1838), hexRGB(0x120A18))
         }
     }
 
@@ -262,6 +292,10 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .mystery: return t(.classic, body: 0x2E2646, trim: 0x6E5FA8, bezel: 0x1A1628, buttons: 0x6E5FA8, dial: 0x6E5FA8, flash: 0x6E5FA8, shutter: 0xB6A8F0, lens: 0x6E5FA8)
         case .sad: return t(.classic, body: 0x8FA3B8, trim: 0xE3EAF1, bezel: 0x4E6378, buttons: 0xC7D3DF, dial: 0xC7D3DF, flash: 0xE3EAF1, shutter: 0xE3EAF1, lens: 0xC7D3DF)
         case .energy: return t(.block, body: 0xC6F432, trim: 0x111111, bezel: 0x111111, buttons: 0x111111, dial: 0x111111, flash: 0x111111, shutter: 0xFF4D2E, lens: 0x111111)
+        // build 19: cranberry body, snow-cream trim, pine bezel, warm gold controls
+        case .christmas: return t(.pebble, body: 0xB3232F, trim: 0xF6F0E4, bezel: 0x1E5A3A, buttons: 0xE2B24E, dial: 0xF6F0E4, flash: 0x1E5A3A, shutter: 0xE2B24E, lens: 0xE2B24E)
+        // build 19: pumpkin body, licorice trim, dusk-purple bezel, slime-green buttons
+        case .halloween: return t(.block, body: 0xEE7A1E, trim: 0x1C1420, bezel: 0x4A2868, buttons: 0x8FD14F, dial: 0x1C1420, flash: 0x4A2868, shutter: 0xEE7A1E, lens: 0x4A2868)
         }
     }
 }

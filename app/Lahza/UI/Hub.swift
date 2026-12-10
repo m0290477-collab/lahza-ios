@@ -736,6 +736,17 @@ struct CustomizeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(CameraTheme.presets) { t in
+                            if t.isOccasion && t.id == CameraTheme.presets.first(where: { $0.isOccasion })?.id {
+                                // build 19: the occasion cameras get their own group in the strip
+                                VStack(spacing: 2) {
+                                    Image(systemName: "sparkles").font(.system(size: 14, weight: .heavy))
+                                    Text(verbatim: L("picker.occasions")).font(Clay.font(11, .heavy)).fixedSize()
+                                }
+                                .foregroundStyle(Clay.ink)
+                                .padding(.horizontal, 8).frame(height: 62)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.08)))
+                                .accessibilityIdentifier("customize.occasions")
+                            }
                             Button { apply(t, sweep: true) } label: {
                                 ThemeCard(theme: t, selected: working.id == t.id).scaleEffect(0.72).frame(width: 80, height: 62)
                             }
@@ -910,8 +921,14 @@ struct MoodBodiesPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             PanelTitle(key: "styles.moods")
             Text(verbatim: L("styles.moods.s")).font(.system(size: 14)).foregroundStyle(Warm.inkSoft)
+            ForEach([false, true], id: \.self) { occ in
+            if occ {
+                // build 19: the occasion cameras in their own group
+                Text(verbatim: L("picker.occasions")).font(Clay.font(17, .heavy)).foregroundStyle(Warm.ink).padding(.top, 6)
+                    .accessibilityIdentifier("styles.occasions")
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                ForEach(CameraTheme.presets) { t in
+                ForEach(CameraTheme.presets.filter { $0.isOccasion == occ }) { t in
                     let selected = theme.theme.id == t.id || (theme.theme.mood != nil && theme.theme.mood == t.mood && !theme.theme.isPreset)
                     Button {
                         Feedback.shared.play(selected ? .toggle : .theme)
@@ -945,6 +962,7 @@ struct MoodBodiesPanel: View {
                     .accessibilityValue(selected ? "selected" : "")
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 }
+            }
             }
         }
     }

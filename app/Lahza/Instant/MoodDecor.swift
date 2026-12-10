@@ -169,6 +169,34 @@ struct MoodBase: View {
                 let c = pt(), s = g.s(r.range(0.05, 0.08))
                 ctx.fill(BoltShape().path(in: CGRect(x: c.x - s * 0.3, y: c.y - s / 2, width: s * 0.6, height: s)), with: .color(Color.black.opacity(0.16)))
             }
+        case .christmas:
+            // falling snowflakes (six-armed, original) over the cranberry body
+            for _ in 0..<34 {
+                let c = pt(), R = g.s(r.range(0.012, 0.026))
+                var p = Path()
+                for k in 0..<6 {
+                    let a = Double(k) * .pi / 3
+                    let e = CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a))
+                    p.move(to: c); p.addLine(to: e)
+                    let m = CGPoint(x: c.x + R * 0.6 * cos(a), y: c.y + R * 0.6 * sin(a))
+                    p.move(to: m); p.addLine(to: CGPoint(x: m.x + R * 0.3 * cos(a + 0.8), y: m.y + R * 0.3 * sin(a + 0.8)))
+                    p.move(to: m); p.addLine(to: CGPoint(x: m.x + R * 0.3 * cos(a - 0.8), y: m.y + R * 0.3 * sin(a - 0.8)))
+                }
+                ctx.stroke(p, with: .color(.white.opacity(r.range(0.28, 0.5))), style: StrokeStyle(lineWidth: max(0.7, g.s(0.0035)), lineCap: .round))
+            }
+        case .halloween:
+            // pumpkin ribs: soft darker bands running down the body
+            for k in 0..<9 {
+                let x = b.minX + b.width * (CGFloat(k) + 0.5) / 9
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: b.minY))
+                p.addQuadCurve(to: CGPoint(x: x, y: b.maxY), control: CGPoint(x: x + (x - b.midX) * 0.12, y: b.midY))
+                ctx.stroke(p, with: .color(Color(red: 0.55, green: 0.22, blue: 0.02).opacity(0.22)), lineWidth: g.s(0.014))
+            }
+            for _ in 0..<12 {
+                let c = pt(), s = g.s(r.range(0.03, 0.045))
+                ctx.fill(BatShape().path(in: CGRect(x: c.x - s, y: c.y - s * 0.4, width: s * 2, height: s * 0.8)), with: .color(Color(red: 0.11, green: 0.08, blue: 0.13).opacity(0.28)))
+            }
         }
     }
 }
@@ -284,6 +312,26 @@ struct MoodTop: View {
             BoltShape().fill(Color(red: 1, green: 0.92, blue: 0.24)).overlay(BoltShape().stroke(Color.black, lineWidth: 1.2))
                 .frame(width: g.s(0.045), height: g.s(0.08)).rotationEffect(.degrees(-14))
                 .position(x: g.p(0.16, 0).x, y: top - g.s(0.035))
+        case .christmas:
+            // a soft snow cap along the top edge (left of the flash), holly in the gutters, a bauble on the strap side
+            SnowCap().fill(LinearGradient(colors: [Color.white, Color(red: 0.9, green: 0.94, blue: 0.98)], startPoint: .top, endPoint: .bottom))
+                .overlay(SnowCap().stroke(Color(red: 0.78, green: 0.84, blue: 0.9), lineWidth: 0.8))
+                .shadow(color: Color.black.opacity(0.18), radius: 1.5, y: 1.5)
+                .frame(width: g.s(0.56), height: g.s(0.07))
+                .position(x: g.p(0.33, 0).x, y: top + g.s(0.012))
+            Holly(d: g.s(0.075)).position(g.leftPin)
+            Holly(d: g.s(0.07)).position(g.rightPin)
+            Bauble(d: g.s(0.06), color: t.color(.buttons)).position(x: g.p(0.08, 0).x, y: top - g.s(0.03))
+        case .halloween:
+            // a pumpkin stem on top, a spider hanging from its thread, bats in the gutters
+            StemShape().fill(LinearGradient(colors: [Color(red: 0.42, green: 0.55, blue: 0.2), Color(red: 0.25, green: 0.34, blue: 0.12)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: g.s(0.05), height: g.s(0.07))
+                .position(x: g.p(0.2, 0).x, y: top - g.s(0.028))
+            Rectangle().fill(Color.white.opacity(0.55)).frame(width: 0.8, height: g.s(0.09))
+                .position(x: g.p(0.33, 0).x, y: top + g.s(0.045))
+            Spider(d: g.s(0.045)).position(x: g.p(0.33, 0).x, y: top + g.s(0.1))
+            BatShape().fill(Color(red: 0.11, green: 0.08, blue: 0.13)).frame(width: g.s(0.08), height: g.s(0.035)).position(g.leftPin)
+            BatShape().fill(Color(red: 0.11, green: 0.08, blue: 0.13)).frame(width: g.s(0.07), height: g.s(0.03)).position(g.rightPin)
         }
     }
 }
@@ -297,7 +345,7 @@ struct MoodCap: View {
     let cap: CGFloat
     let u: CGFloat
 
-    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny }
+    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny || m == .halloween || m == .christmas }
 
     var body: some View {
         let c = t.rgb(.shutter)
@@ -317,6 +365,30 @@ struct MoodCap: View {
                 Diamond().stroke(Color.white.opacity(0.5), lineWidth: 1).frame(width: cap * 0.46, height: cap * 0.6)
             }
             .frame(width: cap * 1.02, height: cap * 1.02)
+        case .halloween:
+            // a carved pumpkin cap: ribs, triangle eyes, a toothy grin, a warm glow inside
+            ZStack {
+                Circle().fill(RadialGradient(colors: [c.tone(0.35).color, c.color, c.tone(-0.3).color], center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                ForEach(0..<4, id: \.self) { k in
+                    Ellipse().stroke(c.tone(-0.35).color.opacity(0.5), lineWidth: 1.2 * u)
+                        .frame(width: cap * (0.25 + 0.22 * CGFloat(k)), height: cap * 0.96)
+                }
+                Triangle().fill(Color(red: 1, green: 0.85, blue: 0.3)).frame(width: cap * 0.2, height: cap * 0.17).offset(x: -cap * 0.17, y: -cap * 0.1)
+                Triangle().fill(Color(red: 1, green: 0.85, blue: 0.3)).frame(width: cap * 0.2, height: cap * 0.17).offset(x: cap * 0.17, y: -cap * 0.1)
+                GrinShape().fill(Color(red: 1, green: 0.8, blue: 0.25)).frame(width: cap * 0.5, height: cap * 0.18).offset(y: cap * 0.19)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .christmas:
+            // a glass bauble cap with a gold band and a snow sparkle
+            ZStack {
+                Circle().fill(RadialGradient(colors: [c.tone(0.5).color, c.color, c.tone(-0.35).color], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                Rectangle().fill(Color(red: 0.12, green: 0.36, blue: 0.24).opacity(0.85)).frame(width: cap, height: cap * 0.14)
+                StarShape(points: 6, inner: 0.35).fill(Color.white.opacity(0.9)).frame(width: cap * 0.22, height: cap * 0.22).offset(x: -cap * 0.2, y: -cap * 0.22)
+                Circle().strokeBorder(c.tone(-0.4).color, lineWidth: 1.5 * u)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
         default:
             // funny: a white cap with a googly face
             ZStack {
@@ -613,7 +685,169 @@ struct MoodGlyph: View {
             case .mystery: QMark(size: d * 0.9)
             case .sad: CloudBadge(w: d)
             case .energy: BoltShape().fill(Color(red: 1, green: 0.92, blue: 0.24)).overlay(BoltShape().stroke(Color.black, lineWidth: 1))
+            case .christmas: Holly(d: d)
+            case .halloween: JackGlyph(d: d)
             }
+        }
+        .frame(width: d, height: d)
+    }
+}
+
+
+// MARK: - occasion parts (build 19, original drawings)
+
+/// A soft lumpy snow cap that sits on the top edge.
+struct SnowCap: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.maxY))
+        let bumps = 7
+        let w = r.width / CGFloat(bumps)
+        p.addLine(to: CGPoint(x: r.minX, y: r.midY))
+        for k in 0..<bumps {
+            let x0 = r.minX + CGFloat(k) * w
+            let hk: CGFloat = [0.0, 0.25, 0.1, 0.3, 0.05, 0.2, 0.12][k % 7]
+            p.addQuadCurve(to: CGPoint(x: x0 + w, y: r.midY), control: CGPoint(x: x0 + w / 2, y: r.minY + r.height * hk - r.height * 0.1))
+        }
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        // drips of snow under the edge
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY), control: CGPoint(x: r.midX, y: r.maxY + r.height * 0.25))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Two holly leaves and three berries.
+struct Holly: View {
+    let d: CGFloat
+    var body: some View {
+        let leaf = Color(red: 0.13, green: 0.47, blue: 0.27)
+        ZStack {
+            HollyLeaf().fill(leaf).overlay(HollyLeaf().stroke(Color(red: 0.07, green: 0.3, blue: 0.16), lineWidth: 0.8))
+                .frame(width: d * 0.62, height: d * 0.32).rotationEffect(.degrees(-28)).offset(x: -d * 0.2, y: d * 0.05)
+            HollyLeaf().fill(leaf).overlay(HollyLeaf().stroke(Color(red: 0.07, green: 0.3, blue: 0.16), lineWidth: 0.8))
+                .frame(width: d * 0.62, height: d * 0.32).rotationEffect(.degrees(28)).offset(x: d * 0.2, y: d * 0.05)
+            ForEach(0..<3, id: \.self) { k in
+                Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.45, blue: 0.42), Color(red: 0.78, green: 0.08, blue: 0.12)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: d * 0.12))
+                    .frame(width: d * 0.2, height: d * 0.2)
+                    .offset(x: CGFloat(k - 1) * d * 0.12, y: k == 1 ? -d * 0.12 : -d * 0.02)
+            }
+        }
+        .frame(width: d, height: d)
+    }
+}
+
+struct HollyLeaf: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.midY))
+        let n = 4
+        for k in 0..<n {
+            let x = r.minX + r.width * CGFloat(k + 1) / CGFloat(n)
+            p.addQuadCurve(to: CGPoint(x: x, y: k == n - 1 ? r.midY : r.minY + r.height * 0.12), control: CGPoint(x: x - r.width / CGFloat(n) * 0.5, y: r.minY + r.height * 0.32))
+        }
+        for k in (0..<n).reversed() {
+            let x = r.minX + r.width * CGFloat(k) / CGFloat(n)
+            p.addQuadCurve(to: CGPoint(x: x, y: k == 0 ? r.midY : r.maxY - r.height * 0.12), control: CGPoint(x: x + r.width / CGFloat(n) * 0.5, y: r.maxY - r.height * 0.32))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct Bauble: View {
+    let d: CGFloat
+    let color: Color
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: d * 0.04).fill(Color(red: 0.85, green: 0.7, blue: 0.35)).frame(width: d * 0.26, height: d * 0.16).offset(y: -d * 0.5)
+            Circle().fill(RadialGradient(colors: [Color.white.opacity(0.9), color, color.opacity(0.75)], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 0, endRadius: d * 0.6))
+                .frame(width: d, height: d)
+        }
+        .frame(width: d, height: d * 1.2)
+    }
+}
+
+struct BatShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = r.width, h = r.height
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * w, y: r.minY + y * h) }
+        p.move(to: q(0.5, 0.25))
+        p.addLine(to: q(0.46, 0.05)); p.addLine(to: q(0.43, 0.3))
+        p.addQuadCurve(to: q(0.0, 0.2), control: q(0.2, 0.05))
+        p.addQuadCurve(to: q(0.12, 0.62), control: q(0.1, 0.45))
+        p.addQuadCurve(to: q(0.26, 0.58), control: q(0.2, 0.5))
+        p.addQuadCurve(to: q(0.38, 0.7), control: q(0.33, 0.58))
+        p.addQuadCurve(to: q(0.5, 1.0), control: q(0.45, 0.78))
+        p.addQuadCurve(to: q(0.62, 0.7), control: q(0.55, 0.78))
+        p.addQuadCurve(to: q(0.74, 0.58), control: q(0.67, 0.58))
+        p.addQuadCurve(to: q(0.88, 0.62), control: q(0.8, 0.5))
+        p.addQuadCurve(to: q(1.0, 0.2), control: q(0.9, 0.45))
+        p.addQuadCurve(to: q(0.57, 0.3), control: q(0.8, 0.05))
+        p.addLine(to: q(0.54, 0.05))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct StemShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + r.width * 0.2, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.55, y: r.minY), control: CGPoint(x: r.minX + r.width * 0.1, y: r.midY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.12))
+        p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.8, y: r.maxY), control: CGPoint(x: r.minX + r.width * 0.55, y: r.midY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct GrinShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        // zig-zag teeth along the top, smooth curve below
+        let n = 5
+        for k in 0..<n {
+            let x0 = r.minX + r.width * CGFloat(k) / CGFloat(n)
+            p.addLine(to: CGPoint(x: x0 + r.width / CGFloat(n) / 2, y: r.minY + r.height * 0.35))
+            p.addLine(to: CGPoint(x: x0 + r.width / CGFloat(n), y: r.minY))
+        }
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.minY), control: CGPoint(x: r.midX, y: r.maxY * 1.5 - r.minY * 0.5))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct Spider: View {
+    let d: CGFloat
+    var body: some View {
+        let ink = Color(red: 0.1, green: 0.07, blue: 0.12)
+        ZStack {
+            ForEach(0..<4, id: \.self) { k in
+                let a = Double(k) * 22 - 33
+                Capsule().fill(ink).frame(width: d * 1.15, height: max(0.8, d * 0.06)).rotationEffect(.degrees(a))
+            }
+            Circle().fill(ink).frame(width: d * 0.5, height: d * 0.5).offset(y: d * 0.08)
+            Circle().fill(ink).frame(width: d * 0.32, height: d * 0.32).offset(y: -d * 0.2)
+            Circle().fill(Color.red.opacity(0.9)).frame(width: d * 0.07, height: d * 0.07).offset(x: -d * 0.06, y: -d * 0.22)
+            Circle().fill(Color.red.opacity(0.9)).frame(width: d * 0.07, height: d * 0.07).offset(x: d * 0.06, y: -d * 0.22)
+        }
+        .frame(width: d * 1.2, height: d)
+    }
+}
+
+/// Jack-o'-lantern emblem for the picker cards.
+struct JackGlyph: View {
+    let d: CGFloat
+    var body: some View {
+        ZStack {
+            Ellipse().fill(Color(red: 0.95, green: 0.5, blue: 0.1)).frame(width: d, height: d * 0.84)
+            Triangle().fill(Color(red: 0.2, green: 0.1, blue: 0.05)).frame(width: d * 0.2, height: d * 0.17).offset(x: -d * 0.17, y: -d * 0.08)
+            Triangle().fill(Color(red: 0.2, green: 0.1, blue: 0.05)).frame(width: d * 0.2, height: d * 0.17).offset(x: d * 0.17, y: -d * 0.08)
+            GrinShape().fill(Color(red: 0.2, green: 0.1, blue: 0.05)).frame(width: d * 0.5, height: d * 0.16).offset(y: d * 0.16)
+            StemShape().fill(Color(red: 0.35, green: 0.5, blue: 0.18)).frame(width: d * 0.18, height: d * 0.2).offset(y: -d * 0.46)
         }
         .frame(width: d, height: d)
     }

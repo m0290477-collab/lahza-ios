@@ -828,6 +828,8 @@ enum LookTint {
         case "palm_grove": return Color(red: 0.42, green: 0.65, blue: 0.40)
         case "basra_haze": return Color(red: 0.72, green: 0.70, blue: 0.86)
         case "natural": return Color(red: 0.94, green: 0.90, blue: 0.80)
+        case "fireside": return Color(red: 0.80, green: 0.25, blue: 0.22)
+        case "pumpkin_night": return Color(red: 0.96, green: 0.52, blue: 0.14)
         default: return Color(red: 0.80, green: 0.62, blue: 0.85)
         }
     }
@@ -842,6 +844,8 @@ enum LookTint {
         case "souq_brass": return "flame"
         case "palm_grove": return "leaf"
         case "basra_haze": return "cloud.sun"
+        case "fireside": return "snowflake"
+        case "pumpkin_night": return "moon.haze"
         default: return "sparkles"
         }
     }

@@ -27,6 +27,9 @@ final class LookLibrary {
         Look(id: "souq_brass", code: "06"),
         Look(id: "palm_grove", code: "07"),
         Look(id: "basra_haze", code: "08"),
+        // build 19: the occasion cameras' own looks
+        Look(id: "fireside", code: "09"),
+        Look(id: "pumpkin_night", code: "10"),
     ]
 
     private var cache: [String: Data] = [:]

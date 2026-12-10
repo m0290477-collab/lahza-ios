@@ -154,10 +154,14 @@
 "look.custom.note" = "Imported from your .cube file.";
 "look.desert_gold" = "Desert Gold";
 "look.desert_gold.note" = "Sun-baked gold, soft lifted shadows.";
+"look.fireside" = "Fireside";
+"look.fireside.note" = "Candle-warm skin, deep pine greens, berry reds.";
 "look.natural" = "Natural";
 "look.natural.note" = "True colour, gentle film curve.";
 "look.palm_grove" = "Palm Grove";
 "look.palm_grove.note" = "Lush palm greens, soft warm light.";
+"look.pumpkin_night" = "Pumpkin Night";
+"look.pumpkin_night.note" = "Teal-violet dusk shadows, glowing orange lights.";
 "look.silver60" = "60s Silver";
 "look.silver60.note" = "Black and white with a red-filter punch.";
 "look.souq_brass" = "Souq Brass";
@@ -197,6 +201,7 @@
 "perm.denied.s" = "Turn on Camera for Lahza in Settings to start shooting.";
 "perm.denied.t" = "Camera access is off";
 "perm.open" = "Open Settings";
+"picker.occasions" = "Occasions";
 "print.developing" = "Developing";
 "print.ready" = "Ready";
 "ring.exposure" = "EXPOSURE";
@@ -269,10 +274,12 @@
 "theme.berry" = "Berry";
 "theme.black" = "Classic Black";
 "theme.chill" = "Chill";
+"theme.christmas" = "Christmas";
 "theme.coral" = "Coral";
 "theme.custom" = "Your colours";
 "theme.energy" = "Energy";
 "theme.funny" = "Funny";
+"theme.halloween" = "Halloween";
 "theme.horror" = "Horror";
 "theme.lilac" = "Lilac";
 "theme.love" = "Love";
