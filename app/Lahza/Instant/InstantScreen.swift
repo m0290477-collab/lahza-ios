@@ -573,7 +573,7 @@ struct RecLamp: View {
             .frame(width: 10 * u, height: 10 * u)
             .shadow(color: on ? Clay.rec : .clear, radius: pulse ? 7 : 2)
             .onChange(of: on) { _, v in
-                if v { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } else { pulse = false }
+                if v { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } else { withAnimation(.linear(duration: 0)) { pulse = false } }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("led.rec")
@@ -647,7 +647,7 @@ struct ShutterButton: View {
                 model.releaseShutter(fire: inside)
             })
         .onChange(of: engine.isRecording) { _, r in
-            if r { withAnimation(.easeInOut(duration: 0.55).repeatForever()) { recPulse = true } } else { recPulse = false }
+            if r { withAnimation(.easeInOut(duration: 0.55).repeatForever()) { recPulse = true } } else { withAnimation(.linear(duration: 0)) { recPulse = false } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("btn.shutter")

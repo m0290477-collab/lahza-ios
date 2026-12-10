@@ -7,6 +7,13 @@ import UIKit
 /// Nothing else runs meanwhile (the camera screen is not mounted). Then "Choose your camera" (dark, no
 /// countdown, the assembled camera preselected), "This one" confirms.
 struct IntroView: View {
+    var body: some View {
+        // a build without the rendered videos keeps the build-14 animated intro instead of skipping it
+        if VideoIntroDirector.available.isEmpty { IntroViewLive() } else { IntroVideoView() }
+    }
+}
+
+struct IntroVideoView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var director = VideoIntroDirector()
 

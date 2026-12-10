@@ -126,6 +126,8 @@ extension CameraEngine {
         readoutTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.pollReadout()
         }
+        // let iOS batch this wake-up with others (fewer CPU wake-ups, less heat)
+        readoutTimer?.tolerance = 0.06
     }
 
     /// Reads the live device values on the session queue (where the device is swapped on lens changes),

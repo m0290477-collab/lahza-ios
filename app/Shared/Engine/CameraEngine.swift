@@ -243,11 +243,15 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     private func startSession() {
-        let options = discoverLenses()
-        lenses = options
+        // build 15 (speed): the lens list is found once; returning from the background or a cover reuses it,
+        // so the main thread does not rebuild a discovery session on every resume.
+        if lenses.isEmpty {
+            lenses = discoverLenses()
+            macroSupported = Self.detectMacro()
+        }
+        let options = lenses
         if lensIndex >= options.count { lensIndex = options.firstIndex(where: { $0.id == "w" }) ?? 0 }
         if let first = options.firstIndex(where: { $0.id == "w" }), !configured { lensIndex = first }
-        macroSupported = Self.detectMacro()
         let lens = currentLens
         let opts = configOptions()
         beginSwitch(flip: false)
