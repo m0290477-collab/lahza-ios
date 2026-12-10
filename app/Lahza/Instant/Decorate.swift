@@ -438,13 +438,13 @@ struct DecorateView: View {
         .simultaneousGesture(MagnifyGesture()
             .onChanged { v in pinch = v.magnification }
             .onEnded { v in
-                update(selected) { $0.scale = max(0.35, min(5, $0.scale * v.magnification)) }
+                update(selected) { $0.scale = max(0.35, min(5, $0.scale * v.magnification)); $0.pos = Self.clamped($0.pos, $0) }
                 pinch = 1
             })
         .simultaneousGesture(RotateGesture()
             .onChanged { v in twist = v.rotation.degrees }
             .onEnded { v in
-                update(selected) { $0.angle += v.rotation.degrees }
+                update(selected) { $0.angle += v.rotation.degrees; $0.pos = Self.clamped($0.pos, $0) }
                 twist = 0
             })
         .accessibilityElement(children: .contain)
@@ -494,8 +494,8 @@ struct DecorateView: View {
                     if dragFrom == nil { dragFrom = st.pos; selected = st.id }
                     guard let from = dragFrom else { return }
                     update(st.id) {
-                        $0.pos = CGPoint(x: min(1, max(0, from.x + v.translation.width / size.width)),
-                                         y: min(1, max(0, from.y + v.translation.height / size.height)))
+                        $0.pos = Self.clamped(CGPoint(x: from.x + v.translation.width / size.width,
+                                                      y: from.y + v.translation.height / size.height), $0)
                     }
                 }
                 .onEnded { _ in dragFrom = nil })
@@ -564,8 +564,21 @@ struct DecorateView: View {
         // new stickers land near the middle, fanned out a little so they don't stack exactly
         let jitter = CGFloat(n % 5) * 0.06 - 0.12
         let s = PlacedSticker(kind: k, pos: CGPoint(x: 0.5 + jitter, y: 0.42 + jitter * 0.6), scale: 1.2, angle: Double((n % 3) - 1) * 6)
-        stickers.append(s)
-        selected = s.id
+        var placed = s
+        placed.pos = Self.clamped(s.pos, s)
+        stickers.append(placed)
+        selected = placed.id
+    }
+
+    /// Keeps the whole sticker (its turned bounding box) inside the print: positions are fractions of the
+    /// print, a sticker is 0.2 of the print width times its scale.
+    static func clamped(_ p: CGPoint, _ st: PlacedSticker) -> CGPoint {
+        let a = abs(st.angle) * .pi / 180
+        let k = abs(cos(a)) + abs(sin(a))
+        let hx = 0.1 * st.scale * CGFloat(k) * 1.04
+        let hy = hx / PrintGeo.heightK
+        func c(_ v: CGFloat, _ h: CGFloat) -> CGFloat { h >= 0.5 ? 0.5 : min(1 - h, max(h, v)) }
+        return CGPoint(x: c(p.x, hx), y: c(p.y, hy))
     }
 
     private func update(_ id: UUID?, _ f: (inout PlacedSticker) -> Void) {
@@ -586,7 +599,8 @@ struct DecorateView: View {
         selected = nil
         let w: CGFloat = 1000
         let size = PrintGeo.size(w)
-        let list = stickers
+        // every sticker whole inside the print (build 10: stickers dragged to an edge were cut off)
+        let list = stickers.map { st -> PlacedSticker in var c = st; c.pos = Self.clamped(st.pos, st); return c }
         let flat = ZStack {
             RollPrint(item: item, image: img, width: w)
             ForEach(list) { st in

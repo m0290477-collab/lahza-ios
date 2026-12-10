@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import CoreHaptics
 import QuartzCore
 import UIKit
@@ -160,6 +161,7 @@ final class Feedback {
         if let last = lastPlay[f], now - last < (f == .leverRatchet || f == .counterTick ? 0.012 : 0.018) { return }
         lastPlay[f] = now
         onPlay?(f)
+        if LaunchArgs.uiTesting { FeelProbe.shared.note("\(f)") }
         if hapticsOn { haptic(f, intensity: intensity) }
         if soundsOn && !muted { sound(f, volume: 0.35 + 0.65 * intensity) }
     }
@@ -295,5 +297,17 @@ final class Feedback {
         n.volume = volume
         n.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
         n.play()
+    }
+}
+
+
+/// UI tests only: counts every sound/haptic played, so a test can check that a control has its feel hook.
+final class FeelProbe: ObservableObject {
+    static let shared = FeelProbe()
+    @Published private(set) var count = 0
+    @Published private(set) var last = ""
+    func note(_ name: String) {
+        let apply = { self.count += 1; self.last = name }
+        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
 }

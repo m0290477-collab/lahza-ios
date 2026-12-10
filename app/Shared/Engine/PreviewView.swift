@@ -28,9 +28,17 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         return longSide
     }
 
+    private var frozen = false
+
+    /// Frozen: new frames are ignored and the last one stays on the glass (camera switches, restarts).
+    func setFrozen(_ f: Bool) {
+        lock.lock(); frozen = f; lock.unlock()
+    }
+
     /// Newest frame (any thread).
     func push(_ image: CIImage) {
         lock.lock()
+        if frozen { lock.unlock(); return }
         latest = image
         let schedule = !pending
         pending = true

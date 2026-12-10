@@ -43,6 +43,9 @@ struct RootView: View {
                     .zIndex(3)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if LaunchArgs.uiTesting { FeelProbeView() }
+        }
         .statusBarHidden(true)
         .onAppear(perform: launch)
         .onChange(of: phase) { _, p in
@@ -116,5 +119,26 @@ struct RootView: View {
             default: break
             }
         }
+    }
+}
+
+
+/// UI tests only: exposes the sound/haptic counter as an accessibility value ("count last").
+struct FeelProbeView: View {
+    @ObservedObject var probe = FeelProbe.shared
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityIdentifier("qa.feel")
+            .accessibilityLabel("feel")
+            .accessibilityValue("\(probe.count) \(probe.last)")
+            .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// UI tests: the sound/haptic counter on full-screen covers and sheets too.
+    func qaProbe() -> some View {
+        overlay(alignment: .bottomTrailing) { if LaunchArgs.uiTesting { FeelProbeView() } }
     }
 }

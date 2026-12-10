@@ -224,6 +224,7 @@ struct PrintDetail: View {
         .fullScreenCover(isPresented: $decorating) {
             if let it = currentItem {
                 DecorateView(item: it) { decorating = false }
+                    .qaProbe()
                     .environmentObject(roll)
                     .environmentObject(settings)
                     .statusBarHidden(true)

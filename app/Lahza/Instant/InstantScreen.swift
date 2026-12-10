@@ -31,6 +31,7 @@ struct CameraScreen: View {
         }
         .sheet(isPresented: $model.showSettings) {
             SettingsHub()
+                .qaProbe()
                 .environmentObject(model)
                 .environmentObject(settings)
                 .environmentObject(model.engine)
@@ -43,6 +44,7 @@ struct CameraScreen: View {
         }
         .fullScreenCover(isPresented: $model.showRoll) {
             AlbumView()
+                .qaProbe()
                 .statusBarHidden(true)
                 .environmentObject(model)
                 .environmentObject(model.roll)
@@ -50,6 +52,7 @@ struct CameraScreen: View {
         }
         .fullScreenCover(isPresented: $model.showCustomize) {
             CustomizeView()
+                .qaProbe()
                 .statusBarHidden(true)
                 .environmentObject(model)
                 .environmentObject(theme)

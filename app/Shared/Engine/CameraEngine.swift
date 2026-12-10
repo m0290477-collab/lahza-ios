@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import CoreImage
+import SwiftUI
 import UIKit
 
 enum CaptureMode: String { case photo, video }
@@ -51,6 +52,10 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published var micDenied = false
     /// The phone is hot (thermal state serious or critical): preview at 24 fps, no zebra / peaking, no glass sheen.
     @Published var hot = false
+    /// A lens / camera switch (or a restart) is under way: the viewfinder shows the last good frame, blurred.
+    @Published var switching = false
+    /// The switch goes between the back and the front camera: the viewfinder flips over.
+    @Published var flipping = false
 
     // Settings pushed in from the UI
     var useHEIF = true
@@ -99,6 +104,13 @@ final class CameraEngine: NSObject, ObservableObject {
     var frontNeedsSoftMirror = false
     /// Data queue: degrees (clockwise) the frames still need to stand upright on the portrait screen.
     var softRotation = 0
+    /// Data queue: frames are dropped while the session is being reconfigured, then `skipFrames` more, so no
+    /// frame of the new camera is shown before its rotation and mirroring are set.
+    private var gateFrames = false
+    private var skipFrames = 0
+    private var awaitingFirstFrame = false
+    private var wrongShapeRun = 0
+    private var switchToken = 0
     private var frameCount = 0
 
     override init() {
@@ -216,6 +228,7 @@ final class CameraEngine: NSObject, ObservableObject {
 
     func stop() {
         if isDemo { demo?.stop(); demo = nil; return }
+        renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
         sessionQueue.async {
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.running = false }
@@ -231,6 +244,7 @@ final class CameraEngine: NSObject, ObservableObject {
         macroSupported = Self.detectMacro()
         let lens = currentLens
         let opts = configOptions()
+        beginSwitch(flip: false)
         sessionQueue.async {
             if let l = lens { self.configure(lens: l, opts: opts) }
             self.configured = true
@@ -310,6 +324,7 @@ final class CameraEngine: NSObject, ObservableObject {
 
     func selectLens(_ index: Int) {
         guard lenses.indices.contains(index), !isRecording else { return }
+        if !isDemo { beginSwitch(flip: lenses[index].position != (currentLens?.position ?? lenses[index].position)) }
         lensIndex = index
         if macroOn { macroOn = false }
         reconfigure()
@@ -335,6 +350,31 @@ final class CameraEngine: NSObject, ObservableObject {
     func setRaw(_ on: Bool) {
         rawEnabled = on && rawSupported
         if !isDemo { reconfigure() }
+    }
+
+    /// Main thread: freeze the viewfinder on its last frame and cover the switch until the first upright frame
+    /// of the new camera arrives (or 1.6 s at most).
+    func beginSwitch(flip: Bool) {
+        renderer.setFrozen(true)
+        switchToken &+= 1
+        let tok = switchToken
+        withAnimation(.easeIn(duration: 0.16)) {
+            flipping = flip
+            switching = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            guard let self, self.switchToken == tok, self.switching else { return }
+            self.renderer.setFrozen(false)
+            self.endSwitch()
+        }
+    }
+
+    func endSwitch() {
+        guard switching else { return }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            switching = false
+            flipping = false
+        }
     }
 
     func reconfigure() {
@@ -378,6 +418,9 @@ final class CameraEngine: NSObject, ObservableObject {
         let pos: AVCaptureDevice.Position = macro ? .back : lens.position
         guard let dev = AVCaptureDevice.default(type, for: .video, position: pos),
               let input = try? AVCaptureDeviceInput(device: dev) else { return }
+        // no frame of the new camera reaches the screen until its rotation + mirroring are set (below)
+        dataQueue.sync { self.gateFrames = true }
+        renderer.setFrozen(true)
 
         session.beginConfiguration()
         let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
@@ -406,8 +449,8 @@ final class CameraEngine: NSObject, ObservableObject {
         }
         configureAudio(video: video)
         if device === dev { configureControls(device: dev) }
-        session.commitConfiguration()
 
+        // rotation + mirroring for the new camera, inside the same configuration, before frames flow
         if let c = videoOutput.connection(with: .video) {
             // mirror first, then rotate: the selfie preview reads like a mirror and stands upright
             var mirrored = false
@@ -421,10 +464,17 @@ final class CameraEngine: NSObject, ObservableObject {
             let front = pos == .front
             // whatever rotation the connection did not take is done in software
             let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
-            dataQueue.async {
+            dataQueue.sync {
                 self.frontNeedsSoftMirror = front && !mirrored
                 self.softRotation = (missing + 360) % 360
             }
+        }
+        session.commitConfiguration()
+        dataQueue.sync {
+            self.gateFrames = false
+            self.skipFrames = 2 // the first frames after a switch can be dark / still settling
+            self.awaitingFirstFrame = true
+            self.wrongShapeRun = 0
         }
         photoOutput.maxPhotoQualityPrioritization = .quality
         guard device === dev else { return } // input could not be added; keep the old state
@@ -531,13 +581,24 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             recorder?.appendAudio(sampleBuffer)
             return
         }
+        if gateFrames { return }
+        if skipFrames > 0 { skipFrames -= 1; return }
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         var img = CIImage(cvPixelBuffer: pb)
-        // The screen is always portrait. If a connection ignored the rotation (seen with the selfie camera:
-        // the face came out sideways), the buffer is still landscape: turn it upright here.
-        var turn = softRotation
-        if turn == 0, previewAngle == 90, img.extent.width > img.extent.height { turn = 90 }
+        // The screen is always portrait. Rotation still missing is read from this frame's own connection (no
+        // stale flag from the previous camera). If a connection ignored the rotation (seen with the selfie
+        // camera), the buffer is still landscape: turn it upright here.
+        let missing = (Int((previewAngle - connection.videoRotationAngle).rounded()) % 360 + 360) % 360
+        var turn = missing
+        if turn == 0, previewAngle == 90, img.extent.width > img.extent.height {
+            // a landscape frame right after a switch: drop a few rather than guess its rotation
+            wrongShapeRun += 1
+            if wrongShapeRun < 8 { return }
+            turn = 90
+        } else {
+            wrongShapeRun = 0
+        }
         if turn != 0 {
             img = img.oriented(turn == 90 ? .right : (turn == 180 ? .down : .left))
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
@@ -545,6 +606,12 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         if frontNeedsSoftMirror {
             img = img.oriented(.upMirrored)
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        }
+        if awaitingFirstFrame {
+            // the first upright frame of the new camera: show it and uncover the viewfinder
+            awaitingFirstFrame = false
+            renderer.setFrozen(false)
+            DispatchQueue.main.async { [weak self] in self?.endSwitch() }
         }
         handleFrame(img, time: time)
     }

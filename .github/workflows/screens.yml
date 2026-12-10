@@ -22,7 +22,7 @@ jobs:
   screens:
     if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 110
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,7 +151,7 @@ jobs:
           set +e
           mkdir -p out
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$UDID" -derivedDataPath build/dd \
-            -resultBundlePath out/tests.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 400 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            -skip-testing:LahzaUITests/QASweep -resultBundlePath out/tests.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 400 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
             test-without-building > /tmp/test.log 2>&1; echo "exit $?" | tee out/test_exit.txt
           grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing " /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
           cat out/test_summary.txt
@@ -209,6 +209,36 @@ jobs:
             xcrun simctl shutdown "$U"
           done
           cat out/sizes/layout.txt; ls out/sizes
+      - name: QA sweep (every control, SE + Pro Max, English + Arabic)
+        if: always() && steps.build.outcome == 'success' && inputs.tests != 'no'
+        continue-on-error: true
+        timeout-minutes: 75
+        run: |
+          set +e
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          mkdir -p out/qa
+          for tag in se promax; do
+            DT=$(xcrun simctl list devicetypes -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devicetypes']
+          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
+          c=[x['identifier'] for w in want for x in d if x['name']==w]
+          print(c[0] if c else '')")
+            [ -z "$DT" ] && { echo "no device type for $tag"; continue; }
+            U=$(xcrun simctl create "lz-qa-$tag" "$DT" "$RT") || continue
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+            xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
+              -resultBundlePath out/qa_$tag.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 1200 \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/QASweep \
+              test-without-building > /tmp/qa_$tag.log 2>&1; echo "$tag qa exit $?" | tee -a out/qa/summary.txt
+            grep -E "Test Case .*(passed|failed)|error:|QA issues|^\[(en|ar)\]" /tmp/qa_$tag.log | cut -c1-600 >> out/qa/summary.txt
+            mkdir -p out/qa/$tag
+            xcrun xcresulttool export attachments --path out/qa_$tag.xcresult --output-path out/qa/$tag > /dev/null 2>&1 || true
+            rm -rf out/qa_$tag.xcresult
+            find ~/Library/Logs/DiagnosticReports -iname "*Lahza*" -mmin -80 -exec cp {} out/qa/$tag/ \; 2>/dev/null || true
+            xcrun simctl shutdown "$U"
+          done
+          cat out/qa/summary.txt
       - name: Crash logs
         if: always()
         run: |

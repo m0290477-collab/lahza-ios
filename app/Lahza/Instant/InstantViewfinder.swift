@@ -42,6 +42,7 @@ struct ViewfinderWindow: View {
             .flattened(pad: 16 * u)
             ViewfinderView(u: u, lay: lay)
                 .frame(width: inner.width, height: inner.height)
+                .modifier(SwitchCover(switching: engine.switching, flipping: engine.flipping))
                 .clipShape(glass)
             if !engine.hot {
                 // the glass reflection: pre-rendered once (flattened); off when the phone is hot
@@ -429,5 +430,29 @@ struct PermissionOverlay: View {
         }
         .foregroundStyle(.white)
         .padding(24)
+    }
+}
+
+
+/// Covers a camera switch: the frozen last frame blurs, and between back and front the picture flips over
+/// (edge-on at the moment the camera changes), so no dark or wrongly turned frame is ever seen.
+struct SwitchCover: ViewModifier {
+    let switching: Bool
+    let flipping: Bool
+    @State private var angle: Double = 0
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: switching ? 14 : 0)
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .onChange(of: switching) { _, on in
+                if on && flipping {
+                    withAnimation(.easeIn(duration: 0.16)) { angle = 90 }
+                } else if !on && angle != 0 {
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { angle = -90 }
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { angle = 0 }
+                }
+            }
     }
 }
