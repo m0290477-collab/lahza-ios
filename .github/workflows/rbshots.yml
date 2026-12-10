@@ -18,7 +18,7 @@ jobs:
   shots:
     if: github.actor == 'm0290477-collab'
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,7 +56,7 @@ jobs:
             shoot() { local name=$1 scene=$2 wait=$3; shift 3
               xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
               xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@"
-              sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${tag}_${name}.png" > /dev/null 2>&1; }
+              sleep "$wait"; echo "shot ${tag}_${name}"; xcrun simctl io "$U" screenshot "out/shots/${tag}_${name}.png" > /dev/null 2>&1; }
             for th in sunny night; do
               shoot "${th}_before" none 9 -theme $th --drawnBody
               shoot "${th}_after" none 9 -theme $th
@@ -67,24 +67,6 @@ jobs:
             shoot coral_after none 8 -theme coral
           }
           run "$UDID" pro
-          for tag in se promax; do
-            DT=$(xcrun simctl list devicetypes -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devicetypes']
-          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
-          c=[x['identifier'] for w in want for x in d if x['name']==w]
-          print(c[0] if c else '')")
-            [ -z "$DT" ] && continue
-            U=$(xcrun simctl create "lz-$tag" "$DT" "$RT"); xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
-            xcrun simctl install "$U" "$APP"
-            xcrun simctl terminate "$U" "$BID" 2>/dev/null
-            for th in sunny night; do
-              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene none -theme $th
-              sleep 9; xcrun simctl io "$U" screenshot "out/shots/${tag}_${th}_after.png" > /dev/null 2>&1
-              xcrun simctl terminate "$U" "$BID"; sleep 1
-            done
-            xcrun simctl shutdown "$U"
-          done
           ls out/shots
       - uses: actions/upload-artifact@v4
         if: always()
