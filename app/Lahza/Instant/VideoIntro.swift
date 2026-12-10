@@ -158,7 +158,7 @@ final class VideoIntroDirector: ObservableObject {
         log.append(["t": CACurrentMediaTime() - appearT, "event": "finished"])
         writeLog()
         Feedback.shared.wake()
-        withAnimation(.easeInOut(duration: 0.4)) { phase = .choose }
+        withAnimation(.easeInOut(duration: 0.25)) { phase = .choose } // cross-fade <= 250 ms
         Feedback.shared.play(.chime, intensity: 0.6)
         // heat/memory: the picker does not show the video, so free the decoder once the cross-fade is done
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.releasePlayer() }
@@ -194,9 +194,9 @@ final class VideoIntroDirector: ObservableObject {
         finished = true
         Feedback.shared.play(.snap)
         ThemeStore.shared.commit(chosen)
-        withAnimation(.easeInOut(duration: 0.4)) { fade = 0 }
+        withAnimation(.easeInOut(duration: 0.25)) { fade = 0 }
         let t = chosen
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.onDone?(t) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.onDone?(t) }
     }
 
     func teardown() {

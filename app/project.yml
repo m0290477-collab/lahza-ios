@@ -62,6 +62,8 @@ targets:
     sources:
       - path: LahzaCapture
       - path: Shared
+        excludes:
+          - "Resources/intro_*"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza.capture
