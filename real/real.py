@@ -44,11 +44,12 @@ sc.cycles.glossy_bounces = 6
 sc.render.resolution_x = RX
 sc.render.resolution_y = RY
 sc.render.film_transparent = False
-sc.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+sc.view_settings.view_transform = "Standard"
 try:
-    sc.view_settings.look = "AgX - Medium High Contrast"
+    sc.view_settings.look = "Medium High Contrast"
 except Exception:
     pass
+sc.view_settings.exposure = -0.35
 sc.render.image_settings.file_format = "PNG"
 
 def mat(name, color, rough=0.35, metal=0.0, coat=0.0, spec=0.5, emission=None, transmission=0.0, ior=1.45, bump=None):
@@ -182,25 +183,35 @@ rbox("front_shell", (W, D * 0.62, H), (0, -D * 0.19, 0), M["body"], bevel=0.011,
 rbox("back_shell", (W - 0.001, D * 0.42, H - 0.001), (0, D * 0.29, 0), M["back"], bevel=0.011, seg=10)
 rbox("seam", (W - 0.0025, 0.0016, H - 0.0025), (0, D * 0.115, 0), M["black"], bevel=0.009, seg=6)
 
-# viewfinder: thick bezel, recessed screen, glass cover
-VW, VH, VZ = 0.068, 0.074, 0.018
-rbox("bezel", (VW, 0.006, VH), (0, Y0 - 0.0015, VZ), M["bezel"], bevel=0.0085, seg=10)
-rbox("screen_well", (VW - 0.01, 0.004, VH - 0.01), (0, Y0 - 0.0028, VZ), M["black"], bevel=0.006, seg=6)
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, Y0 - 0.0047, VZ), rotation=(math.pi / 2, 0, 0))
-p = bpy.context.object; p.scale = (VW - 0.014, VH - 0.014, 1); bpy.ops.object.transform_apply(scale=True)
-# keep the photo's aspect (crop the middle)
-p.data.uv_layers.active.data
+# viewfinder: a thick bezel frame (a real hole cut by a boolean), the screen recessed behind glass
+VW, VH, VZ = 0.068, 0.066, 0.010
+bez = rbox("bezel", (VW, 0.006, VH), (0, Y0 - 0.0015, VZ), M["bezel"], bevel=0.0085, seg=10)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, Y0 - 0.0015, VZ))
+cut = bpy.context.object; cut.scale = (VW - 0.012, 0.02, VH - 0.012); bpy.ops.object.transform_apply(scale=True)
+cb = cut.modifiers.new("bev", "BEVEL"); cb.width = 0.005; cb.segments = 8
+bm_ = bez.modifiers.new("hole", "BOOLEAN"); bm_.operation = "DIFFERENCE"; bm_.object = cut
+try:
+    bm_.solver = "EXACT"
+except Exception:
+    pass
+bez.modifiers.move(len(bez.modifiers) - 1, 0)
+cut.hide_render = True; cut.hide_viewport = True
+rbox("screen_well", (VW - 0.010, 0.002, VH - 0.010), (0, Y0 + 0.0005, VZ), M["black"], bevel=0.005, seg=6)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, Y0 - 0.0007, VZ), rotation=(math.pi / 2, 0, 0))
+p = bpy.context.object; p.scale = (VW - 0.013, VH - 0.013, 1); bpy.ops.object.transform_apply(scale=True)
 add_obj(p, scr)
-rbox("glass", (VW - 0.011, 0.0012, VH - 0.011), (0, Y0 - 0.0052, VZ), M["glass"], bevel=0.005, seg=6)
+rbox("glass", (VW - 0.0125, 0.001, VH - 0.0125), (0, Y0 - 0.0016, VZ), M["glass"], bevel=0.0045, seg=6)
+# a slim chrome lip inside the bezel opening
+rbox("lip", (VW - 0.0115, 0.0008, VH - 0.0115), (0, Y0 - 0.0004, VZ), M["chrome"], bevel=0.0052, seg=6)
 
 # taking lens (top-left of the face): knurled bezel ring, black barrel, multi-coated glass
-LX, LZ = -0.028, 0.0605
-cyl("lens_ring", 0.0105, 0.006, (LX, Y0 - 0.003, LZ), M["buttons"], bevel=0.001)
-knurl("lens_knurl", 0.0105, 0.0045, (LX, Y0 - 0.0032, LZ), M["buttons"], n=64, h=0.0007)
-cyl("lens_barrel", 0.0078, 0.009, (LX, Y0 - 0.0055, LZ), M["black"], bevel=0.0008)
-cyl("lens_chrome", 0.0081, 0.0012, (LX, Y0 - 0.0098, LZ), M["chrome"], bevel=0.0004)
-cyl("lens_inner", 0.0058, 0.002, (LX, Y0 - 0.0075, LZ), M["coated"], bevel=0.0003)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0068, location=(LX, Y0 - 0.0045, LZ), segments=64, ring_count=32)
+LX, LZ = -0.027, 0.0565
+cyl("lens_ring", 0.0095, 0.006, (LX, Y0 - 0.003, LZ), M["buttons"], bevel=0.001)
+knurl("lens_knurl", 0.0095, 0.0045, (LX, Y0 - 0.0032, LZ), M["buttons"], n=64, h=0.0007)
+cyl("lens_barrel", 0.007, 0.009, (LX, Y0 - 0.0055, LZ), M["black"], bevel=0.0008)
+cyl("lens_chrome", 0.0073, 0.0012, (LX, Y0 - 0.0098, LZ), M["chrome"], bevel=0.0004)
+cyl("lens_inner", 0.0052, 0.002, (LX, Y0 - 0.0075, LZ), M["coated"], bevel=0.0003)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.006, location=(LX, Y0 - 0.0045, LZ), segments=64, ring_count=32)
 g = bpy.context.object; g.scale = (1, 0.42, 1); bpy.ops.object.transform_apply(scale=True); bpy.ops.object.shade_smooth(); add_obj(g, M["glass"])
 
 # flash block on top right, frosted diffuser with fresnel lines
@@ -211,12 +222,12 @@ for i in range(7):
     rbox("fresnel", (0.0004, 0.0006, 0.0085), (FX - 0.011 + i * 0.0037, -0.0144, H / 2 + 0.0058), M["flash"], bevel=0.0001, seg=1)
 
 # nameplate (top centre) with ready LED
-rbox("nameplate", (0.03, 0.0016, 0.0082), (0.004, Y0 - 0.0006, 0.0605), M["trim"], bevel=0.0028, seg=6)
-t = text("lahza", 0.0058, (0.006, Y0 - 0.0016, 0.0603), M["ink"], extrude=0.0002)
-cyl("led", 0.0011, 0.0012, (-0.008, Y0 - 0.0016, 0.0605), M["led"], verts=24, bevel=0.0002)
+rbox("nameplate", (0.03, 0.0016, 0.0082), (0.006, Y0 - 0.0006, 0.0565), M["trim"], bevel=0.0028, seg=6)
+t = text("lahza", 0.0058, (0.008, Y0 - 0.0016, 0.0563), M["ink"], extrude=0.0002)
+cyl("led", 0.0011, 0.0012, (-0.0065, Y0 - 0.0016, 0.0565), M["led"], verts=24, bevel=0.0002)
 
 # controls row
-CZ = -0.038
+CZ = -0.0385
 # frame counter
 rbox("counter", (0.017, 0.003, 0.008), (-0.03, Y0 - 0.0012, CZ + 0.006), M["trim"], bevel=0.0018, seg=4)
 rbox("counter_win", (0.013, 0.001, 0.005), (-0.03, Y0 - 0.0028, CZ + 0.006), M["black"], bevel=0.0008, seg=3)
@@ -239,11 +250,11 @@ cyl("dial_hub", 0.0034, 0.0016, (DX, Y0 - 0.0055, CZ), M["chrome"], bevel=0.0005
 rbox("dial_pointer", (0.0014, 0.001, 0.0024), (DX, Y0 - 0.0005, CZ + 0.0132), M["red"], bevel=0.0003, seg=2)
 
 # print slot along the bottom
-rbox("slot_frame", (0.07, 0.004, 0.0105), (0, Y0 - 0.0012, -0.058), M["bezel"], bevel=0.0045, seg=8)
-rbox("slot", (0.06, 0.004, 0.0024), (0, Y0 - 0.0022, -0.058), M["black"], bevel=0.0009, seg=3)
+rbox("slot_frame", (0.07, 0.004, 0.0105), (0, Y0 - 0.0012, -0.0595), M["bezel"], bevel=0.0045, seg=8)
+rbox("slot", (0.06, 0.004, 0.0024), (0, Y0 - 0.0022, -0.0595), M["black"], bevel=0.0009, seg=3)
 
 # screws in the corners
-for sx, sz in ((-0.037, 0.06), (0.037, 0.06), (-0.037, -0.06), (0.037, -0.06)):
+for sx, sz in ((-0.038, 0.0615), (0.038, 0.0615), (-0.038, -0.0615), (0.038, -0.0615)):
     screw((sx, Y0 - 0.0006, sz))
 
 # side strap lug + braided strap
@@ -268,7 +279,7 @@ bpy.ops.mesh.primitive_plane_add(size=3, location=(0, 0.2, -H / 2 - 0.0005))
 floor = bpy.context.object
 add_obj(floor, mat("floor", (bg[0] * 1.6, bg[1] * 1.6, bg[2] * 1.6, 1), rough=0.38))
 bpy.ops.mesh.primitive_plane_add(size=3, location=(0, 0.25, 0.5), rotation=(math.pi / 2, 0, 0))
-add_obj(bpy.context.object, mat("wall", (bg[0], bg[1], bg[2], 1), rough=0.6))
+add_obj(bpy.context.object, mat("wall", (bg[0] * 0.6, bg[1] * 0.6, bg[2] * 0.6, 1), rough=0.8))
 
 world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
 wn = world.node_tree
@@ -278,7 +289,7 @@ pick = [h for h in hdr if "studio" in os.path.basename(h)] or [h for h in hdr if
 if pick:
     env.image = bpy.data.images.load(pick[0])
     print("HDRI", pick[0])
-bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.55
+bgn = wn.nodes["Background"]; bgn.inputs["Strength"].default_value = 0.35
 wn.links.new(env.outputs["Color"], bgn.inputs["Color"])
 
 def area(name, loc, size, power, color=(1, 1, 1), target=(0, 0, 0)):
