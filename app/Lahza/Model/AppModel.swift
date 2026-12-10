@@ -25,6 +25,8 @@ final class AppModel: ObservableObject {
     let settings = AppSettings()
     let roll = RollStore()
     let feel = Feedback.shared
+    let stats = StatsStore()
+    let location = LocationService.shared
 
     @Published var lookIndex: Int
     @Published var showSettings = false
@@ -32,6 +34,15 @@ final class AppModel: ObservableObject {
     @Published var showIntro = false
     @Published var showWelcome = false
     @Published var drawerOpen = false
+    @Published var showCustomize = false
+    /// Opens the settings hub on a page (screenshots / deep links).
+    @Published var hubRoute: HubRoute?
+    /// Which value a drag on the viewfinder is changing (exposure up/down, focus left/right).
+    @Published var scrub: ManualParam?
+    /// The look's name, shown briefly on the glass when the dial turns.
+    @Published var lookToast: String?
+    /// Looks on the dial (Styles can hide some; imported looks are added at the end).
+    @Published private(set) var visibleLooks: [Look] = []
     @Published var focusPoint: CGPoint?
     /// Prints shot this session (the album button's accessibility value).
     @Published var frameCount = 0
@@ -62,7 +73,9 @@ final class AppModel: ObservableObject {
         let s = settings
         let li = LookLibrary.shared.index(of: s.lookID)
         lookIndex = li
-        lookRotor = DetentRotor(count: LookLibrary.shared.looks.count, index: li, wraps: true)
+        let vis = LookLibrary.shared.looks.filter { !s.hiddenLooks.contains($0.id) || $0.id == "natural" }
+        visibleLooks = vis
+        lookRotor = DetentRotor(count: vis.count, index: vis.firstIndex(where: { $0.id == s.lookID }) ?? 0, wraps: true)
         if !s.onboarded {
             if LaunchArgs.has("--skip-intro") { showWelcome = true } else { showIntro = true }
         }
@@ -86,7 +99,10 @@ final class AppModel: ObservableObject {
 
         lookRotor.onStep = { [weak self] i, k in
             f.play(.knob, intensity: k)
-            self?.applyLook(i)
+            guard let self, self.visibleLooks.indices.contains(i) else { return }
+            let id = self.visibleLooks[i].id
+            self.applyLook(LookLibrary.shared.index(of: id))
+            self.showLookToast()
         }
 
         for (p, r) in rotors {
@@ -118,6 +134,19 @@ final class AppModel: ObservableObject {
         feel.hapticsOn = s.haptics
         engine.soundsOn = s.sounds
         engine.useHEIF = s.heif
+        engine.mirrorFrontPhotos = s.mirrorSelfie
+        engine.smartHDR = s.hdr
+        if engine.maxResolution != s.maxResolution {
+            engine.maxResolution = s.maxResolution
+            engine.applyResolution()
+        }
+        if s.embedLocation { location.start() } else { location.stop() }
+        let vis = LookLibrary.shared.looks.filter { !s.hiddenLooks.contains($0.id) || $0.id == "natural" }
+        if vis.map(\.id) != visibleLooks.map(\.id) {
+            visibleLooks = vis
+            lookRotor.setCount(vis.count, index: vis.firstIndex(where: { $0.id == look.id }) ?? 0)
+            if !vis.contains(where: { $0.id == look.id }) { applyLook(LookLibrary.shared.index(of: vis.first?.id ?? "natural")) }
+        }
         let p = engine.processor
         let z = s.zebra, pk = s.peaking, h = s.histogram
         engine.dataQueue.async {
@@ -199,10 +228,33 @@ final class AppModel: ObservableObject {
         updateCaptureContext()
     }
 
+    /// `i` is the look's index in the whole library.
     func selectLook(_ i: Int, animated: Bool, sound: Bool = true) {
+        selectLook(id: LookLibrary.shared.look(at: i).id, animated: animated, sound: sound)
+    }
+
+    func selectLook(id: String, animated: Bool = true, sound: Bool = true) {
         if sound { feel.play(.knob) }
-        lookRotor.setIndex(i, animated: animated)
-        applyLook(i)
+        if let k = visibleLooks.firstIndex(where: { $0.id == id }) { lookRotor.setIndex(k, animated: animated) }
+        applyLook(LookLibrary.shared.index(of: id))
+    }
+
+    private func showLookToast() {
+        let name = look.name
+        lookToast = name
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+            if self?.lookToast == name { self?.lookToast = nil }
+        }
+    }
+
+    /// A .cube file was imported in Styles: it joins the dial right away.
+    func lookLibraryChanged(select id: String?) {
+        let s = settings
+        let vis = LookLibrary.shared.looks.filter { !s.hiddenLooks.contains($0.id) || $0.id == "natural" }
+        visibleLooks = vis
+        lookRotor.setCount(vis.count, index: vis.firstIndex(where: { $0.id == look.id }) ?? 0)
+        if let id { selectLook(id: id, animated: true, sound: true) }
+        objectWillChange.send()
     }
 
     private func updateCaptureContext() {
@@ -338,7 +390,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func captured(_ m: CapturedMedia) {
+    private func captured(_ m0: CapturedMedia) {
+        var m = m0
+        if m.kind == .photo, settings.embedLocation, let loc = location.last, let d = m.data, let tagged = GeoTag.add(loc, to: d) {
+            m = CapturedMedia(kind: m.kind, data: tagged, fileURL: m.fileURL, rawURL: m.rawURL, fileExtension: m.fileExtension,
+                              lookID: m.lookID, thumbnail: m.thumbnail)
+        }
+        stats.recordShot(look: m.lookID, video: m.kind == .video, front: isFront)
         let item = roll.add(m)
         if m.kind == .photo, let d = m.data {
             DispatchQueue.global(qos: .userInitiated).async {
@@ -384,15 +442,14 @@ final class AppModel: ObservableObject {
 
     // MARK: intro + welcome
 
-    func introFinished() {
-        withAnimation(.easeInOut(duration: 0.45)) {
-            showIntro = false
-            if !settings.onboarded && !LaunchArgs.has("--intro-demo") { showWelcome = true }
-        }
-        if LaunchArgs.has("--intro-demo") && !engine.running {
-            settings.onboarded = true
-            engine.start()
-        }
+    /// The intro asked for the permissions and the colourway, so it goes straight to the camera.
+    func introFinished(theme: CameraTheme) {
+        ThemeStore.shared.commit(theme)
+        withAnimation(.easeInOut(duration: 0.45)) { showIntro = false }
+        if !settings.onboarded { settings.onboarded = true }
+        if !engine.running { engine.start() }
+        if settings.embedLocation { location.start() }
+        feel.play(.chime, intensity: 0.6)
     }
 
     func replayIntro() {

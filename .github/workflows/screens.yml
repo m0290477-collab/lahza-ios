@@ -82,6 +82,11 @@ jobs:
             shoot aids "$lang" aids 8 --onboarded
             shoot rec "$lang" rec 10 --onboarded -look tigris_night
             shoot settings "$lang" settings 8 --onboarded
+            shoot customize "$lang" customize 9 --onboarded -theme lilac
+            shoot styles "$lang" styles 9 --onboarded
+            shoot stats "$lang" stats 8 --onboarded
+            shoot toast "$lang" toast 3 --onboarded
+            shoot night "$lang" none 8 --onboarded -theme night
             shoot album "$lang" roll 20 --onboarded
             shoot welcome "$lang" none 7 --no-onboard --skip-intro
           done
@@ -89,7 +94,7 @@ jobs:
       - name: Intro recording
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
           set +e
           BID=com.irqus.lahza
@@ -100,7 +105,7 @@ jobs:
             RP=$!
             sleep 3
             xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
-            sleep 15
+            sleep 36
             kill -INT $RP; wait $RP
             C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
             cp "$C/Documents/intro_events.json" out/intro/intro_events_$k.json 2>/dev/null || echo "no events log $k"
@@ -160,6 +165,8 @@ jobs:
             sz print en print 10 --hold-print -look desert_gold
             sz album en roll 20
             sz rec en rec 11 -look tigris_night
+            sz customize en customize 10 -theme mint
+            sz settings en settings 9
             xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap \
               test-without-building > /tmp/test_$tag.log 2>&1; echo "$tag layout exit $?" | tee -a out/sizes/layout.txt

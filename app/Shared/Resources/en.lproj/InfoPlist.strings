@@ -1,4 +1,5 @@
 "CFBundleDisplayName" = "Lahza";
 "NSCameraUsageDescription" = "Lahza uses the camera to take photos and videos.";
+"NSLocationWhenInUseUsageDescription" = "Lahza adds where you took a photo to the photo itself, only when you allow it. It never leaves your phone.";
 "NSMicrophoneUsageDescription" = "Lahza records sound only while you record video.";
 "NSPhotoLibraryAddUsageDescription" = "Lahza saves the photos and videos you take to your library. It never reads your photos.";

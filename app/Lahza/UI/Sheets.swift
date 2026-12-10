@@ -3,27 +3,6 @@ import UIKit
 
 // MARK: settings (cream sheet)
 
-struct SettingsSheet: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var settings: AppSettings
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                SheetHeader(title: L("settings.title"), closeID: "settings.close") { model.showSettings = false }
-                IntroPanel()
-                CapturePanel()
-                FeelPanel()
-                LockPanel()
-                AboutPanel()
-            }
-            .padding(18)
-        }
-        .foregroundStyle(Clay.ink)
-        .environment(\.colorScheme, .light)
-    }
-}
-
 struct SheetHeader: View {
     let title: String
     let closeID: String

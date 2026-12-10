@@ -24,7 +24,7 @@ extension CameraEngine {
                 if c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle }
                 if c.isVideoMirroringSupported {
                     c.automaticallyAdjustsVideoMirroring = false
-                    c.isVideoMirrored = self.device?.position == .front
+                    c.isVideoMirrored = self.device?.position == .front && self.mirrorFrontPhotos
                 }
             }
             let id = settings.uniqueID
@@ -59,7 +59,7 @@ extension CameraEngine {
         if photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
         settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
         if settings.rawPhotoPixelFormatType == 0 {
-            settings.photoQualityPrioritization = .quality
+            settings.photoQualityPrioritization = smartHDR ? .quality : .balanced
         }
         if suppressSound, photoOutput.isShutterSoundSuppressionSupported {
             settings.isShutterSoundSuppressionEnabled = true
@@ -95,7 +95,7 @@ extension CameraEngine {
     private func startRecording() {
         guard mode == .video, !isRecording else { return }
         let angle = rotation?.videoRotationAngleForHorizonLevelCapture ?? 90
-        let rad = CGFloat((angle - 90) * .pi / 180)
+        let rad = CGFloat((angle - previewAngle) * .pi / 180)
         let audio: [String: Any]? = (isDemo || audioInput == nil) ? nil
             : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
         let rec = Recorder(context: processor.context, transform: CGAffineTransform(rotationAngle: rad), audioSettings: audio)

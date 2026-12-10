@@ -7,16 +7,14 @@ struct ProDrawer: View {
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
 
-    static func needed(_ u: CGFloat) -> CGFloat { 326 * u }
+    static func needed(_ u: CGFloat) -> CGFloat { 352 * u }
 
     var body: some View {
         let u = lay.u
-        let bottom = lay.handle.minY - 3 * u
-        let maxTop = lay.window.minY + 40 * u
-        let avail = bottom - maxTop
-        let du = u * min(1, avail / Self.needed(u))
-        let h = Self.needed(du)
-        let w = lay.body.width - 18 * u
+        let r = lay.drawer
+        let du: CGFloat = u * min(1.0, r.height / Self.needed(u), r.width / (330 * u))
+        let h: CGFloat = min(r.height, Self.needed(du))
+        let w: CGFloat = r.width
         ZStack(alignment: .bottom) {
             if model.drawerOpen {
                 DrawerTray(u: du)
@@ -26,7 +24,7 @@ struct ProDrawer: View {
         }
         .frame(width: w + 20 * u, height: h + 14 * u, alignment: .bottom)
         .clipped()
-        .position(x: lay.body.midX, y: bottom - (h + 14 * u) / 2)
+        .position(x: r.midX, y: r.maxY - (h + 14 * u) / 2)
     }
 }
 
@@ -38,12 +36,21 @@ struct DrawerTray: View {
 
     var body: some View {
         VStack(spacing: 8 * u) {
-            HStack {
+            HStack(spacing: 8 * u) {
                 ModeSegment(u: u)
-                Spacer()
+                Spacer(minLength: 4 * u)
                 CaptureSwitch(u: u)
+                Spacer(minLength: 4 * u)
+                Button { model.feel.play(.pop); model.showCustomize = true } label: { Image(systemName: "paintpalette.fill") }
+                    .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .coral, feel: nil))
+                    .accessibilityIdentifier("btn.customize")
+                    .accessibilityLabel(L("hub.customize"))
+                Button { model.showSettings = true } label: { Image(systemName: "gearshape.fill") }
+                    .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .sky, feel: .pop))
+                    .accessibilityIdentifier("btn.settings")
+                    .accessibilityLabel(L("a11y.settings"))
             }
-            .frame(height: 30 * u)
+            .frame(height: 32 * u)
             KnobRow(u: u).frame(height: 86 * u)
             FilmStripPicker(u: u).frame(height: 60 * u)
             AidToggles(u: u).frame(height: 48 * u)
@@ -229,12 +236,12 @@ struct FilmStripPicker: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5 * u) {
-                        ForEach(Array(model.looks.enumerated()), id: \.element.id) { i, look in
-                            let on = i == model.lookIndex
-                            Button { model.selectLook(i, animated: true) } label: {
+                        ForEach(model.visibleLooks) { look in
+                            let on = look.id == model.look.id
+                            Button { model.selectLook(id: look.id) } label: {
                                 ZStack {
                                     LookTint.color(look.id)
-                                    if let img = Art.image("look_\(look.id).jpg") { Image(uiImage: img).resizable().scaledToFill() }
+                                    if let img = LookSwatch.image(look.id) { Image(uiImage: img).resizable().scaledToFill() }
                                 }
                                 .frame(width: 44 * u, height: 32 * u)
                                 .clipShape(RoundedRectangle(cornerRadius: 3 * u, style: .continuous))

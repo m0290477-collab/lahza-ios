@@ -17,6 +17,11 @@ final class AppSettings: ObservableObject {
     @Published var raw: Bool { didSet { d.set(raw, forKey: "raw") } }
     @Published var onboarded: Bool { didSet { d.set(onboarded, forKey: "onboarded") } }
     @Published var lookID: String { didSet { d.set(lookID, forKey: "lookID") } }
+    @Published var hiddenLooks: [String] { didSet { d.set(hiddenLooks, forKey: "hiddenLooks") } }
+    @Published var mirrorSelfie: Bool { didSet { d.set(mirrorSelfie, forKey: "mirrorSelfie") } }
+    @Published var hdr: Bool { didSet { d.set(hdr, forKey: "hdr") } }
+    @Published var maxResolution: Bool { didSet { d.set(maxResolution, forKey: "maxResolution") } }
+    @Published var embedLocation: Bool { didSet { d.set(embedLocation, forKey: "embedLocation") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -24,7 +29,8 @@ final class AppSettings: ObservableObject {
         }
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": true, "grid": false,
-                              "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0])
+                              "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
+                              "mirrorSelfie": false, "hdr": true, "maxResolution": true, "embedLocation": true])
         timer = [0, 3, 10].contains(d.integer(forKey: "timer")) ? d.integer(forKey: "timer") : 0
         sounds = d.bool(forKey: "sounds")
         haptics = d.bool(forKey: "haptics")
@@ -36,6 +42,11 @@ final class AppSettings: ObservableObject {
         raw = d.bool(forKey: "raw")
         onboarded = d.bool(forKey: "onboarded")
         lookID = d.string(forKey: "lookID") ?? "natural"
+        hiddenLooks = d.stringArray(forKey: "hiddenLooks") ?? []
+        mirrorSelfie = d.bool(forKey: "mirrorSelfie")
+        hdr = d.bool(forKey: "hdr")
+        maxResolution = d.bool(forKey: "maxResolution")
+        embedLocation = d.bool(forKey: "embedLocation")
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
         if let t = LaunchArgs.value("-timer"), let v = Int(t) { timer = v }

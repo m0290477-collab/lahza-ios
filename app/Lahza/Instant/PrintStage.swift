@@ -34,13 +34,27 @@ struct PrintFlight: View {
 
     var body: some View {
         let u = lay.u
-        let w = min(lay.slot.width * 0.66, 250 * u)
-        let h = PrintCard.height(for: w)
-        let slotY = lay.slot.midY
-        let restLow: CGFloat = slotY - h / 2 - 30 * u
-        let restHigh: CGFloat = lay.window.midY + 20 * u
-        let restCenter = CGPoint(x: lay.body.midX, y: max(restHigh, restLow))
-        let emergeY: CGFloat = phase == .inside ? slotY - h / 2 : slotY + h * 0.12
+        let w: CGFloat = min(lay.slot.width * 0.64, 230 * u)
+        let h: CGFloat = PrintCard.height(for: w)
+        let slotY: CGFloat = lay.slot.midY + lay.slot.height * 0.06
+        // hang out of the slot below the body when there is room (the mockup), else rise in front of it
+        let hangVisible: CGFloat = min(h * 0.72, lay.size.height - slotY - 4 * u)
+        let hangs = hangVisible > h * 0.42
+        let hangCenter = CGPoint(x: lay.slot.midX + 6 * u, y: slotY - h / 2 + hangVisible)
+        let riseCenter = CGPoint(x: lay.body.midX, y: lay.landscape ? lay.body.midY : lay.window.midY + 30 * u)
+        let center: CGPoint = {
+            switch phase {
+            case .inside: return CGPoint(x: lay.slot.midX, y: slotY - h / 2)
+            case .ejecting: return hangs ? hangCenter : CGPoint(x: lay.slot.midX, y: slotY + h * 0.12)
+            case .presented: return hangs ? CGPoint(x: hangCenter.x + 4 * u, y: hangCenter.y + 2 * u) : riseCenter
+            case .flying: return lay.albumCenter
+            }
+        }()
+        let top: CGFloat = center.y - h / 2
+        let masked = phase == .inside || phase == .ejecting || (phase == .presented && hangs)
+        let hidden: CGFloat = masked ? max(0, min(h, slotY - top)) : 0
+        let angle: Double = phase == .presented ? (hangs ? 3.5 : -3.5) : (phase == .flying ? 14 : (phase == .ejecting && hangs ? 1.5 : 0))
+        let scale: CGFloat = phase == .flying ? 0.14 : 1
         let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo)
             .contentShape(Rectangle())
             .onTapGesture { openAlbum() }
@@ -49,27 +63,14 @@ struct PrintFlight: View {
             .accessibilityLabel(L("a11y.print"))
             .accessibilityValue(develop > 0.98 ? L("print.ready") : L("print.developing"))
             .accessibilityAddTraits(.isButton)
-        // one view, no branch switches: position, tilt, scale and the slot mask all follow `phase`
-        let center: CGPoint = {
-            switch phase {
-            case .inside: return CGPoint(x: lay.body.midX, y: slotY - h / 2)
-            case .ejecting: return CGPoint(x: lay.body.midX, y: emergeY)
-            case .presented: return restCenter
-            case .flying: return lay.albumCenter
-            }
-        }()
-        let top: CGFloat = center.y - h / 2
-        let hidden: CGFloat = (phase == .inside || phase == .ejecting) ? max(0, min(h, slotY - top)) : 0
-        let angle: Double = phase == .presented ? -3.5 : (phase == .flying ? 12 : 0)
-        let scale: CGFloat = phase == .flying ? 0.16 : 1
         card
             .mask(alignment: .top) {
                 Rectangle().padding(.top, hidden)
             }
-            .offset(x: wiggle ? 0.6 : -0.6)
-            .rotationEffect(.degrees(angle))
+            .offset(x: wiggle ? 0.7 : -0.7)
+            .rotationEffect(.degrees(angle), anchor: .top)
             .scaleEffect(scale)
-            .shadow(color: Clay.shadow.opacity(phase == .presented ? 0.35 : 0), radius: 16 * u, y: 12 * u)
+            .shadow(color: Clay.shadow.opacity(phase == .presented ? 0.35 : 0.15), radius: 12 * u, y: 10 * u)
             .opacity(phase == .flying ? 0 : 1)
             .frame(width: w, height: h)
             .position(center)
@@ -120,8 +121,8 @@ struct PrintCard: View {
     var isVideo = false
 
     static func height(for w: CGFloat) -> CGFloat {
-        let photo: CGFloat = w * 0.88 * 4 / 3
-        let margins: CGFloat = w * 0.28
+        let photo: CGFloat = w * 0.88
+        let margins: CGFloat = w * 0.27
         return photo + margins
     }
 
@@ -143,7 +144,7 @@ struct PrintCard: View {
                     Image(systemName: "play.circle.fill").font(.system(size: pw * 0.2)).foregroundStyle(Color.white.opacity(0.85))
                 }
             }
-            .frame(width: pw, height: pw * 4 / 3)
+            .frame(width: pw, height: pw)
             .clipped()
             .padding(.top, width * 0.06)
             Spacer(minLength: 0)
@@ -151,7 +152,7 @@ struct PrintCard: View {
         .frame(width: width, height: Self.height(for: width))
         .background(
             RoundedRectangle(cornerRadius: width * 0.025, style: .continuous)
-                .fill(LinearGradient(colors: [Clay.creamLight, Color(red: 0.96, green: 0.94, blue: 0.90)], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Color.white, Color(red: 0.97, green: 0.965, blue: 0.955)], startPoint: .top, endPoint: .bottom))
         )
         .overlay(RoundedRectangle(cornerRadius: width * 0.025, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
     }

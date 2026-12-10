@@ -16,6 +16,8 @@ struct LahzaApp: App {
                 .environmentObject(model.settings)
                 .environmentObject(model.engine)
                 .environmentObject(model.roll)
+                .environmentObject(ThemeStore.shared)
+                .environmentObject(model.stats)
                 .preferredColorScheme(.light)
         }
     }
@@ -45,7 +47,11 @@ struct RootView: View {
         .onAppear(perform: launch)
         .onChange(of: phase) { _, p in
             guard didLaunch, settings.onboarded else { return }
-            if p == .active { model.engine.start() }
+            if p == .active {
+                model.feel.wake()
+                model.stats.markToday()
+                model.engine.start()
+            }
             if p == .background { model.engine.stop() }
         }
     }
@@ -84,6 +90,15 @@ struct RootView: View {
             case "print":
                 model.demoPrint()
             case "settings": model.showSettings = true
+            case "customize": model.showCustomize = true
+            case "styles":
+                model.hubRoute = .styles
+                model.showSettings = true
+            case "stats":
+                model.hubRoute = .stats
+                model.showSettings = true
+            case "toast":
+                model.lookRotor.step(1)
             case "roll":
                 model.seedDemoRoll { model.showRoll = true }
             case "video": model.setMode(.video)

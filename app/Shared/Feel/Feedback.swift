@@ -127,14 +127,32 @@ final class Feedback {
     private var nextNode = 0
     private var lastPlay: [Feel: CFTimeInterval] = [:]
     private var prepared = false
+    private var hapticsStopped = false
     /// Observer for every sound/haptic played (the intro logs its events for the demo recording).
     var onPlay: ((Feel) -> Void)?
 
+    /// Set up sounds first (so the audio session is settled), then the haptic engine.
     func prepare() {
-        guard !prepared else { return }
+        guard !prepared else { wake(); return }
         prepared = true
-        setupHaptics()
         setupAudio()
+        setupHaptics()
+    }
+
+    /// Back in the foreground (or after an interruption): reactivate the audio session and restart both engines.
+    func wake() {
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if !audio.isRunning, !nodes.isEmpty { try? audio.start() }
+        if let e = engine, hapticsStopped {
+            if (try? e.start()) != nil { hapticsStopped = false }
+        }
+    }
+
+    /// For the intro log and Settings → Controls → Test: what is actually working on this device.
+    var status: [String: Any] {
+        ["hapticsHardware": CHHapticEngine.capabilitiesForHardware().supportsHaptics, "hapticEngine": engine != nil,
+         "hapticsStopped": hapticsStopped, "players": players.count, "sounds": buffers.count, "audioRunning": audio.isRunning,
+         "category": AVAudioSession.sharedInstance().category.rawValue, "soundsOn": soundsOn, "hapticsOn": hapticsOn]
     }
 
     func play(_ f: Feel, intensity: Float = 1) {
@@ -155,10 +173,12 @@ final class Feedback {
             e.playsHapticsOnly = true
             e.isAutoShutdownEnabled = false
             e.resetHandler = { [weak self] in
-                try? self?.engine?.start()
-                self?.buildPlayers()
+                guard let self else { return }
+                self.hapticsStopped = (try? self.engine?.start()) == nil
+                self.buildPlayers()
             }
-            e.stoppedHandler = { _ in }
+            // the system stops the engine (audio interruption, background, idle); restart on the next play
+            e.stoppedHandler = { [weak self] _ in self?.hapticsStopped = true }
             try e.start()
             engine = e
             buildPlayers()
@@ -190,14 +210,24 @@ final class Feedback {
     }
 
     private func haptic(_ f: Feel, intensity: Float) {
-        guard let p = players[f] else {
-            if engine == nil { fallback(f) }
+        if hapticsStopped, let e = engine {
+            if (try? e.start()) != nil { hapticsStopped = false }
+        }
+        guard let p = players[f], !hapticsStopped else {
+            fallback(f)
             return
         }
         if intensity < 0.999 {
             try? p.sendParameters([CHHapticDynamicParameter(parameterID: .hapticIntensityControl, value: intensity, relativeTime: 0)], atTime: CHHapticTimeImmediate)
         }
-        try? p.start(atTime: CHHapticTimeImmediate)
+        do {
+            try p.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            // engine went away under us: try once more after a restart, else use the simple generator
+            if let e = engine, (try? e.start()) != nil, (try? p.start(atTime: CHHapticTimeImmediate)) != nil { return }
+            hapticsStopped = true
+            fallback(f)
+        }
     }
 
     private func fallback(_ f: Feel) {
@@ -213,7 +243,10 @@ final class Feedback {
 
     private func setupAudio() {
         let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.ambient, options: [.mixWithOthers])
+        // .playback: the camera's sounds play even with the ring/silent switch on silent (owner's request),
+        // mixed with whatever else is playing. Haptics and system sounds stay allowed while recording.
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? s.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
         var format: AVAudioFormat?
@@ -240,13 +273,19 @@ final class Feedback {
             try? self?.audio.start()
         }
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
-            try? self?.audio.start()
+            self?.wake()
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.wake()
         }
     }
 
     private func sound(_ f: Feel, volume: Float) {
         guard let buf = buffers[f], !nodes.isEmpty else { return }
-        if !audio.isRunning { try? audio.start() }
+        if !audio.isRunning {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            try? audio.start()
+        }
         guard audio.isRunning else { return }
         let n = nodes[nextNode % nodes.count]
         nextNode &+= 1

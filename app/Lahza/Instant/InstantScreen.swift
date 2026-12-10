@@ -3,26 +3,35 @@ import AVKit
 import SwiftUI
 import UIKit
 
-/// The camera screen: the whole instant camera as one chunky object on a soft cream-to-sky backdrop.
+/// The camera screen: the whole instant camera as one chunky glossy object on a soft backdrop,
+/// drawn to the approved mockup proportions. Portrait and landscape have their own layout.
 struct CameraScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var theme: ThemeStore
 
     var body: some View {
         GeometryReader { geo in
-            InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current))
+            InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current, shape: theme.theme.shape))
+                .id(theme.revision)
+                .onAppear { syncPreviewAngle() }
+                .onChange(of: geo.size) { _, _ in syncPreviewAngle() }
+                .onChange(of: model.engine.isRecording) { _, _ in syncPreviewAngle() }
         }
         .ignoresSafeArea()
         .onCameraCaptureEvent { event in
             if event.phase == .ended { model.fireShutter() }
         }
         .sheet(isPresented: $model.showSettings) {
-            SettingsSheet()
+            SettingsHub()
                 .environmentObject(model)
                 .environmentObject(settings)
                 .environmentObject(model.engine)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Clay.cream)
+                .environmentObject(model.roll)
+                .environmentObject(theme)
+                .environmentObject(model.stats)
+                .presentationDetents([.large])
+                .presentationBackground(Clay.creamUI)
                 .presentationCornerRadius(30)
         }
         .fullScreenCover(isPresented: $model.showRoll) {
@@ -32,104 +41,191 @@ struct CameraScreen: View {
                 .environmentObject(model.roll)
                 .environmentObject(settings)
         }
+        .fullScreenCover(isPresented: $model.showCustomize) {
+            CustomizeView()
+                .statusBarHidden(true)
+                .environmentObject(model)
+                .environmentObject(theme)
+        }
     }
 }
 
-/// One layout for the whole object. A single scale `u` (from width and height) so an SE and a Pro Max
-/// get the same proportions; the viewfinder takes every point the body can spare.
+extension CameraScreen {
+    /// Keep the live picture upright in the rotated body (not while a video is being written).
+    func syncPreviewAngle() {
+        guard !model.engine.isRecording else { return }
+        let o = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.effectiveGeometry.interfaceOrientation ?? .portrait
+        let a: CGFloat
+        switch o {
+        case .landscapeRight: a = 0
+        case .landscapeLeft: a = 180
+        case .portraitUpsideDown: a = 270
+        default: a = 90
+        }
+        model.engine.setPreviewAngle(a)
+    }
+}
+
+/// One layout for the whole object, in fractions of the body (the mockup's proportions).
+/// Portrait: viewfinder on top, two small buttons, shutter + look dial, drawer tab, wide print slot.
+/// Landscape: viewfinder on the left, the controls in a column on the right.
 struct BodyLayout {
     let size: CGSize
+    let landscape: Bool
     let u: CGFloat
     let body: CGRect
-    let pad: CGFloat
+    let corner: CGFloat
+    let trim: CGFloat
+    let window: CGRect
     let ring: CGFloat
     let interior: CGSize
-    let window: CGRect
-    let topStripY: CGFloat
-    let controlsY: CGFloat
-    let controlsH: CGFloat
-    let handle: CGRect
+    let albumCenter: CGPoint
+    let albumD: CGFloat
+    let flipCenter: CGPoint
+    let flipSize: CGSize
+    let shutterCenter: CGPoint
+    let shutterD: CGFloat
+    let dialCenter: CGPoint
+    let dialD: CGFloat
     let slot: CGRect
+    let handle: CGRect
     let flash: CGRect
-    let corner: CGFloat
+    let lamp: CGPoint
+    let lug: CGPoint
+    let drawer: CGRect
+    /// Room under the body for a print to hang out of the slot.
+    let printRoom: CGFloat
 
-    init(size: CGSize, insets: UIEdgeInsets) {
+    init(size: CGSize, insets: UIEdgeInsets, shape: CamShape = .classic) {
         self.size = size
-        let u = min(1.15, max(0.74, min(size.width / 402, size.height / 874)))
-        self.u = u
-        let side = 20 * u
-        let topLimit = insets.top + 34 * u
-        let bottomLimit = size.height - max(insets.bottom * 0.75, 8) - 10 * u
-        let avail = bottomLimit - topLimit
-        let bw = size.width - 2 * side
-        pad = 16 * u
-        ring = 15 * u
-        let topStrip: CGFloat = 34 * u
-        controlsH = 94 * u
-        let handleH: CGFloat = 20 * u
-        let slotH: CGFloat = 40 * u
-        let gaps: CGFloat = 34 * u
-        let upper: CGFloat = pad + topStrip
-        let lower: CGFloat = controlsH + handleH + slotH
-        let fixed: CGFloat = upper + lower + gaps
-        let maxW = bw - 2 * pad - 2 * ring
-        let maxH = avail - fixed - 2 * ring
-        let iw = max(120, min(maxW, maxH * 0.75))
-        interior = CGSize(width: iw, height: iw / 0.75)
-        let bodyH = fixed + interior.height + 2 * ring
-        let top = topLimit + max(0, (avail - bodyH) * 0.42)
-        body = CGRect(x: side, y: top, width: bw, height: bodyH)
-        corner = min(bw * 0.14, 58 * u)
-        let ww = interior.width + 2 * ring, wh = interior.height + 2 * ring
-        let wy = top + pad + topStrip + 8 * u
-        window = CGRect(x: body.midX - ww / 2, y: wy, width: ww, height: wh)
-        topStripY = top + pad + topStrip / 2
-        controlsY = window.maxY + 8 * u + controlsH / 2
-        let slotY = body.maxY - 12 * u - slotH
-        slot = CGRect(x: body.minX + pad, y: slotY, width: bw - 2 * pad, height: slotH)
-        handle = CGRect(x: body.midX - 34 * u, y: slotY - handleH - 2 * u, width: 68 * u, height: handleH)
-        flash = CGRect(x: body.maxX - bw * 0.30 - 32 * u, y: top - 30 * u, width: 64 * u, height: 44 * u)
+        let land = size.width > size.height * 1.05
+        landscape = land
+        if !land {
+            let availH: CGFloat = size.height - insets.top - max(insets.bottom, 8) - 10
+            let W: CGFloat = max(220, min(size.width * 0.86, availH / 2.30))
+            let lift: CGFloat = 0.15 * W * shape.flashLift
+            let bodyH: CGFloat = 1.95 * W
+            let x0: CGFloat = (size.width - W) / 2
+            let y0: CGFloat = insets.top + lift + max(0, (availH - bodyH - lift - 0.25 * W) * 0.35)
+            let b = CGRect(x: x0, y: y0, width: W, height: bodyH)
+            body = b
+            u = W / 340
+            corner = W * shape.corner
+            trim = 0.028 * W
+            ring = 0.056 * W
+            let ww: CGFloat = 0.86 * W
+            let iw: CGFloat = ww - 2 * ring
+            let ih: CGFloat = iw * 4 / 3
+            interior = CGSize(width: iw, height: ih)
+            let win = CGRect(x: b.midX - ww / 2, y: y0 + 0.10 * W, width: ww, height: ih + 2 * ring)
+            window = win
+            let rowY: CGFloat = win.maxY + 0.045 * W + 0.055 * W
+            albumD = 0.115 * W
+            albumCenter = CGPoint(x: b.minX + 0.155 * W, y: rowY)
+            flipSize = CGSize(width: 0.175 * W, height: 0.095 * W)
+            flipCenter = CGPoint(x: b.maxX - 0.165 * W, y: rowY)
+            shutterD = 0.31 * W
+            let sy: CGFloat = rowY + 0.055 * W + 0.155 * W
+            shutterCenter = CGPoint(x: b.midX - 0.02 * W, y: sy)
+            dialD = 0.235 * W
+            dialCenter = CGPoint(x: b.maxX - 0.17 * W, y: sy + 0.005 * W)
+            let slotH: CGFloat = 0.13 * W
+            let s = CGRect(x: b.minX + 0.07 * W, y: b.maxY - 0.055 * W - slotH, width: 0.86 * W, height: slotH)
+            slot = s
+            handle = CGRect(x: b.midX - 0.09 * W, y: s.minY - 0.012 * W - 0.05 * W, width: 0.18 * W, height: 0.05 * W)
+            let fw: CGFloat = 0.21 * W
+            let fh: CGFloat = lift + 0.14 * W
+            flash = CGRect(x: b.maxX - 0.27 * W - fw / 2, y: y0 - lift, width: fw, height: fh)
+            lamp = CGPoint(x: b.minX + 0.11 * W, y: y0 + 0.05 * W)
+            lug = CGPoint(x: b.minX - 0.01 * W, y: win.minY + win.height * 0.42)
+            let dTop: CGFloat = win.minY + 0.12 * W
+            let dBottom: CGFloat = handle.minY - 0.01 * W
+            drawer = CGRect(x: b.minX + 0.03 * W, y: dTop, width: W * 0.94, height: dBottom - dTop)
+            printRoom = size.height - b.maxY
+        } else {
+            let left: CGFloat = max(insets.left, 12) + 8
+            let right: CGFloat = max(insets.right, 12) + 8
+            let availW: CGFloat = size.width - left - right
+            let availH: CGFloat = size.height - max(insets.bottom, 8) - 14 - max(insets.top, 6)
+            let H: CGFloat = max(200, min(availH * 0.88, availW / 2.02))
+            let W: CGFloat = 2.02 * H
+            let lift: CGFloat = 0.10 * H * shape.flashLift
+            let x0: CGFloat = left + (availW - W) / 2
+            let y0: CGFloat = max(insets.top, 6) + lift + max(0, (availH - H - lift) * 0.5)
+            let b = CGRect(x: x0, y: y0, width: W, height: H)
+            body = b
+            u = H / 330
+            corner = H * shape.corner * 1.4
+            trim = 0.03 * H
+            ring = 0.05 * H
+            let pad: CGFloat = 0.065 * H
+            let wh: CGFloat = H - 2 * pad
+            let ih: CGFloat = wh - 2 * ring
+            let iw: CGFloat = ih * 4 / 3
+            interior = CGSize(width: iw, height: ih)
+            let win = CGRect(x: x0 + pad, y: y0 + pad, width: iw + 2 * ring, height: wh)
+            window = win
+            let colX: CGFloat = win.maxX + 0.05 * H
+            let colW: CGFloat = b.maxX - pad - colX
+            let cx: CGFloat = colX + colW / 2
+            albumD = 0.13 * H
+            albumCenter = CGPoint(x: colX + 0.1 * H, y: y0 + pad + 0.08 * H)
+            flipSize = CGSize(width: 0.19 * H, height: 0.105 * H)
+            flipCenter = CGPoint(x: b.maxX - pad - 0.1 * H, y: albumCenter.y)
+            shutterD = 0.36 * H
+            let sy: CGFloat = y0 + 0.47 * H
+            shutterCenter = CGPoint(x: colX + shutterD / 2 + 0.01 * H, y: sy)
+            dialD = 0.26 * H
+            dialCenter = CGPoint(x: b.maxX - pad - dialD / 2, y: sy + 0.01 * H)
+            let slotH: CGFloat = 0.125 * H
+            let s = CGRect(x: colX, y: b.maxY - pad - slotH, width: colW, height: slotH)
+            slot = s
+            handle = CGRect(x: cx - 0.09 * H, y: s.minY - 0.012 * H - 0.05 * H, width: 0.18 * H, height: 0.05 * H)
+            let fw: CGFloat = 0.2 * H
+            let fh: CGFloat = lift + 0.05 * H
+            flash = CGRect(x: b.maxX - 0.3 * H - fw / 2, y: y0 - lift, width: fw, height: fh)
+            lamp = CGPoint(x: b.minX + 0.04 * H, y: y0 + 0.04 * H)
+            lug = CGPoint(x: b.minX - 0.01 * H, y: y0 + 0.3 * H)
+            drawer = win.insetBy(dx: 0.01 * H, dy: 0.0)
+            printRoom = 0
+        }
     }
 
-    /// The viewfinder interior for a capture aspect (3:4 photo, 9:16 video keeps the same height).
+    /// The viewfinder interior for a capture aspect (3:4 photo; video keeps the height at 9:16).
     func interiorFor(video: Bool) -> CGSize {
-        video ? CGSize(width: interior.height * 9 / 16, height: interior.height) : interior
+        if landscape {
+            return video ? CGSize(width: min(interior.height * 16 / 9, interior.width * 1.12), height: interior.height) : interior
+        }
+        return video ? CGSize(width: interior.height * 9 / 16, height: interior.height) : interior
     }
-
-    /// The album button sits left of the shutter, the look dial right of it.
-    var albumCenter: CGPoint { CGPoint(x: body.minX + pad + 30 * u, y: controlsY - 6 * u) }
-    var dialCenter: CGPoint { CGPoint(x: body.maxX - pad - 36 * u, y: controlsY - 8 * u) }
-    var shutterCenter: CGPoint { CGPoint(x: body.midX, y: controlsY) }
 }
 
 struct InstantCamera: View {
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let u = lay.u
         ZStack(alignment: .topLeading) {
             Clay.backdrop
             BackdropGlow(lay: lay)
-            FlashBump(u: u)
-                .frame(width: lay.flash.width, height: lay.flash.height)
-                .position(x: lay.flash.midX, y: lay.flash.midY)
+            FlashBlock(lay: lay)
             CameraShell(lay: lay)
             ViewfinderWindow(lay: lay)
-            TopStrip(lay: lay)
-            AlbumButton(u: u)
+            RecLampBadge(lay: lay)
+            AlbumButton(d: lay.albumD, u: lay.u)
                 .position(lay.albumCenter)
-            ShutterButton(u: u)
+            SelfieSwitch(size: lay.flipSize)
+                .position(lay.flipCenter)
+            ShutterButton(d: lay.shutterD, u: lay.u)
                 .position(lay.shutterCenter)
-            LookDial(u: u)
+            LookDial(d: lay.dialD, u: lay.u)
                 .position(lay.dialCenter)
-            PrintSlot(u: u)
+            PrintSlot(u: lay.u)
                 .frame(width: lay.slot.width, height: lay.slot.height)
                 .position(x: lay.slot.midX, y: lay.slot.midY)
             Strap(lay: lay)
             ProDrawer(lay: lay)
-            DrawerHandle(u: u)
+            DrawerHandle(u: lay.u)
                 .frame(width: lay.handle.width, height: lay.handle.height)
                 .position(x: lay.handle.midX, y: lay.handle.midY)
             PrintStage(lay: lay)
@@ -139,86 +235,199 @@ struct InstantCamera: View {
     }
 }
 
+// MARK: - shapes
+
+/// The viewfinder window: a chunky rounded square whose sides bow out a little, like an old TV tube.
+struct TVShape: InsettableShape {
+    var radius: CGFloat = 0.24
+    var bulge: CGFloat = 0.018
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let m: CGFloat = min(r.width, r.height)
+        let b: CGFloat = m * bulge
+        let c: CGFloat = max(0, m * radius - insetAmount * 0.3)
+        let x0 = r.minX + b, x1 = r.maxX - b, y0 = r.minY + b, y1 = r.maxY - b
+        var p = Path()
+        p.move(to: CGPoint(x: x0 + c, y: y0))
+        p.addQuadCurve(to: CGPoint(x: x1 - c, y: y0), control: CGPoint(x: r.midX, y: y0 - 2 * b))
+        p.addQuadCurve(to: CGPoint(x: x1, y: y0 + c), control: CGPoint(x: x1, y: y0))
+        p.addQuadCurve(to: CGPoint(x: x1, y: y1 - c), control: CGPoint(x: x1 + 2 * b, y: r.midY))
+        p.addQuadCurve(to: CGPoint(x: x1 - c, y: y1), control: CGPoint(x: x1, y: y1))
+        p.addQuadCurve(to: CGPoint(x: x0 + c, y: y1), control: CGPoint(x: r.midX, y: y1 + 2 * b))
+        p.addQuadCurve(to: CGPoint(x: x0, y: y1 - c), control: CGPoint(x: x0, y: y1))
+        p.addQuadCurve(to: CGPoint(x: x0, y: y0 + c), control: CGPoint(x: x0 - 2 * b, y: r.midY))
+        p.addQuadCurve(to: CGPoint(x: x0 + c, y: y0), control: CGPoint(x: x0, y: y0))
+        p.closeSubpath()
+        return p
+    }
+
+    func inset(by amount: CGFloat) -> TVShape {
+        var s = self
+        s.insetAmount += amount
+        return s
+    }
+}
+
+/// Glossy soft plastic: base gradient, a broad top-left sheen, light edge on top, shaded edge below.
+struct GlossPlastic<S: InsettableShape>: View {
+    let shape: S
+    let base: RGB
+    var sheen: Double = 0.55
+    var edge: CGFloat = 2.5
+
+    var body: some View {
+        let light = base.tone(0.30).color, mid = base.color, deep = base.tone(-0.18).color
+        ZStack {
+            shape.fill(LinearGradient(stops: [
+                .init(color: light, location: 0), .init(color: mid, location: 0.45), .init(color: deep, location: 1),
+            ], startPoint: UnitPoint(x: 0.3, y: 0), endPoint: UnitPoint(x: 0.7, y: 1)))
+            shape.fill(RadialGradient(colors: [Color.white.opacity(sheen * 0.55), Color.white.opacity(0)],
+                                      center: UnitPoint(x: 0.28, y: 0.18), startRadius: 0, endRadius: 140))
+                .blendMode(.softLight)
+            shape.inset(by: edge * 0.6)
+                .stroke(LinearGradient(colors: [Color.white.opacity(sheen), Color.white.opacity(0)], startPoint: .top, endPoint: .center), lineWidth: edge)
+                .blur(radius: edge * 0.35)
+            shape.inset(by: edge * 0.5)
+                .stroke(LinearGradient(colors: [Color.black.opacity(0), base.tone(-0.42).color.opacity(0.55)], startPoint: .center, endPoint: .bottom), lineWidth: edge)
+                .blur(radius: edge * 0.4)
+        }
+        .compositingGroup()
+    }
+}
+
+// MARK: - body
+
 /// Soft light pool behind the camera and its contact shadow on the backdrop.
 struct BackdropGlow: View {
     let lay: BodyLayout
     var body: some View {
+        let b = lay.body
         ZStack(alignment: .topLeading) {
-            RadialGradient(colors: [Color.white.opacity(0.75), .clear], center: .center, startRadius: 0, endRadius: lay.body.width * 0.8)
-                .frame(width: lay.body.width * 1.6, height: lay.body.height * 1.1)
-                .position(x: lay.body.midX, y: lay.body.midY - lay.body.height * 0.1)
-            Ellipse().fill(Clay.shadow.opacity(0.30))
-                .frame(width: lay.body.width * 0.92, height: 26 * lay.u)
-                .blur(radius: 14 * lay.u)
-                .position(x: lay.body.midX + 6 * lay.u, y: lay.body.maxY + 4 * lay.u)
+            RadialGradient(colors: [Color.white.opacity(0.8), .clear], center: .center, startRadius: 0, endRadius: max(b.width, b.height) * 0.7)
+                .frame(width: b.width * 1.8, height: b.height * 1.3)
+                .position(x: b.midX, y: b.midY - b.height * 0.06)
+            Ellipse().fill(Clay.shadow.opacity(0.32))
+                .frame(width: b.width * 0.9, height: 26 * lay.u)
+                .blur(radius: 16 * lay.u)
+                .position(x: b.midX + 10 * lay.u, y: b.maxY + 8 * lay.u)
         }
         .allowsHitTesting(false)
     }
 }
 
-/// Body: cream side shell (the thickness), coral faceplate, soft shadow.
+/// Body: cream rim (the shell's thickness, seen on the left and bottom), glossy faceplate, deep shadow,
+/// and the recess the viewfinder sits in.
 struct CameraShell: View {
     let lay: BodyLayout
+
     var body: some View {
-        let b = lay.body, u = lay.u, r = lay.corner
+        let t = ThemeStore.shared.theme
+        let b = lay.body, u = lay.u, r = lay.corner, tr = lay.trim
+        let shell = RoundedRectangle(cornerRadius: r + tr, style: .continuous)
+        let face = RoundedRectangle(cornerRadius: r, style: .continuous)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: r + 4 * u, style: .continuous)
-                .fill(Clay.shadow.opacity(0.22))
+            // drop shadow + contact shadow
+            shell.fill(Clay.shadow.opacity(0.30))
                 .frame(width: b.width, height: b.height)
-                .blur(radius: 16 * u)
-                .offset(x: b.minX + 8 * u, y: b.minY + 16 * u)
-            ClayFill.cream(RoundedRectangle(cornerRadius: r + 4 * u, style: .continuous))
-                .frame(width: b.width + 8 * u, height: b.height + 7 * u)
-                .offset(x: b.minX - 4 * u, y: b.minY)
-            ClayFill(shape: RoundedRectangle(cornerRadius: r, style: .continuous),
-                     light: Clay.coralLight, base: Clay.coral, deep: Clay.coralDeep, highlight: 0.5)
-                .frame(width: b.width, height: b.height - 2 * u)
+                .blur(radius: 22 * u)
+                .offset(x: b.minX + 14 * u, y: b.minY + 22 * u)
+            shell.fill(Clay.shadow.opacity(0.25))
+                .frame(width: b.width, height: b.height)
+                .blur(radius: 5 * u)
+                .offset(x: b.minX + 3 * u, y: b.minY + 6 * u)
+            // the rim: a cream band all around, thicker on the left and the bottom
+            GlossPlastic(shape: shell, base: t.rgb(.trim), sheen: 0.7, edge: 3 * u)
+                .frame(width: b.width + 1.6 * tr, height: b.height + 1.4 * tr)
+                .offset(x: b.minX - 1.3 * tr, y: b.minY - 0.15 * tr)
+            shell.fill(LinearGradient(colors: [Color.black.opacity(0.0), t.rgb(.trim).tone(-0.3).color.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: b.width + 1.6 * tr, height: b.height + 1.4 * tr)
+                .offset(x: b.minX - 1.3 * tr, y: b.minY - 0.15 * tr)
+                .opacity(0.35)
+            // faceplate
+            GlossPlastic(shape: face, base: t.rgb(.body), sheen: 0.6, edge: 4 * u)
+                .frame(width: b.width, height: b.height)
                 .offset(x: b.minX, y: b.minY)
-            // recess shadow under the viewfinder window
-            RoundedRectangle(cornerRadius: lay.window.width * 0.14, style: .continuous)
-                .fill(Clay.coralDeep.opacity(0.75))
-                .frame(width: lay.window.width - 6 * u, height: lay.window.height)
-                .blur(radius: 6 * u)
-                .offset(x: lay.window.minX + 3 * u, y: lay.window.minY + 9 * u)
+            // inner rim highlight on the face edge
+            face.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0.0), t.darker(.body).opacity(0.35)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.4 * u)
+                .frame(width: b.width, height: b.height)
+                .offset(x: b.minX, y: b.minY)
+            // the viewfinder recess: the window sits into the body
+            TVShape().fill(t.darker(.body).opacity(0.85))
+                .frame(width: lay.window.width + 8 * u, height: lay.window.height + 8 * u)
+                .blur(radius: 7 * u)
+                .offset(x: lay.window.minX - 2 * u, y: lay.window.minY + 4 * u)
+            TVShape().stroke(Color.white.opacity(0.45), lineWidth: 2 * u)
+                .frame(width: lay.window.width + 10 * u, height: lay.window.height + 10 * u)
+                .blur(radius: 1.5 * u)
+                .mask(LinearGradient(colors: [.clear, .white], startPoint: .center, endPoint: .bottom))
+                .offset(x: lay.window.minX - 5 * u, y: lay.window.minY - 1 * u)
+            // print slot recess
+            Capsule().fill(t.darker(.body).opacity(0.7))
+                .frame(width: lay.slot.width + 6 * u, height: lay.slot.height + 6 * u)
+                .blur(radius: 5 * u)
+                .offset(x: lay.slot.minX - 3 * u, y: lay.slot.minY + 2 * u)
+            // side buttons on the right edge (moulding detail)
+            if !lay.landscape {
+                ForEach(0..<2, id: \.self) { k in
+                    Capsule().fill(t.rgb(.trim).tone(-0.1).color)
+                        .frame(width: 4 * u, height: (k == 0 ? 34 : 22) * u)
+                        .offset(x: b.maxX - 1 * u, y: b.minY + b.height * (k == 0 ? 0.36 : 0.45))
+                }
+            }
         }
         .allowsHitTesting(false)
     }
 }
 
-/// Flash on top of the body: tap for off / auto / on. Lights up with pop lines when it will fire.
-struct FlashBump: View {
-    let u: CGFloat
+/// Flash: a tall chunky block standing up from the top edge. Tap for off / auto / on.
+struct FlashBlock: View {
+    let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
+        let t = ThemeStore.shared.theme
+        let u = lay.u, f = lay.flash
         let on = engine.flash != .off
+        let blockShape = RoundedRectangle(cornerRadius: f.width * 0.2, style: .continuous)
         Button { model.tapFlash() } label: {
-            ZStack {
-                ClayFill.sky(RoundedRectangle(cornerRadius: 12 * u, style: .continuous))
-                RoundedRectangle(cornerRadius: 6 * u, style: .continuous)
-                    .fill(on ? Color(red: 1, green: 0.97, blue: 0.86) : Clay.skyDeep.opacity(0.55))
-                    .overlay(RoundedRectangle(cornerRadius: 6 * u).strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
-                    .frame(width: 34 * u, height: 14 * u)
-                    .shadow(color: on ? Color(red: 1, green: 0.9, blue: 0.5) : .clear, radius: 6)
-                    .offset(y: -6 * u)
-                HStack(spacing: 2 * u) {
+            ZStack(alignment: .top) {
+                // block shadow on the body
+                blockShape.fill(Clay.shadow.opacity(0.25)).blur(radius: 4 * u).offset(x: 4 * u, y: 6 * u)
+                GlossPlastic(shape: blockShape, base: t.rgb(.flash), sheen: 0.7, edge: 3 * u)
+                // stepped top lip (the head leans forward like the mockup)
+                GlossPlastic(shape: RoundedRectangle(cornerRadius: f.width * 0.16, style: .continuous), base: t.rgb(.flash).tone(0.08), sheen: 0.8, edge: 2.5 * u)
+                    .frame(width: f.width * 1.08, height: f.height * 0.34)
+                    .offset(x: f.width * 0.06, y: -1 * u)
+                // flash window
+                RoundedRectangle(cornerRadius: 5 * u, style: .continuous)
+                    .fill(on ? LinearGradient(colors: [Color.white, Color(red: 1, green: 0.95, blue: 0.78)], startPoint: .top, endPoint: .bottom)
+                             : LinearGradient(colors: [t.rgb(.flash).tone(0.5).color, t.rgb(.flash).tone(-0.1).color], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 5 * u, style: .continuous).strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
+                    .frame(width: f.width * 0.66, height: f.height * 0.13)
+                    .shadow(color: on ? Color(red: 1, green: 0.9, blue: 0.5) : .clear, radius: 8)
+                    .offset(x: f.width * 0.05, y: f.height * 0.09)
+                HStack(spacing: 1.5 * u) {
                     Image(systemName: on ? "bolt.fill" : "bolt.slash.fill")
                     if engine.flash == .auto { Text(verbatim: "A") }
                 }
-                .font(Clay.font(11 * u, .heavy))
-                .foregroundStyle(Color.white)
-                .offset(y: 10 * u)
+                .font(Clay.font(9 * u, .heavy))
+                .foregroundStyle(t.ink(on: .flash).opacity(0.85))
+                .offset(y: f.height * 0.36)
             }
+            .frame(width: f.width, height: f.height)
         }
-        .buttonStyle(SquishStyle())
+        .buttonStyle(PressStyle(depth: 4 * lay.u))
         .overlay(alignment: .top) {
-            if on { PopLines(count: 3, spread: 80).frame(width: 90 * u, height: 70 * u).offset(y: -14 * u) }
+            if on { PopLines(count: 3, spread: 90).frame(width: f.width * 2.1, height: f.width * 1.6).offset(y: -f.width * 0.5) }
         }
-        .opacity(engine.flashAvailable || engine.mode == .video ? 1 : 0.85)
         .accessibilityIdentifier("btn.flash")
         .accessibilityLabel(L("a11y.flash"))
         .accessibilityValue(flashValue)
+        .position(x: f.midX, y: f.midY)
     }
 
     private var flashValue: String {
@@ -234,53 +443,43 @@ struct FlashBump: View {
 struct SquishStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.93 : 1)
-            .animation(.spring(response: 0.2, dampingFraction: 0.5), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.2, dampingFraction: 0.45), value: configuration.isPressed)
     }
 }
 
-/// Top of the faceplate: settings, recording lamp + timer badge, the name, and the selfie pill switch.
-struct TopStrip: View {
+/// A physical push: the part sinks into the body (moves down, squashes, loses its shadow).
+struct PressStyle: ButtonStyle {
+    var depth: CGFloat = 3
+    func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed
+        configuration.label
+            .scaleEffect(x: down ? 0.95 : 1, y: down ? 0.9 : 1, anchor: .bottom)
+            .offset(y: down ? depth : 0)
+            .brightness(down ? -0.04 : 0)
+            .animation(.spring(response: 0.16, dampingFraction: 0.42), value: down)
+            .onChange(of: down) { _, d in if d { Feedback.shared.play(.button, intensity: 0.5) } }
+    }
+}
+
+/// A tiny recording lamp in the top-left corner of the faceplate (+ the self-timer badge).
+struct RecLampBadge: View {
     let lay: BodyLayout
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var engine: CameraEngine
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        let u = lay.u, b = lay.body
-        ZStack(alignment: .topLeading) {
-            Button { model.showSettings = true } label: { Image(systemName: "gearshape.fill") }
-                .buttonStyle(ClayButtonStyle(size: 32 * u, tone: .sky, feel: .pop))
-                .accessibilityIdentifier("btn.settings")
-                .accessibilityLabel(L("a11y.settings"))
-                .position(x: b.minX + lay.pad + 18 * u, y: lay.topStripY)
-            HStack(spacing: 6 * u) {
-                RecLamp(u: u)
-                if settings.timer > 0 {
-                    Text(verbatim: "\(settings.timer)s")
-                        .font(Clay.font(11 * u, .heavy)).foregroundStyle(Color.white)
-                        .padding(.horizontal, 6 * u).frame(height: 18 * u)
-                        .background(Capsule().fill(Clay.coralDeep.opacity(0.7)))
-                }
-            }
-            .position(x: b.minX + lay.pad + 62 * u, y: lay.topStripY)
-            Text(verbatim: "lahza")
-                .font(Clay.font(17 * u, .heavy))
-                .foregroundStyle(Clay.creamLight.opacity(0.92))
-                .shadow(color: Clay.coralDeep.opacity(0.8), radius: 0, x: 0, y: 1.2)
-                .position(x: b.midX, y: lay.topStripY)
-                .allowsHitTesting(false)
-            if model.frontIndex != nil {
-                Button { model.flipCamera() } label: {
-                    PillSwitch(on: model.isFront, width: 54 * u, height: 26 * u)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("toggle.flip")
-                .accessibilityLabel(L("a11y.flip"))
-                .accessibilityValue(model.isFront ? L("lens.front") : L("lens.back"))
-                .position(x: b.maxX - lay.pad - 30 * u, y: lay.topStripY)
+        let u = lay.u
+        HStack(spacing: 5 * u) {
+            RecLamp(u: u)
+            if settings.timer > 0 {
+                Text(verbatim: "\(settings.timer)s")
+                    .font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.white)
+                    .padding(.horizontal, 5 * u).frame(height: 16 * u)
+                    .background(Capsule().fill(Color.black.opacity(0.25)))
+                    .accessibilityIdentifier("badge.timer")
             }
         }
+        .position(x: lay.lamp.x + (settings.timer > 0 ? 16 * u : 0), y: lay.lamp.y)
     }
 }
 
@@ -292,10 +491,11 @@ struct RecLamp: View {
     var body: some View {
         let on = engine.isRecording
         Circle()
-            .fill(on ? Clay.rec : Clay.coralDeep.opacity(0.55))
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+            .fill(RadialGradient(colors: on ? [Color(red: 1, green: 0.6, blue: 0.55), Clay.rec] : [Color.white.opacity(0.55), Color.black.opacity(0.18)],
+                                 center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 6 * u))
+            .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 1))
             .frame(width: 10 * u, height: 10 * u)
-            .shadow(color: on ? Clay.rec : .clear, radius: pulse ? 6 : 2)
+            .shadow(color: on ? Clay.rec : .clear, radius: pulse ? 7 : 2)
             .onChange(of: on) { _, v in
                 if v { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } else { pulse = false }
             }
@@ -306,41 +506,58 @@ struct RecLamp: View {
     }
 }
 
-/// Big shutter: cream button in a sky-blue ring (coral dot in video). Real press travel.
+/// Big shutter: a raised glossy cream push button in a recess moulded into the body.
+/// Press: it sinks with real travel; in video mode a small red dot marks it, glowing while recording.
 struct ShutterButton: View {
+    let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
     @State private var recPulse = false
 
     var body: some View {
-        let d = 86 * u
+        let t = ThemeStore.shared.theme
         let down = model.shutterDown
         let video = engine.mode == .video
+        let cap: CGFloat = d * 0.66
+        let collar: CGFloat = d * 0.86
         ZStack {
-            Circle().fill(Clay.shadow.opacity(0.3)).frame(width: d, height: d).offset(y: 5 * u).blur(radius: 4 * u)
-            ClayFill.sky(Circle()).frame(width: d, height: d)
-            Circle().fill(Clay.skyDeep.opacity(0.6)).frame(width: d * 0.76, height: d * 0.76).blur(radius: 1.5)
+            // recess in the body
+            Circle().fill(RadialGradient(colors: [t.darker(.body), t.deep(.body)], center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: d * 0.5))
+                .frame(width: d, height: d)
+            Circle().stroke(Color.black.opacity(0.28), lineWidth: 4 * u).blur(radius: 3 * u).frame(width: d, height: d).clipShape(Circle())
+            Circle().trim(from: 0.05, to: 0.45).stroke(Color.white.opacity(0.4), lineWidth: 1.5 * u)
+                .frame(width: d - 2 * u, height: d - 2 * u)
+            // collar
+            GlossPlastic(shape: Circle(), base: t.rgb(.shutter).tone(-0.06), sheen: 0.6, edge: 2.5 * u)
+                .frame(width: collar, height: collar)
+                .shadow(color: Clay.shadow.opacity(0.35), radius: 3 * u, y: 3 * u)
+            Circle().fill(t.rgb(.shutter).tone(-0.3).color.opacity(0.6)).frame(width: cap + 6 * u, height: cap + 6 * u).blur(radius: 2 * u)
+            // the cap
             ZStack {
-                ClayFill.cream(Circle())
+                Circle().fill(RadialGradient(colors: [t.rgb(.shutter).tone(0.5).color, t.color(.shutter), t.rgb(.shutter).tone(-0.14).color],
+                                             center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                Circle().trim(from: 0.55, to: 0.85).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 2 * u, lineCap: .round))
+                    .rotationEffect(.degrees(-20)).padding(cap * 0.1).blur(radius: 0.6)
+                Ellipse().fill(Color.white.opacity(0.55)).frame(width: cap * 0.32, height: cap * 0.16).blur(radius: 3 * u)
+                    .offset(x: -cap * 0.14, y: -cap * 0.22)
                 if video {
-                    Circle().fill(LinearGradient(colors: [Clay.coralLight, Clay.rec], startPoint: .top, endPoint: .bottom))
-                        .frame(width: d * (engine.isRecording ? 0.26 : 0.34), height: d * (engine.isRecording ? 0.26 : 0.34))
-                        .clipShape(RoundedRectangle(cornerRadius: engine.isRecording ? 4 * u : d, style: .continuous))
-                        .scaleEffect(recPulse ? 1.12 : 1)
+                    Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.55, blue: 0.5), Clay.rec], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: cap * 0.12))
+                        .frame(width: cap * (engine.isRecording ? 0.2 : 0.16), height: cap * (engine.isRecording ? 0.2 : 0.16))
+                        .shadow(color: engine.isRecording ? Clay.rec : .clear, radius: recPulse ? 8 : 2)
                 }
                 if let c = model.countdown {
-                    Text(verbatim: "\(c)").font(Clay.font(26 * u, .heavy)).foregroundStyle(Clay.coralDeep)
+                    Text(verbatim: "\(c)").font(Clay.font(cap * 0.36, .heavy)).foregroundStyle(t.deep(.body))
                 }
             }
-            .frame(width: d * 0.70, height: d * 0.70)
-            .offset(y: down ? 3 * u : 0)
-            .scaleEffect(down ? 0.95 : 1)
-            .shadow(color: Clay.shadow.opacity(down ? 0.1 : 0.35), radius: down ? 1 : 3, y: down ? 1 : 4 * u)
+            .frame(width: cap, height: cap)
+            .shadow(color: Clay.shadow.opacity(down ? 0.12 : 0.45), radius: down ? 1 : 5 * u, y: down ? 1 : 6 * u)
+            .scaleEffect(down ? 0.93 : 1)
+            .offset(y: down ? 4 * u : 0)
         }
         .frame(width: d, height: d)
         .contentShape(Circle())
-        .animation(.spring(response: 0.16, dampingFraction: 0.55), value: down)
+        .animation(.spring(response: 0.14, dampingFraction: 0.45), value: down)
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { _ in model.pressShutter() }
             .onEnded { v in
@@ -358,38 +575,43 @@ struct ShutterButton: View {
     }
 }
 
-/// Album button: a tiny stack of prints showing the newest one.
+/// Round button (left of the face): a little stack of prints, opens the album.
 struct AlbumButton: View {
+    let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var roll: RollStore
 
     var body: some View {
-        let d = 54 * u
+        let t = ThemeStore.shared.theme
         Button {
             model.feel.play(.printSlide)
             model.showRoll = true
         } label: {
             ZStack {
-                ClayFill.sky(Circle())
+                Circle().fill(t.darker(.body).opacity(0.6)).frame(width: d + 5 * u, height: d + 5 * u).blur(radius: 1.5 * u)
+                GlossPlastic(shape: Circle(), base: t.rgb(.buttons), sheen: 0.7, edge: 2 * u)
+                    .shadow(color: Clay.shadow.opacity(0.35), radius: 2.5 * u, y: 3 * u)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 2 * u).fill(Clay.creamDeep).frame(width: 24 * u, height: 29 * u).rotationEffect(.degrees(-10))
-                    MiniPrint(image: roll.items.first.flatMap { roll.thumbnail($0) }, u: u).rotationEffect(.degrees(6))
+                    RoundedRectangle(cornerRadius: 1.5 * u).fill(t.rgb(.trim).tone(-0.1).color).frame(width: d * 0.36, height: d * 0.42).rotationEffect(.degrees(-12))
+                    MiniPrint(image: roll.items.first.flatMap { roll.thumbnail($0) }, w: d * 0.36).rotationEffect(.degrees(6))
                 }
-                .offset(y: -1 * u)
-                if !roll.items.isEmpty {
-                    Text(verbatim: "\(min(roll.items.count, 99))")
-                        .font(Clay.font(10 * u, .heavy)).foregroundStyle(Color.white).monospacedDigit()
-                        .frame(minWidth: 18 * u, minHeight: 18 * u)
-                        .background(Circle().fill(Clay.coralDeep))
-                        .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.5))
-                        .offset(x: d * 0.34, y: -d * 0.34)
-                }
+                .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
             }
             .frame(width: d, height: d)
         }
-        .buttonStyle(SquishStyle())
-        .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
+        .buttonStyle(PressStyle(depth: 2.5 * u))
+        .overlay(alignment: .topTrailing) {
+            if !roll.items.isEmpty {
+                Text(verbatim: "\(min(roll.items.count, 99))")
+                    .font(Clay.font(8.5 * u, .heavy)).foregroundStyle(Color.white).monospacedDigit()
+                    .frame(minWidth: 15 * u, minHeight: 15 * u)
+                    .background(Circle().fill(t.darker(.body)))
+                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.2))
+                    .offset(x: 5 * u, y: -4 * u)
+                    .allowsHitTesting(false)
+            }
+        }
         .accessibilityIdentifier("btn.roll")
         .accessibilityLabel(L("a11y.roll"))
         .accessibilityValue("\(model.frameCount)")
@@ -398,60 +620,100 @@ struct AlbumButton: View {
 
 struct MiniPrint: View {
     let image: UIImage?
-    let u: CGFloat
+    let w: CGFloat
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Clay.creamDeep
+                Color(red: 0.85, green: 0.82, blue: 0.78)
                 if let i = image { Image(uiImage: i).resizable().scaledToFill() }
             }
-            .frame(width: 20 * u, height: 20 * u)
+            .frame(width: w * 0.84, height: w * 0.84)
             .clipped()
-            .padding(.top, 2 * u)
+            .padding(.top, w * 0.08)
             Spacer(minLength: 0)
         }
-        .frame(width: 24 * u, height: 29 * u)
-        .background(RoundedRectangle(cornerRadius: 2 * u).fill(Clay.creamLight))
-        .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+        .frame(width: w, height: w * 1.17)
+        .background(RoundedRectangle(cornerRadius: 1.5).fill(Color.white))
     }
 }
 
-/// Look dial: a knurled cream dial with weather-style marks; turn it (or tap a side) for the next look.
+/// Pill switch (right of the face): back camera <-> selfie.
+struct SelfieSwitch: View {
+    let size: CGSize
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let t = ThemeStore.shared.theme
+        let on = model.isFront
+        let h = size.height
+        Button { model.flipCamera() } label: {
+            ZStack(alignment: on ? .trailing : .leading) {
+                Capsule().fill(t.darker(.body).opacity(0.6)).frame(width: size.width + 4, height: h + 4).blur(radius: 1.5)
+                GlossPlastic(shape: Capsule(), base: t.rgb(.buttons), sheen: 0.7, edge: 2)
+                    .overlay(Capsule().inset(by: 2).stroke(Color.black.opacity(0.12), lineWidth: 2).blur(radius: 1.5).offset(y: 1).clipShape(Capsule()))
+                ZStack {
+                    GlossPlastic(shape: Circle(), base: t.rgb(.trim), sheen: 0.9, edge: 1.5)
+                    Image(systemName: on ? "person.fill" : "camera.fill")
+                        .font(.system(size: h * 0.3, weight: .bold))
+                        .foregroundStyle(t.rgb(.buttons).tone(-0.25).color.opacity(0.8))
+                }
+                .frame(width: h - 6, height: h - 6)
+                .padding(3)
+                .shadow(color: Clay.shadow.opacity(0.35), radius: 2, y: 2)
+            }
+            .frame(width: size.width, height: h)
+            .animation(.spring(response: 0.26, dampingFraction: 0.55), value: on)
+        }
+        .buttonStyle(PressStyle(depth: 2))
+        .opacity(model.frontIndex == nil ? 0.5 : 1)
+        .accessibilityIdentifier("toggle.flip")
+        .accessibilityLabel(L("a11y.flip"))
+        .accessibilityValue(on ? L("lens.front") : L("lens.back"))
+    }
+}
+
+/// Look dial: a big knurled cream dial with weather-style marks; turn it (or tap a side) for the next look.
 struct LookDial: View {
+    let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let d = 64 * u
-        VStack(spacing: 4 * u) {
-            ZStack {
-                Circle().fill(Clay.shadow.opacity(0.3)).offset(y: 4 * u).blur(radius: 3 * u)
-                DialFace(rotor: model.lookRotor, count: model.looks.count, u: u)
-                Circle().fill(swatchColor).frame(width: 14 * u, height: 14 * u)
-                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
-                    .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-                Triangle().fill(Clay.creamLight).frame(width: 9 * u, height: 7 * u).offset(y: -d / 2 - 6 * u)
-            }
-            .frame(width: d, height: d)
-            .rotary(model.lookRotor, degPerStep: 45, size: d)
-            .accessibilityElement(children: .ignore)
-            .accessibilityIdentifier("dial.look")
-            .accessibilityLabel(L("control.look"))
-            .accessibilityValue(model.look.name)
+        let t = ThemeStore.shared.theme
+        ZStack {
+            // the dial's side (its thickness) and its shadow on the body
+            Circle().fill(Clay.shadow.opacity(0.35)).frame(width: d, height: d).offset(x: 3 * u, y: 7 * u).blur(radius: 4 * u)
+            Circle().fill(t.rgb(.dial).tone(-0.28).color).frame(width: d, height: d).offset(y: 4.5 * u)
+            DialFace(rotor: model.lookRotor, count: model.visibleLooks.count, d: d, u: u, base: t.rgb(.dial), marks: model.visibleLooks.map { LookTint.mark($0.id) })
+                .frame(width: d, height: d)
+            // pointer above, and a small one on the side like the mockup
+            Triangle().fill(t.rgb(.trim).tone(0.4).color).frame(width: 9 * u, height: 7 * u)
+                .shadow(color: Clay.shadow.opacity(0.3), radius: 1, y: 1)
+                .offset(y: -d / 2 - 8 * u)
+            Triangle().fill(t.rgb(.trim).tone(0.4).color).frame(width: 6 * u, height: 5 * u)
+                .rotationEffect(.degrees(-90))
+                .offset(x: -d / 2 - 8 * u)
+        }
+        .frame(width: d, height: d)
+        .rotary(model.lookRotor, degPerStep: 360.0 / Double(max(model.visibleLooks.count, 8)), size: d)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("dial.look")
+        .accessibilityLabel(L("control.look"))
+        .accessibilityValue(model.look.name)
+        .overlay(alignment: .bottom) {
             Text(verbatim: model.look.name)
-                .font(Clay.font(10.5 * u, .heavy))
-                .foregroundStyle(Clay.creamLight)
-                .shadow(color: Clay.coralDeep.opacity(0.8), radius: 0, y: 1)
+                .font(Clay.font(9.5 * u, .heavy))
+                .foregroundStyle(t.ink(on: .body).opacity(0.85))
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(width: 92 * u)
+                .frame(width: d * 1.3)
+                .offset(y: 17 * u)
                 .accessibilityIdentifier("label.look")
+                .allowsHitTesting(false)
         }
     }
-
-    private var swatchColor: Color { LookTint.color(model.look.id) }
 }
 
-/// A representative colour for each look (dial dot and film strip).
+/// A representative colour and mark for each look.
 enum LookTint {
     static func color(_ id: String) -> Color {
         switch id {
@@ -462,7 +724,22 @@ enum LookTint {
         case "souq_brass": return Color(red: 0.74, green: 0.50, blue: 0.24)
         case "palm_grove": return Color(red: 0.42, green: 0.65, blue: 0.40)
         case "basra_haze": return Color(red: 0.72, green: 0.70, blue: 0.86)
-        default: return Color(red: 0.94, green: 0.90, blue: 0.80)
+        case "natural": return Color(red: 0.94, green: 0.90, blue: 0.80)
+        default: return Color(red: 0.80, green: 0.62, blue: 0.85)
+        }
+    }
+
+    static func mark(_ id: String) -> String {
+        switch id {
+        case "natural": return "sun.max"
+        case "baghdad_dusk": return "sunset"
+        case "desert_gold": return "sun.haze"
+        case "tigris_night": return "moon.stars"
+        case "silver60": return "circle.lefthalf.filled"
+        case "souq_brass": return "flame"
+        case "palm_grove": return "leaf"
+        case "basra_haze": return "cloud.sun"
+        default: return "sparkles"
         }
     }
 }
@@ -470,31 +747,40 @@ enum LookTint {
 struct DialFace: View {
     @ObservedObject var rotor: DetentRotor
     let count: Int
+    let d: CGFloat
     let u: CGFloat
+    let base: RGB
+    let marks: [String]
 
     var body: some View {
+        let n = max(1, count)
+        let step = 360.0 / Double(max(n, 8))
         ZStack {
             // knurled rim
-            Circle().fill(Clay.creamDeep)
-            ForEach(0..<36, id: \.self) { k in
-                Capsule().fill(Clay.creamLight.opacity(0.9))
-                    .frame(width: 2 * u, height: 5 * u)
-                    .offset(y: -29 * u)
-                    .rotationEffect(.degrees(Double(k) * 10))
+            Circle().fill(base.tone(-0.12).color)
+            ForEach(0..<48, id: \.self) { k in
+                Capsule().fill(base.tone(0.35).color.opacity(0.9))
+                    .frame(width: 1.6 * u, height: d * 0.07)
+                    .offset(y: -d / 2 + d * 0.035)
+                    .rotationEffect(.degrees(Double(k) * 7.5))
             }
-            ClayFill.cream(Circle()).padding(5 * u)
-            ForEach(0..<count, id: \.self) { k in
-                Image(systemName: Self.marks[k % Self.marks.count])
-                    .font(.system(size: 8 * u, weight: .bold))
-                    .foregroundStyle(Clay.ink.opacity(0.75))
-                    .offset(y: -18 * u)
-                    .rotationEffect(.degrees(-Double(k) * 45))
+            Circle().fill(RadialGradient(colors: [base.tone(0.45).color, base.color, base.tone(-0.1).color],
+                                         center: UnitPoint(x: 0.36, y: 0.3), startRadius: 0, endRadius: d * 0.5))
+                .padding(d * 0.075)
+            Circle().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.8), Color.black.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2 * u)
+                .padding(d * 0.075)
+            ForEach(0..<n, id: \.self) { k in
+                Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
+                    .font(.system(size: d * 0.13, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.8))
+                    .offset(y: -d * 0.28)
+                    .rotationEffect(.degrees(-Double(k) * step))
             }
+            Circle().fill(base.tone(-0.08).color).frame(width: d * 0.16, height: d * 0.16)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
         }
-        .rotationEffect(.degrees(rotor.position * 45))
+        .rotationEffect(.degrees(rotor.position * step))
     }
-
-    static let marks = ["sun.max.fill", "sunset.fill", "sun.haze.fill", "moon.stars.fill", "circle.lefthalf.filled", "flame.fill", "leaf.fill", "cloud.fill"]
 }
 
 struct Triangle: Shape {
@@ -508,46 +794,48 @@ struct Triangle: Shape {
     }
 }
 
-/// The print slot: sky-blue lip around a dark opening. Tap it to open the album.
+/// The print slot: a wide glossy lip around a dark opening. Tap it to open the album.
 struct PrintSlot: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
+        let t = ThemeStore.shared.theme
         GeometryReader { g in
+            let h = g.size.height, w = g.size.width
             ZStack {
-                ClayFill.sky(Capsule())
-                Capsule().fill(LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.13), Color(red: 0.32, green: 0.22, blue: 0.22)],
+                GlossPlastic(shape: Capsule(), base: t.rgb(.bezel), sheen: 0.75, edge: 3 * u)
+                    .shadow(color: Clay.shadow.opacity(0.35), radius: 4 * u, y: 4 * u)
+                Capsule().fill(LinearGradient(colors: [Color(red: 0.10, green: 0.08, blue: 0.09), Color(red: 0.26, green: 0.20, blue: 0.20)],
                                               startPoint: .top, endPoint: .bottom))
-                    .frame(width: g.size.width * 0.8, height: 9 * u)
-                    .overlay(Capsule().stroke(Clay.skyDeep, lineWidth: 1.5))
+                    .frame(width: w * 0.78, height: h * 0.32)
+                    .overlay(Capsule().stroke(t.rgb(.bezel).tone(-0.35).color, lineWidth: 1.5))
+                    .offset(y: h * 0.06)
+                Capsule().trim(from: 0.55, to: 0.95).stroke(Color.white.opacity(0.35), lineWidth: 1.2)
+                    .frame(width: w * 0.78, height: h * 0.32).offset(y: h * 0.06)
             }
         }
-        .shadow(color: Clay.coralDeep.opacity(0.5), radius: 3, y: 2)
+        .contentShape(Capsule())
         .onTapGesture { model.feel.play(.printSlide); model.showRoll = true }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("slot.print")
     }
 }
 
-/// Coral pull tab of the pro drawer (above the slot). Drag up or tap to open, down or tap to close.
+/// Small pull tab of the pro drawer, tucked above the slot. Drag up or tap to open, down or tap to close.
 struct DrawerHandle: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
+        let t = ThemeStore.shared.theme
         ZStack {
-            ClayFill(shape: RoundedRectangle(cornerRadius: 9 * u, style: .continuous),
-                     light: Clay.coralLight, base: Clay.coral, deep: Clay.coralDeep, highlight: 0.7)
-            HStack(spacing: 3 * u) {
-                ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color.white.opacity(0.75)).frame(width: 3 * u, height: 9 * u) }
-            }
-            Image(systemName: model.drawerOpen ? "chevron.down" : "chevron.up")
-                .font(.system(size: 8 * u, weight: .heavy)).foregroundStyle(Color.white.opacity(0.9))
-                .offset(x: 22 * u)
+            GlossPlastic(shape: RoundedRectangle(cornerRadius: 6 * u, style: .continuous), base: t.rgb(.body).tone(-0.05), sheen: 0.7, edge: 1.5 * u)
+                .shadow(color: Clay.shadow.opacity(0.35), radius: 2 * u, y: 2 * u)
+            Image(systemName: model.drawerOpen ? "chevron.compact.down" : "chevron.compact.up")
+                .font(.system(size: 10 * u, weight: .heavy)).foregroundStyle(Color.white.opacity(0.85))
         }
-        .shadow(color: Clay.shadow.opacity(0.35), radius: 3, y: 2)
-        .contentShape(Rectangle())
+        .contentShape(Rectangle().inset(by: -6 * u))
         .onTapGesture { model.setDrawer(!model.drawerOpen) }
         .gesture(DragGesture(minimumDistance: 8).onEnded { v in
             if v.translation.height < -10 { model.setDrawer(true) }
@@ -562,39 +850,45 @@ struct DrawerHandle: View {
     }
 }
 
-/// Braided cream strap hanging from a metal lug on the left side of the body.
+/// Braided cream rope strap from a metal ring on the left side. It hangs down beside the body and never
+/// crosses the print slot.
 struct Strap: View {
     let lay: BodyLayout
     var body: some View {
         let u = lay.u, b = lay.body
-        let lug = CGPoint(x: b.minX - 2 * u, y: lay.window.minY + lay.window.height * 0.22)
+        let lug = lay.lug
+        let bottomY: CGFloat = lay.landscape ? b.maxY + 10 * u : min(lay.size.height - 6 * u, b.maxY + 14 * u)
+        let outX: CGFloat = b.minX - max(14 * u, min(30 * u, b.minX - 4))
         let path = Path { p in
-            p.move(to: CGPoint(x: lug.x, y: lug.y + 10 * u))
-            p.addCurve(to: CGPoint(x: b.minX - 10 * u, y: lay.controlsY + 10 * u),
-                       control1: CGPoint(x: lug.x - 14 * u, y: lug.y + 70 * u),
-                       control2: CGPoint(x: b.minX - 15 * u, y: lay.controlsY - 60 * u))
-            p.addCurve(to: CGPoint(x: b.minX + b.width * 0.20, y: lay.slot.midY + 14 * u),
-                       control1: CGPoint(x: b.minX - 6 * u, y: lay.slot.midY + 6 * u),
-                       control2: CGPoint(x: b.minX + b.width * 0.06, y: lay.slot.midY + 22 * u))
-            p.addCurve(to: CGPoint(x: b.minX + 6 * u, y: lay.handle.minY - 6 * u),
-                       control1: CGPoint(x: b.minX + b.width * 0.30, y: lay.slot.midY + 6 * u),
-                       control2: CGPoint(x: b.minX + 20 * u, y: lay.handle.minY + 4 * u))
+            p.move(to: CGPoint(x: lug.x - 1 * u, y: lug.y + 22 * u))
+            p.addCurve(to: CGPoint(x: outX, y: (lug.y + bottomY) / 2 + 30 * u),
+                       control1: CGPoint(x: lug.x - 10 * u, y: lug.y + 80 * u),
+                       control2: CGPoint(x: outX - 4 * u, y: (lug.y + bottomY) / 2 - 40 * u))
+            p.addCurve(to: CGPoint(x: b.minX - 6 * u, y: bottomY),
+                       control1: CGPoint(x: outX + 4 * u, y: bottomY - 50 * u),
+                       control2: CGPoint(x: b.minX - 18 * u, y: bottomY - 6 * u))
+            p.addCurve(to: CGPoint(x: b.minX - 2 * u, y: lug.y + 60 * u),
+                       control1: CGPoint(x: b.minX + 8 * u, y: bottomY + 4 * u),
+                       control2: CGPoint(x: b.minX + 2 * u, y: (lug.y + bottomY) / 2 + 60 * u))
         }
+        let rope = Color(red: 0.95, green: 0.90, blue: 0.79)
         ZStack {
-            path.stroke(Clay.shadow.opacity(0.25), style: StrokeStyle(lineWidth: 9 * u, lineCap: .round)).offset(x: 2 * u, y: 4 * u).blur(radius: 2)
-            path.stroke(Color(red: 0.88, green: 0.82, blue: 0.70), style: StrokeStyle(lineWidth: 8.5 * u, lineCap: .round))
-            path.stroke(Color(red: 0.97, green: 0.93, blue: 0.84), style: StrokeStyle(lineWidth: 6 * u, lineCap: .round))
-            path.stroke(Color(red: 0.80, green: 0.73, blue: 0.60).opacity(0.85),
-                        style: StrokeStyle(lineWidth: 6 * u, lineCap: .butt, dash: [1.6 * u, 3.2 * u]))
-            path.stroke(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1.2 * u, lineCap: .round)).offset(x: -1.2 * u, y: -1 * u)
-            // lug ring + metal sleeve
-            Circle().strokeBorder(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.55)], startPoint: .top, endPoint: .bottom), lineWidth: 2.6 * u)
+            path.stroke(Clay.shadow.opacity(0.25), style: StrokeStyle(lineWidth: 8 * u, lineCap: .round)).offset(x: 3 * u, y: 5 * u).blur(radius: 2.5 * u)
+            path.stroke(Color(red: 0.80, green: 0.73, blue: 0.60), style: StrokeStyle(lineWidth: 7.5 * u, lineCap: .round))
+            path.stroke(rope, style: StrokeStyle(lineWidth: 5.6 * u, lineCap: .round))
+            path.stroke(Color(red: 0.78, green: 0.70, blue: 0.56).opacity(0.9),
+                        style: StrokeStyle(lineWidth: 5.6 * u, lineCap: .butt, dash: [1.4 * u, 2.6 * u], dashPhase: 0))
+            path.stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 1.1 * u, lineCap: .round)).offset(x: -1.1 * u, y: -0.8 * u)
+            // metal ring + crimp sleeve
+            Circle().strokeBorder(LinearGradient(colors: [Color(white: 0.97), Color(white: 0.55), Color(white: 0.85)], startPoint: .top, endPoint: .bottom), lineWidth: 2.8 * u)
                 .frame(width: 15 * u, height: 15 * u)
+                .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                 .position(lug)
             RoundedRectangle(cornerRadius: 2.5 * u)
-                .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.6), Color(white: 0.85)], startPoint: .leading, endPoint: .trailing))
-                .frame(width: 10 * u, height: 16 * u)
-                .position(x: lug.x - 1 * u, y: lug.y + 14 * u)
+                .fill(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.58), Color(white: 0.86)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: 9 * u, height: 17 * u)
+                .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+                .position(x: lug.x - 1 * u, y: lug.y + 16 * u)
         }
         .allowsHitTesting(false)
     }

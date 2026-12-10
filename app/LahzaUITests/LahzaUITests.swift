@@ -65,12 +65,18 @@ final class LahzaUITests: XCTestCase {
         tap("btn.flash")
         tapIfPresent("toggle.flip")
         tapIfPresent("toggle.flip")
-        tap("dial.look")
+        el("dial.look").tap()
+        XCTAssertTrue(el("vf.lookToast").waitForExistence(timeout: 1.5), "the look name should pop up on the glass")
+        usleep(300_000)
         tap("dial.look")
         el("dial.look").swipeRight()
         usleep(500_000)
         tapIfPresent("vfchip.uw")
         tapIfPresent("vfchip.w")
+        // drag on the glass: exposure (up/down) and focus (left/right)
+        el("vf.preview").swipeUp()
+        el("vf.preview").swipeLeft()
+        usleep(400_000)
         // shutter: flash, clack, the print comes out
         let before = Int(value("btn.roll")) ?? 0
         tap("btn.shutter")
@@ -124,15 +130,58 @@ final class LahzaUITests: XCTestCase {
     /// Every control on the camera body sits inside the screen and no two overlap (any iPhone size).
     func testLayoutNoOverlap() {
         launch()
-        checkLayout(["btn.flash", "btn.settings", "led.rec", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
-                     "dial.look", "label.look", "slot.print", "drawer.handle"], name: "layout_camera")
+        checkLayout(cameraIDs, name: "layout_camera")
         shot("00_layout")
         openDrawer()
-        var drawer = ["drawer.handle", "toggle.auto", "switch.capture", "knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev",
+        var drawer = ["drawer.handle", "toggle.auto", "switch.capture", "btn.customize", "btn.settings", "knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev",
                       "aid.grid", "aid.histogram", "aid.zebra", "aid.peaking", "btn.timer"]
         for opt in ["toggle.raw", "lens.uw", "lens.w", "lens.w2", "lens.tele", "btn.macro"] where el(opt).exists { drawer.append(opt) }
         checkLayout(drawer, name: "layout_drawer")
         shot("00_layout_drawer")
+    }
+
+    private let cameraIDs = ["btn.flash", "led.rec", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
+                             "dial.look", "label.look", "slot.print", "drawer.handle"]
+
+    /// The body relayouts sideways: everything still on screen, nothing overlapping, the shutter works.
+    func testLandscape() {
+        launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        shot("16_landscape")
+        checkLayout(cameraIDs, name: "layout_landscape")
+        tap("btn.shutter")
+        XCTAssertTrue(el("print.out").waitForExistence(timeout: 6), "print in landscape")
+        sleep(2)
+        shot("17_landscape_print")
+        openDrawer()
+        shot("18_landscape_drawer")
+        closeDrawer()
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Customize: presets, a part tab, a swatch, a body shape, done.
+    func testCustomize() {
+        launch()
+        openDrawer()
+        tap("btn.customize")
+        XCTAssertTrue(el("customize.view").waitForExistence(timeout: 5), "customize opens")
+        sleep(2)
+        tap("customize.preset.mint")
+        sleep(1)
+        shot("19_customize")
+        tap("customize.tab.bezel")
+        tap("customize.swatch.3")
+        tap("customize.shape.block")
+        sleep(1)
+        shot("20_customize_custom")
+        tap("customize.done")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5))
+        sleep(1)
+        shot("21_camera_custom")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     private func checkLayout(_ ids: [String], name: String) {
@@ -173,24 +222,50 @@ final class LahzaUITests: XCTestCase {
 
     func testSheets() {
         launch()
+        openDrawer()
         tap("btn.settings")
+        XCTAssertTrue(el("hub.customize").waitForExistence(timeout: 5), "settings hub")
         shot("08_settings")
+        tap("hub.capture")
         let f = el("picker.format")
         if f.waitForExistence(timeout: 3) { f.buttons.element(boundBy: 1).tap(); usleep(250_000); f.buttons.element(boundBy: 0).tap() }
-        app.swipeUp()
+        tapIfPresent("toggle.hdr"); tapIfPresent("toggle.hdr")
+        shot("08b_capture")
+        tap("hub.back")
+        tap("hub.controls")
         for t in ["toggle.sounds", "toggle.haptics"] {
             let e = el(t)
             if e.waitForExistence(timeout: 3) { e.tap(); usleep(200_000); e.tap() }
         }
+        tap("ctl.test")
+        tap("hub.back")
+        tap("hub.styles")
+        tap("look.eye.baghdad_dusk")
+        tap("look.eye.baghdad_dusk")
+        shot("08c_styles")
+        tap("style.desert_gold")
+        tap("style.use")
+        sleep(1)
+        tap("hub.back")
+        tap("hub.guide")
+        XCTAssertTrue(el("guide.diagram").waitForExistence(timeout: 4))
+        shot("08d_guide")
+        tap("hub.back")
+        app.swipeUp()
+        tap("hub.achievements")
+        shot("08e_achievements")
+        tap("hub.back")
+        app.swipeDown()
         app.swipeDown()
         tap("settings.replay")
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "Replay intro should open the intro")
-        sleep(2)
+        XCTAssertFalse(el("intro.skip").exists, "no skip button")
+        sleep(3)
         shot("09_replay")
-        let skip = el("intro.skip")
-        if skip.waitForExistence(timeout: 20) { skip.tap() }
-        sleep(1)
-        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 4))
+        let confirm = el("intro.confirm")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 45), "colour step after the build")
+        confirm.tap()
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 25))
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -236,17 +311,27 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// First launch plays the 3D intro; Skip goes to the welcome card, then the camera.
+    /// First launch plays the 3D intro (no skip): build + permissions checklist, choose a colourway, finale.
     func testIntro() {
         launch(onboarded: false)
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "intro should play on first launch")
+        XCTAssertFalse(el("intro.skip").exists, "no skip button")
+        sleep(5)
+        shot("15_intro_build")
+        XCTAssertTrue(el("intro.perm.camera").exists, "permission checklist under the camera")
+        let confirm = el("intro.confirm")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 45), "choose your camera step")
+        sleep(1)
+        let card = el("intro.card.lilac")
+        if card.waitForExistence(timeout: 3) { card.tap() }
+        sleep(2)
+        shot("15b_intro_choose")
+        confirm.tap()
         sleep(3)
-        shot("15_intro_mid")
-        let skip = el("intro.skip")
-        if skip.waitForExistence(timeout: 20) { skip.tap() }
-        XCTAssertTrue(el("onb.begin").waitForExistence(timeout: 15), "welcome card after the intro")
-        tap("onb.begin")
-        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5))
+        shot("15c_intro_finale")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 25), "camera after the intro")
+        sleep(1)
+        shot("15d_camera_lilac")
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

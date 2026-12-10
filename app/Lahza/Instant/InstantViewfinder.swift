@@ -2,35 +2,45 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// The live viewfinder inside a chunky sky-blue window on the faceplate.
+/// The live viewfinder inside a thick glossy bezel shaped like an old TV tube, set into the body.
 struct ViewfinderWindow: View {
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
+        let t = ThemeStore.shared.theme
         let u = lay.u
         let video = engine.mode == .video
         let inner = lay.interiorFor(video: video)
         let ring = lay.ring
-        let ow = inner.width + 2 * ring, oh = inner.height + 2 * ring
+        let ow: CGFloat = inner.width + 2 * ring
+        let oh: CGFloat = inner.height + 2 * ring
+        let shape = TVShape(radius: 0.22, bulge: 0.014)
+        let glass = TVShape(radius: 0.17, bulge: 0.012)
         ZStack {
-            ClayFill.sky(RoundedRectangle(cornerRadius: ow * 0.16, style: .continuous))
+            // the thick bezel
+            GlossPlastic(shape: shape, base: t.rgb(.bezel), sheen: 0.8, edge: 4 * u)
                 .frame(width: ow, height: oh)
-            RoundedRectangle(cornerRadius: ow * 0.16 - ring * 0.55, style: .continuous)
-                .fill(Clay.skyDeep.opacity(0.7))
+                .shadow(color: Clay.shadow.opacity(0.35), radius: 6 * u, y: 6 * u)
+            // a soft groove half way through the bezel
+            shape.inset(by: ring * 0.42)
+                .stroke(t.rgb(.bezel).tone(-0.22).color.opacity(0.55), lineWidth: 1.6 * u)
+                .blur(radius: 1.2 * u)
+                .frame(width: ow, height: oh)
+            // inner lip falling into the glass
+            glass.fill(LinearGradient(colors: [t.rgb(.bezel).tone(-0.45).color, t.rgb(.bezel).tone(-0.2).color], startPoint: .top, endPoint: .bottom))
                 .frame(width: inner.width + ring * 0.7, height: inner.height + ring * 0.7)
-                .blur(radius: 1.5)
-            RoundedRectangle(cornerRadius: inner.width * 0.11, style: .continuous)
-                .fill(Clay.glass)
-                .frame(width: inner.width + 4 * u, height: inner.height + 4 * u)
-            ViewfinderView(u: u)
+            glass.fill(Clay.glass)
+                .frame(width: inner.width + 3 * u, height: inner.height + 3 * u)
+            ViewfinderView(u: u, lay: lay)
                 .frame(width: inner.width, height: inner.height)
-                .clipShape(RoundedRectangle(cornerRadius: inner.width * 0.10, style: .continuous))
-            GlassShine(radius: inner.width * 0.10)
+                .clipShape(glass)
+            GlassShine(shape: glass)
                 .frame(width: inner.width, height: inner.height)
             ViewfinderHUD(u: u)
                 .frame(width: inner.width, height: inner.height)
+                .clipShape(glass)
         }
         .frame(width: ow, height: oh)
         .position(x: lay.window.midX, y: lay.window.midY)
@@ -38,21 +48,33 @@ struct ViewfinderWindow: View {
     }
 }
 
-/// Glass dome: a soft highlight on the upper left and an inner edge shade.
+/// Curved glass: a sweeping reflection on the upper left, a faint one lower right, and an inner edge shade.
 struct GlassShine: View {
-    let radius: CGFloat
+    let shape: TVShape
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(stops: [
-                    .init(color: Color.white.opacity(0.22), location: 0),
-                    .init(color: Color.white.opacity(0.0), location: 0.28),
-                    .init(color: Color.white.opacity(0.0), location: 0.8),
-                    .init(color: Color.white.opacity(0.06), location: 1),
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                Ellipse()
+                    .stroke(Color.white.opacity(0.32), lineWidth: w * 0.05)
+                    .frame(width: w * 1.25, height: h * 1.1)
+                    .blur(radius: w * 0.02)
+                    .offset(x: w * 0.1, y: h * 0.12)
+                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .clear, location: 0.38)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Ellipse().fill(Color.white.opacity(0.16))
+                    .frame(width: w * 0.5, height: h * 0.16)
+                    .rotationEffect(.degrees(-28))
+                    .blur(radius: w * 0.03)
+                    .offset(x: -w * 0.2, y: -h * 0.36)
+                shape.fill(LinearGradient(stops: [
+                    .init(color: Color.white.opacity(0.10), location: 0),
+                    .init(color: Color.white.opacity(0.0), location: 0.3),
+                    .init(color: Color.white.opacity(0.0), location: 0.85),
+                    .init(color: Color.white.opacity(0.07), location: 1),
                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.35), lineWidth: 3)
-                .blur(radius: 2)
+                shape.stroke(Color.black.opacity(0.45), lineWidth: 5).blur(radius: 3)
+            }
+            .clipShape(shape)
         }
         .allowsHitTesting(false)
     }
@@ -60,9 +82,12 @@ struct GlassShine: View {
 
 struct ViewfinderView: View {
     let u: CGFloat
+    let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
     @EnvironmentObject var settings: AppSettings
+    @State private var dragAxis: Int = 0
+    @State private var lastSteps: Int = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -84,7 +109,29 @@ struct ViewfinderView: View {
                     if model.focusPoint == v.location { model.focusPoint = nil }
                 }
             })
+            .simultaneousGesture(DragGesture(minimumDistance: 14)
+                .onChanged { v in
+                    // up/down = exposure, left/right = focus (switches to manual focus)
+                    if dragAxis == 0 {
+                        dragAxis = abs(v.translation.height) >= abs(v.translation.width) ? 1 : 2
+                        lastSteps = 0
+                        model.scrub = dragAxis == 1 ? .ev : .focus
+                    }
+                    let px: CGFloat = 16 * u
+                    let steps: Int = dragAxis == 1 ? Int((-v.translation.height / px).rounded(.towardZero)) : Int((v.translation.width / px).rounded(.towardZero))
+                    let delta = steps - lastSteps
+                    if delta != 0 {
+                        model.rotor(dragAxis == 1 ? .ev : .focus).step(delta)
+                        lastSteps = steps
+                    }
+                }
+                .onEnded { _ in
+                    dragAxis = 0
+                    lastSteps = 0
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { model.scrub = nil }
+                })
         }
+        .scaleEffect(x: 1, y: 1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("vf.preview")
     }
@@ -104,7 +151,8 @@ struct FlashBurst: View {
     }
 }
 
-/// On-glass information: lens chips (top), recording time, manual readout, histogram, countdown.
+/// On-glass information: lens chips (top), recording time, manual readout, histogram, countdown,
+/// the exposure / focus scale while you drag, and the look name when the dial turns.
 struct ViewfinderHUD: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
@@ -117,27 +165,88 @@ struct ViewfinderHUD: View {
                 if engine.isRecording {
                     RecordTime(seconds: engine.recordSeconds, u: u)
                 } else if !model.drawerOpen && model.backLenses.count > 1 && !model.isFront {
-                    LensChips(u: u, prefix: "vfchip")
+                    LensChips(u: u * 0.84, prefix: "vfchip")
+                } else if model.isFront && !model.drawerOpen {
+                    Text(verbatim: L("lens.front"))
+                        .font(Clay.font(9.5 * u, .heavy)).foregroundStyle(Color.white)
+                        .padding(.horizontal, 8 * u).frame(height: 20 * u)
+                        .background(Capsule().fill(Color.black.opacity(0.42)))
+                        .accessibilityIdentifier("vf.selfie")
                 }
                 Spacer()
-                HStack(alignment: .bottom) {
+                HStack(alignment: .bottom, spacing: 6 * u) {
                     if settings.histogram { HistogramView(bins: engine.histogram, u: u) }
-                    Spacer()
+                    Spacer(minLength: 0)
                     if engine.manual { ManualReadout(u: u) }
                 }
             }
-            .padding(10 * u)
+            .padding(9 * u)
+            if let s = model.scrub { ScrubScale(param: s, u: u) }
+            if let name = model.lookToast {
+                Text(verbatim: name)
+                    .font(Clay.font(17 * u, .heavy))
+                    .foregroundStyle(Color.white)
+                    .shadow(color: .black.opacity(0.45), radius: 4, y: 2)
+                    .padding(.horizontal, 14 * u).frame(height: 34 * u)
+                    .background(Capsule().fill(Color.black.opacity(0.32)))
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    .id(name)
+                    .accessibilityIdentifier("vf.lookToast")
+            }
             if let c = model.countdown {
                 Text(verbatim: "\(c)")
                     .font(Clay.font(96 * u, .heavy))
                     .foregroundStyle(Color.white)
-                    .shadow(color: Clay.coralDeep.opacity(0.8), radius: 0, y: 4)
+                    .shadow(color: Color.black.opacity(0.5), radius: 0, y: 4)
                     .transition(.scale.combined(with: .opacity))
                     .id(c)
                     .accessibilityIdentifier("vf.countdown")
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: model.countdown)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: model.lookToast)
+        .animation(.easeOut(duration: 0.2), value: model.scrub)
+    }
+}
+
+/// A vertical exposure scale (or horizontal focus scale) with the value, while dragging on the glass.
+struct ScrubScale: View {
+    let param: ManualParam
+    let u: CGFloat
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var engine: CameraEngine
+
+    var body: some View {
+        let ev = param == .ev
+        let rotor = model.rotor(param)
+        let n = max(2, rotor.count)
+        let frac = Double(rotor.index) / Double(n - 1)
+        VStack(spacing: 3 * u) {
+            Text(verbatim: ev ? L("scrub.exposure") : L("scrub.focus"))
+                .font(Clay.font(8.5 * u, .heavy)).foregroundStyle(Color.white.opacity(0.8))
+            Text(verbatim: model.knobLabel(param))
+                .font(Clay.font(20 * u, .heavy)).monospacedDigit().foregroundStyle(Color.white)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.25)).frame(width: 110 * u, height: 4 * u)
+                HStack(spacing: 0) {
+                    ForEach(0..<11, id: \.self) { k in
+                        Rectangle().fill(Color.white.opacity(k == 5 ? 0.9 : 0.5)).frame(width: 1.2, height: k % 5 == 0 ? 10 * u : 6 * u)
+                        if k < 10 { Spacer(minLength: 0) }
+                    }
+                }
+                .frame(width: 110 * u)
+                Circle().fill(Color.white).frame(width: 10 * u, height: 10 * u)
+                    .offset(x: 110 * u * CGFloat(frac) - 5 * u)
+            }
+            .frame(width: 110 * u, height: 12 * u)
+        }
+        .padding(.horizontal, 12 * u).padding(.vertical, 8 * u)
+        .background(RoundedRectangle(cornerRadius: 14 * u, style: .continuous).fill(Color.black.opacity(0.4)))
+        .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("vf.scrub")
+        .accessibilityValue(model.knobLabel(param))
     }
 }
 
@@ -183,27 +292,35 @@ struct LensChips: View {
     }
 }
 
-/// Manual mode: what the camera is set to, on the glass.
+/// Manual mode: what the camera is set to, on the glass. Shrinks (and drops WB) to fit any width.
 struct ManualReadout: View {
     let u: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        HStack(spacing: 6 * u) {
-            Text(verbatim: "M").foregroundStyle(Clay.coralLight)
-            Text(verbatim: model.knobLabel(.shutter))
-            Text(verbatim: "ISO " + model.knobLabel(.iso))
-            Text(verbatim: model.knobLabel(.wb))
+        ViewThatFits(in: .horizontal) {
+            chip(full: true)
+            chip(full: false)
         }
-        .font(Clay.font(10.5 * u, .heavy))
+        .accessibilityIdentifier("vf.readout")
+    }
+
+    private func chip(full: Bool) -> some View {
+        HStack(spacing: 5 * u) {
+            Text(verbatim: "M").foregroundStyle(Color(red: 1, green: 0.72, blue: 0.62))
+            Text(verbatim: model.knobLabel(.shutter))
+            Text(verbatim: "ISO" + model.knobLabel(.iso))
+            if full { Text(verbatim: model.knobLabel(.wb)) }
+        }
+        .font(Clay.font(9.5 * u, .heavy))
         .monospacedDigit()
         .foregroundStyle(Color.white)
         .lineLimit(1)
-        .padding(.horizontal, 8 * u)
-        .frame(height: 20 * u)
+        .fixedSize()
+        .padding(.horizontal, 7 * u)
+        .frame(height: 19 * u)
         .background(Capsule().fill(Color.black.opacity(0.45)))
-        .accessibilityIdentifier("vf.readout")
     }
 }
 
@@ -243,7 +360,7 @@ struct HistogramView: View {
             path.closeSubpath()
             ctx.fill(path, with: .color(Clay.creamLight.opacity(0.85)))
         }
-        .frame(width: 76 * u, height: 30 * u)
+        .frame(width: 60 * u, height: 24 * u)
         .padding(5)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.black.opacity(0.42)))
         .accessibilityIdentifier("vf.histogram")

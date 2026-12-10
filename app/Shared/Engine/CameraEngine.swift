@@ -53,6 +53,14 @@ final class CameraEngine: NSObject, ObservableObject {
     // Settings pushed in from the UI
     var useHEIF = true
     var soundsOn = true
+    /// Rotation of the preview / video frames for the current interface orientation (90 = portrait).
+    var previewAngle: CGFloat = 90
+    /// Save selfies mirrored (like the preview). Off by default, as the system camera does.
+    var mirrorFrontPhotos = false
+    /// Full sensor resolution (on) or about 12 MP (off).
+    var maxResolution = true
+    /// Best-quality processing (Smart HDR, deep fusion) or faster captures.
+    var smartHDR = true
     var lookID = "natural" { didSet { let id = lookID; dataQueue.async { self.processor.lookID = id } } }
     var onCaptured: ((CapturedMedia) -> Void)?
     var onShutterFired: (() -> Void)?
@@ -312,7 +320,7 @@ final class CameraEngine: NSObject, ObservableObject {
         session.commitConfiguration()
 
         if let c = videoOutput.connection(with: .video) {
-            if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
+            if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
             if c.isVideoMirroringSupported {
                 c.automaticallyAdjustsVideoMirroring = false
                 c.isVideoMirrored = (pos == .front)
@@ -321,8 +329,7 @@ final class CameraEngine: NSObject, ObservableObject {
         }
         photoOutput.maxPhotoQualityPrioritization = .quality
         guard device === dev else { return } // input could not be added; keep the old state
-        if session.outputs.contains(photoOutput),
-           let dims = dev.activeFormat.supportedMaxPhotoDimensions.max(by: { $0.width * $0.height < $1.width * $1.height }) {
+        if session.outputs.contains(photoOutput), let dims = Self.photoDimensions(dev, max: maxResolution) {
             photoOutput.maxPhotoDimensions = dims
         }
         if photoOutput.isAppleProRAWSupported {
@@ -366,6 +373,34 @@ final class CameraEngine: NSObject, ObservableObject {
         } else {
             if let ain = audioInput { session.removeInput(ain); audioInput = nil }
             if session.outputs.contains(audioOutput) { session.removeOutput(audioOutput) }
+        }
+    }
+
+    /// Largest supported size, or the one closest to 12 MP.
+    static func photoDimensions(_ dev: AVCaptureDevice, max full: Bool) -> CMVideoDimensions? {
+        let all = dev.activeFormat.supportedMaxPhotoDimensions
+        if full { return all.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) }
+        return all.min(by: { abs(Int($0.width) * Int($0.height) - 12_000_000) < abs(Int($1.width) * Int($1.height) - 12_000_000) })
+    }
+
+    /// The interface turned: rotate the preview frames so they stay upright in the rotated camera body.
+    func setPreviewAngle(_ a: CGFloat) {
+        guard a != previewAngle else { return }
+        previewAngle = a
+        guard !isDemo else { return }
+        sessionQueue.async {
+            if let c = self.videoOutput.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
+        }
+    }
+
+    /// Re-apply the resolution choice (Settings → Capture).
+    func applyResolution() {
+        guard !isDemo else { return }
+        let full = maxResolution
+        sessionQueue.async {
+            guard let dev = self.device, self.session.outputs.contains(self.photoOutput),
+                  let dims = Self.photoDimensions(dev, max: full) else { return }
+            self.photoOutput.maxPhotoDimensions = dims
         }
     }
 

@@ -235,7 +235,14 @@ extension CameraEngine {
     func focus(at p: CGPoint) {
         guard !isDemo, let dev = device else { return }
         let front = dev.position == .front
-        let poi = front ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
+        let q = front ? CGPoint(x: 1 - p.x, y: p.y) : p   // the selfie preview is mirrored
+        let poi: CGPoint
+        switch Int(previewAngle.rounded()) {
+        case 0: poi = CGPoint(x: q.x, y: q.y)
+        case 180: poi = CGPoint(x: 1 - q.x, y: 1 - q.y)
+        case 270: poi = CGPoint(x: 1 - q.y, y: q.x)
+        default: poi = CGPoint(x: q.y, y: 1 - q.x)
+        }
         let isManual = manual
         sessionQueue.async {
             guard (try? dev.lockForConfiguration()) != nil else { return }

@@ -59,18 +59,17 @@ struct AlbumHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             Button(action: close) { Image(systemName: isArabicUI ? "chevron.right" : "chevron.left") }
-                .buttonStyle(ClayButtonStyle(size: 50, tone: .coral, feel: nil))
+                .buttonStyle(ClayButtonStyle(size: 54, tone: .coral, feel: nil))
                 .accessibilityIdentifier("roll.close")
                 .accessibilityLabel(L("a11y.close"))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: L("roll.title")).font(Clay.font(20, .heavy)).foregroundStyle(Clay.ink)
-                Text(verbatim: String(format: L("roll.count"), items.count)).font(Clay.font(12, .semibold)).foregroundStyle(Clay.inkSoft)
-            }
+            Spacer()
+            Text(verbatim: String(format: L("roll.count"), items.count)).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft)
+                .accessibilityIdentifier("roll.title")
             Spacer()
             Button {
                 favoritesOnly.toggle()
             } label: { Image(systemName: favoritesOnly ? "heart.fill" : "heart") }
-                .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, lit: favoritesOnly, feel: .pop))
+                .buttonStyle(ClayButtonStyle(size: 40, tone: .cream, lit: favoritesOnly, feel: .pop))
                 .accessibilityIdentifier("roll.filter")
                 .accessibilityLabel(favoritesOnly ? L("roll.favorites") : L("roll.all"))
             if !items.isEmpty {
@@ -79,7 +78,7 @@ struct AlbumHeader: View {
                         ClayFill.sky(Capsule())
                         Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                     }
-                    .frame(width: 62, height: 44)
+                    .frame(width: 68, height: 50)
                     .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
                 }
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })

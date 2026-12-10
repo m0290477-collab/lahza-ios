@@ -2,19 +2,23 @@ import CoreImage
 import Foundation
 
 /// One film look: an original 3D LUT authored for Lahza (tools/make_assets.py).
-struct Look: Identifiable, Hashable {
+struct Look: Identifiable, Hashable, Codable {
     let id: String
     let code: String
+    /// Imported looks carry their file name; built-in looks are localized.
+    var title: String? = nil
+    var dimension: Int? = nil
 
-    var name: String { L("look.\(id)") }
-    var note: String { L("look.\(id).note") }
+    var name: String { title ?? L("look.\(id)") }
+    var note: String { title == nil ? L("look.\(id).note") : L("look.custom.note") }
+    var isCustom: Bool { title != nil }
 }
 
 final class LookLibrary {
     static let shared = LookLibrary()
     static let dimension = 33
 
-    let looks: [Look] = [
+    private(set) var looks: [Look] = [
         Look(id: "natural", code: "01"),
         Look(id: "baghdad_dusk", code: "02"),
         Look(id: "desert_gold", code: "03"),
@@ -26,6 +30,41 @@ final class LookLibrary {
     ]
 
     private var cache: [String: Data] = [:]
+
+    private static var customDir: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("Looks", isDirectory: true)
+    }
+
+    init() {
+        guard let dir = Self.customDir, let d = try? Data(contentsOf: dir.appendingPathComponent("custom.json")),
+              let list = try? JSONDecoder().decode([Look].self, from: d) else { return }
+        looks.append(contentsOf: list)
+    }
+
+    /// Adds an imported .cube look (data: RGBA float cube, red fastest) and saves it.
+    @discardableResult
+    func addCustom(title: String, dimension: Int, data: Data) -> Look {
+        let n = looks.filter { $0.isCustom }.count + 1
+        let look = Look(id: "custom_" + UUID().uuidString.prefix(8).lowercased(), code: "C\(n)", title: title, dimension: dimension)
+        if let dir = Self.customDir {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: dir.appendingPathComponent(look.id + ".lut"))
+            lock.lock(); cache[look.id] = data; lock.unlock()
+            looks.append(look)
+            let custom = looks.filter { $0.isCustom }
+            if let j = try? JSONEncoder().encode(custom) { try? j.write(to: dir.appendingPathComponent("custom.json")) }
+        }
+        return look
+    }
+
+    func removeCustom(_ id: String) {
+        guard let dir = Self.customDir else { return }
+        looks.removeAll { $0.id == id && $0.isCustom }
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent(id + ".lut"))
+        let custom = looks.filter { $0.isCustom }
+        if let j = try? JSONEncoder().encode(custom) { try? j.write(to: dir.appendingPathComponent("custom.json")) }
+    }
     private let lock = NSLock()
     private let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
@@ -41,8 +80,8 @@ final class LookLibrary {
         lock.lock()
         defer { lock.unlock() }
         if let d = cache[id] { return d }
-        guard let url = Bundle.main.url(forResource: id, withExtension: "lut"),
-              let d = try? Data(contentsOf: url) else { return nil }
+        let url = id.hasPrefix("custom_") ? Self.customDir?.appendingPathComponent(id + ".lut") : Bundle.main.url(forResource: id, withExtension: "lut")
+        guard let url, let d = try? Data(contentsOf: url) else { return nil }
         cache[id] = d
         return d
     }
@@ -50,7 +89,8 @@ final class LookLibrary {
     /// A fresh filter each call is thread safe; callers on one queue can keep their own.
     func makeFilter(for id: String) -> CIFilter? {
         guard let d = data(for: id), let f = CIFilter(name: "CIColorCubeWithColorSpace") else { return nil }
-        f.setValue(Self.dimension, forKey: "inputCubeDimension")
+        let dim = looks.first(where: { $0.id == id })?.dimension ?? Self.dimension
+        f.setValue(dim, forKey: "inputCubeDimension")
         f.setValue(d, forKey: "inputCubeData")
         f.setValue(sRGB, forKey: "inputColorSpace")
         return f

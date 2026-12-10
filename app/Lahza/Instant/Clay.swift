@@ -3,12 +3,17 @@ import UIKit
 
 /// The instant camera's palette: coral-pink body, sky-blue parts, warm cream prints and backgrounds.
 enum Clay {
-    static let coral = Color(red: 0.937, green: 0.525, blue: 0.463)
-    static let coralLight = Color(red: 0.976, green: 0.660, blue: 0.598)
-    static let coralDeep = Color(red: 0.835, green: 0.400, blue: 0.345)
-    static let sky = Color(red: 0.553, green: 0.722, blue: 0.902)
-    static let skyLight = Color(red: 0.745, green: 0.851, blue: 0.965)
-    static let skyDeep = Color(red: 0.384, green: 0.565, blue: 0.788)
+    /// Body and button colours follow the chosen colourway (Customize); the rest of the UI stays cream.
+    static var coral: Color { ThemeStore.shared.theme.color(.body) }
+    static var coralLight: Color { ThemeStore.shared.theme.light(.body) }
+    static var coralDeep: Color { ThemeStore.shared.theme.deep(.body) }
+    static var sky: Color { ThemeStore.shared.theme.color(.buttons) }
+    static var skyLight: Color { ThemeStore.shared.theme.light(.buttons) }
+    static var skyDeep: Color { ThemeStore.shared.theme.deep(.buttons) }
+    /// Fixed accents for the cream sheets (readable whatever the colourway).
+    static let accent = Color(red: 0.835, green: 0.400, blue: 0.345)
+    static let accentSky = Color(red: 0.384, green: 0.565, blue: 0.788)
+    static let creamUI = Color(red: 0.973, green: 0.945, blue: 0.895)
     static let cream = Color(red: 0.973, green: 0.933, blue: 0.863)
     static let creamLight = Color(red: 0.995, green: 0.978, blue: 0.945)
     static let creamDeep = Color(red: 0.890, green: 0.820, blue: 0.710)
