@@ -315,7 +315,9 @@ enum BoardArt {
             c.move(to: CGPoint(x: 0, y: 22)); c.addQuadCurve(to: CGPoint(x: w, y: 22), control: CGPoint(x: w / 2, y: 62)); c.strokePath()
             for k in 0..<12 {
                 let t = (CGFloat(k) + 0.5) / 12
-                let x = w * t, y = (1 - t) * (1 - t) * 22 + 2 * (1 - t) * t * 62 + t * t * 22
+                let x: CGFloat = w * t
+                let u1: CGFloat = 1 - t
+                let y: CGFloat = u1 * u1 * 22 + 2 * u1 * t * 62 + t * t * 22
                 c.setFillColor(cols[k % cols.count].cgColor)
                 c.move(to: CGPoint(x: x - 11, y: y)); c.addLine(to: CGPoint(x: x + 11, y: y)); c.addLine(to: CGPoint(x: x, y: y + 22)); c.closePath(); c.fillPath()
             }
