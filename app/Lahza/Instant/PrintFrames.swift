@@ -312,6 +312,34 @@ enum PrintFrameArt {
                 c.setLineWidth(w * 0.005)
                 c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
             }
+        case "kids":
+            // crayon zigzags in four colours
+            let cols: [UIColor] = [UIColor(red: 1, green: 0.29, blue: 0.24, alpha: 1), UIColor(red: 1, green: 0.78, blue: 0.15, alpha: 1),
+                                   UIColor(red: 0.18, green: 0.49, blue: 0.96, alpha: 1), UIColor(red: 0.24, green: 0.72, blue: 0.4, alpha: 1)]
+            c.setLineCap(.round); c.setLineJoin(.round)
+            for i in 0..<22 {
+                let x = rnd(-w * 0.05, w), y = rnd(0, h), l = w * rnd(0.05, 0.09), zz = w * 0.012
+                c.setStrokeColor(cols[i % cols.count].withAlphaComponent(rnd(0.45, 0.7)).cgColor)
+                c.setLineWidth(w * 0.006)
+                c.move(to: CGPoint(x: x, y: y))
+                for j in 1...5 { c.addLine(to: CGPoint(x: x + l * CGFloat(j) / 5, y: y + (j % 2 == 0 ? 0 : zz))) }
+                c.strokePath()
+            }
+        case "graduation":
+            // gold stars on navy paper
+            for _ in 0..<22 {
+                star(c, center: CGPoint(x: rnd(0, w), y: rnd(0, h)), r: w * rnd(0.008, 0.018), color: acc.withAlphaComponent(rnd(0.4, 0.75)))
+            }
+        case "engagement":
+            // small hearts and sparkles on blush paper
+            for _ in 0..<16 {
+                heart(c, center: CGPoint(x: rnd(0, w), y: rnd(0, h)), size: w * rnd(0.016, 0.028), color: acc.withAlphaComponent(rnd(0.3, 0.55)))
+            }
+            for _ in 0..<14 {
+                let s = w * rnd(0.014, 0.026)
+                c.setFillColor(UIColor.white.withAlphaComponent(rnd(0.6, 0.9)).cgColor)
+                c.addPath(StarShape(points: 4, inner: 0.25).path(in: CGRect(x: rnd(0, w), y: rnd(0, h), width: s, height: s)).cgPath); c.fillPath()
+            }
         case "halloween":
             // bats and a cobweb corner on pumpkin paper
             c.setStrokeColor(UIColor(red: 0.11, green: 0.08, blue: 0.13, alpha: 0.35).cgColor)

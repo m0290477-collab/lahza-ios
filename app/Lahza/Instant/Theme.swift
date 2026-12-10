@@ -229,9 +229,11 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     case ramadan, birthday
     /// Build 21: more occasions.
     case eid, wedding, newyear
+    /// Build 22: more occasions.
+    case kids, graduation, engagement
     var id: String { rawValue }
 
-    static let occasions: [Mood] = [.christmas, .halloween, .ramadan, .birthday, .eid, .wedding, .newyear]
+    static let occasions: [Mood] = [.christmas, .halloween, .ramadan, .birthday, .eid, .wedding, .newyear, .kids, .graduation, .engagement]
     static let everyday: [Mood] = allCases.filter { !$0.isOccasion }
     var isOccasion: Bool { Mood.occasions.contains(self) }
 
@@ -247,6 +249,9 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .halloween: return "pumpkin_night"
         case .ramadan: return "lantern_glow"
         case .birthday: return "frosting"
+        case .kids: return "crayon_pop"
+        case .graduation: return "honor_roll"
+        case .engagement: return "rose_glow"
         case .eid: return "eid_morning"
         case .wedding: return "veil"
         case .newyear: return "midnight_spark"
@@ -258,7 +263,7 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     var topper: CGFloat { self == .royal ? 0.075 : 0 }
 
     /// Dark backdrop moods get light ink on the screen around the camera.
-    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween, .ramadan, .newyear].contains(self) }
+    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween, .ramadan, .newyear, .graduation].contains(self) }
 
     var backdrop: (top: RGB, bottom: RGB) {
         switch self {
@@ -278,6 +283,9 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .halloween: return (hexRGB(0x2B1838), hexRGB(0x120A18))
         case .ramadan: return (hexRGB(0x17224A), hexRGB(0x0A1026))
         case .birthday: return (hexRGB(0xEAF6FF), hexRGB(0xCDE9FB))
+        case .kids: return (hexRGB(0xFFF9E8), hexRGB(0xFFEBB8))
+        case .graduation: return (hexRGB(0x16233F), hexRGB(0x080E1C))
+        case .engagement: return (hexRGB(0xFFF1F3), hexRGB(0xF8D6DD))
         case .eid: return (hexRGB(0xEFFAF4), hexRGB(0xCFEDDD))
         case .wedding: return (hexRGB(0xFFF7F2), hexRGB(0xF3DED6))
         case .newyear: return (hexRGB(0x141A2E), hexRGB(0x05070F))
@@ -312,6 +320,12 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .ramadan: return t(.classic, body: 0x1F2B5E, trim: 0xD9B25F, bezel: 0x0F5B64, buttons: 0xD9B25F, dial: 0xD9B25F, flash: 0x0F5B64, shutter: 0xE9CF8A, lens: 0xD9B25F)
         // build 20: sky-blue body, candle-yellow bezel, frosting-pink buttons
         case .birthday: return t(.pebble, body: 0x5BB8EE, trim: 0xFFFFFF, bezel: 0xFFD23F, buttons: 0xFF5C9A, dial: 0xFFFFFF, flash: 0xFF5C9A, shutter: 0xFFFFFF, lens: 0xFFD23F)
+        // build 22: crayon-red body, primary blue bezel, sunshine-yellow controls
+        case .kids: return t(.block, body: 0xFF4B3E, trim: 0xFFFFFF, bezel: 0x2F7DF6, buttons: 0xFFD23A, dial: 0xFFD23A, flash: 0x3CC66B, shutter: 0xFFD23A, lens: 0x2F7DF6)
+        // build 22: academic-navy body, gold trim, ivory dial
+        case .graduation: return t(.classic, body: 0x14284B, trim: 0xE8C35A, bezel: 0x0B1A33, buttons: 0xE8C35A, dial: 0xF4EFE2, flash: 0xE8C35A, shutter: 0xE8C35A, lens: 0xE8C35A)
+        // build 22: rose body, rose-gold bezel and controls, a diamond cap
+        case .engagement: return t(.pebble, body: 0xF2A7B6, trim: 0xF7E3D5, bezel: 0xC9837A, buttons: 0xE6B9A0, dial: 0xFFF5EF, flash: 0xFFF5EF, shutter: 0xFFFFFF, lens: 0xC9837A)
         // build 21: emerald body, ivory trim and bezel, festive gold controls
         case .eid: return t(.pebble, body: 0x17866A, trim: 0xFBF5E6, bezel: 0xFBF5E6, buttons: 0xE0B54F, dial: 0xFBF5E6, flash: 0xE0B54F, shutter: 0xFBF5E6, lens: 0xE0B54F)
         // build 21: pearl-ivory body, champagne-gold trim, blush bezel

@@ -151,6 +151,8 @@
 "look.baghdad_dusk.note" = "Warm rose highlights over cool evening shadows.";
 "look.basra_haze" = "Basra Haze";
 "look.basra_haze.note" = "Faded pastel, like a humid harbour morning.";
+"look.crayon_pop" = "Crayon Pop";
+"look.crayon_pop.note" = "Bright, bold colour like a fresh box of crayons.";
 "look.custom.note" = "Imported from your .cube file.";
 "look.desert_gold" = "Desert Gold";
 "look.desert_gold.note" = "Sun-baked gold, soft lifted shadows.";
@@ -160,6 +162,8 @@
 "look.fireside.note" = "Candle-warm skin, deep pine greens, berry reds.";
 "look.frosting" = "Frosting";
 "look.frosting.note" = "Bright, soft pastel colour with creamy highlights.";
+"look.honor_roll" = "Honor Roll";
+"look.honor_roll.note" = "Crisp, rich contrast with warm, proud tones.";
 "look.lantern_glow" = "Lantern Glow";
 "look.lantern_glow.note" = "Gold lantern light over deep night blues.";
 "look.midnight_spark" = "Midnight Spark";
@@ -170,6 +174,8 @@
 "look.palm_grove.note" = "Lush palm greens, soft warm light.";
 "look.pumpkin_night" = "Pumpkin Night";
 "look.pumpkin_night.note" = "Teal-violet dusk shadows, glowing orange lights.";
+"look.rose_glow" = "Rose Glow";
+"look.rose_glow.note" = "Warm rose-gold light, soft and romantic.";
 "look.silver60" = "60s Silver";
 "look.silver60.note" = "Black and white with a red-filter punch.";
 "look.souq_brass" = "Souq Brass";
@@ -290,9 +296,12 @@
 "theme.custom" = "Your colours";
 "theme.eid" = "Eid";
 "theme.energy" = "Energy";
+"theme.engagement" = "Engagement";
 "theme.funny" = "Funny";
+"theme.graduation" = "Graduation";
 "theme.halloween" = "Halloween";
 "theme.horror" = "Horror";
+"theme.kids" = "Kids";
 "theme.lilac" = "Lilac";
 "theme.love" = "Love";
 "theme.luxury" = "Luxury";

@@ -32,7 +32,7 @@ enum BoardArt {
     /// Dark boards get the light print shadows tuned down and the pins brightened (used by the view).
     static func isDark(_ t: CameraTheme) -> Bool {
         switch kind(for: t) {
-        case "love", "chill", "sad", "funny", "nostalgia", "classic", "birthday", "eid", "wedding": return false
+        case "love", "chill", "sad", "funny", "nostalgia", "classic", "birthday", "eid", "wedding", "kids", "engagement": return false
         default: return true
         }
     }
@@ -412,6 +412,77 @@ enum BoardArt {
                 let x = r(0, w), y = r(0, h), a = r(0, .pi), l = r(3, 6)
                 c.setStrokeColor((i % 2 == 0 ? gold : silver).withAlphaComponent(r(0.2, 0.55)).cgColor); c.setLineWidth(1.4)
                 c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
+            }
+        case "kids":
+            // cream drawing paper with crayon doodles: a sun, stars, zigzags and a rainbow
+            fillGradient(c, size, hexRGB(0xFFF9EA), hexRGB(0xFBE7BC))
+            grain(c, size, &rng, count: 9000, light: false, alpha: 0.02...0.05)
+            let cols: [UIColor] = [UIColor(red: 1, green: 0.29, blue: 0.24, alpha: 1), UIColor(red: 1, green: 0.7, blue: 0.1, alpha: 1),
+                                   UIColor(red: 0.18, green: 0.49, blue: 0.96, alpha: 1), UIColor(red: 0.24, green: 0.72, blue: 0.4, alpha: 1)]
+            c.setLineCap(.round); c.setLineJoin(.round)
+            // sun in the top-left corner
+            c.setStrokeColor(cols[1].withAlphaComponent(0.7).cgColor); c.setLineWidth(3)
+            c.strokeEllipse(in: CGRect(x: 18, y: 18, width: 44, height: 44))
+            for k in 0..<10 {
+                let a = CGFloat(k) * .pi / 5
+                c.move(to: CGPoint(x: 40 + cos(a) * 30, y: 40 + sin(a) * 30)); c.addLine(to: CGPoint(x: 40 + cos(a) * 42, y: 40 + sin(a) * 42))
+            }
+            c.strokePath()
+            // rainbow in the top-right corner
+            for k in 0..<4 {
+                c.setStrokeColor(cols[k].withAlphaComponent(0.55).cgColor); c.setLineWidth(5)
+                c.addArc(center: CGPoint(x: w - 40, y: 90), radius: 56 - CGFloat(k) * 7, startAngle: .pi, endAngle: 0, clockwise: false); c.strokePath()
+            }
+            for i in 0..<16 {
+                let x = r(0, w - 60), y = r(130, h), l = r(40, 70)
+                c.setStrokeColor(cols[i % cols.count].withAlphaComponent(r(0.25, 0.45)).cgColor); c.setLineWidth(2.4)
+                c.move(to: CGPoint(x: x, y: y))
+                for j in 1...6 { c.addLine(to: CGPoint(x: x + l * CGFloat(j) / 6, y: y + (j % 2 == 0 ? 0 : 9))) }
+                c.strokePath()
+            }
+            for i in 0..<10 {
+                let s = r(18, 30)
+                c.setStrokeColor(cols[(i + 1) % cols.count].withAlphaComponent(0.4).cgColor); c.setLineWidth(2)
+                c.addPath(StarShape().path(in: CGRect(x: r(0, w - s), y: r(120, h - s), width: s, height: s)).cgPath); c.strokePath()
+            }
+        case "graduation":
+            // navy felt, a gold-and-ivory pennant string across the top, gold stars drifting down
+            fillGradient(c, size, hexRGB(0x1A2C50), hexRGB(0x0A1326))
+            grain(c, size, &rng, count: 14000, light: true, alpha: 0.0...0.04, dot: 0.8)
+            let gold = UIColor(red: 0.91, green: 0.76, blue: 0.35, alpha: 1), ivory = UIColor(red: 0.96, green: 0.94, blue: 0.89, alpha: 1)
+            c.setStrokeColor(ivory.withAlphaComponent(0.7).cgColor); c.setLineWidth(0.8)
+            c.move(to: CGPoint(x: 0, y: 22)); c.addQuadCurve(to: CGPoint(x: w, y: 22), control: CGPoint(x: w / 2, y: 62)); c.strokePath()
+            for k in 0..<12 {
+                let t = (CGFloat(k) + 0.5) / 12
+                let x = w * t, y = (1 - t) * (1 - t) * 22 + 2 * (1 - t) * t * 62 + t * t * 22
+                c.setFillColor((k % 2 == 0 ? gold : ivory).cgColor)
+                c.move(to: CGPoint(x: x - 11, y: y)); c.addLine(to: CGPoint(x: x + 11, y: y)); c.addLine(to: CGPoint(x: x, y: y + 24)); c.closePath(); c.fillPath()
+            }
+            for _ in 0..<40 {
+                let s = r(6, 16)
+                c.setFillColor(gold.withAlphaComponent(r(0.2, 0.55)).cgColor)
+                c.addPath(StarShape().path(in: CGRect(x: r(0, w), y: r(90, h), width: s, height: s)).cgPath); c.fillPath()
+            }
+            radial(c, center: CGPoint(x: w * 0.5, y: h * 0.3), radius: h * 0.6, color: UIColor(red: 1, green: 0.85, blue: 0.5, alpha: 1), alpha: 0.08)
+        case "engagement":
+            // blush satin with a soft sheen, a string of little hearts across the top, sparkles
+            fillGradient(c, size, hexRGB(0xFCE6EA), hexRGB(0xEFC1CB))
+            radial(c, center: CGPoint(x: w * 0.3, y: h * 0.35), radius: h * 0.5, color: UIColor.white, alpha: 0.35)
+            radial(c, center: CGPoint(x: w * 0.8, y: h * 0.8), radius: h * 0.4, color: UIColor.white, alpha: 0.2)
+            grain(c, size, &rng, count: 7000, light: true, alpha: 0.02...0.06)
+            let rose = UIColor(red: 0.79, green: 0.51, blue: 0.48, alpha: 1)
+            c.setStrokeColor(rose.withAlphaComponent(0.6).cgColor); c.setLineWidth(0.8)
+            c.move(to: CGPoint(x: 0, y: 24)); c.addQuadCurve(to: CGPoint(x: w, y: 24), control: CGPoint(x: w / 2, y: 66)); c.strokePath()
+            for k in 0..<10 {
+                let t = (CGFloat(k) + 0.5) / 10
+                let x = w * t, y = (1 - t) * (1 - t) * 24 + 2 * (1 - t) * t * 66 + t * t * 24
+                c.setFillColor((k % 2 == 0 ? rose : UIColor(red: 0.95, green: 0.48, blue: 0.58, alpha: 1)).cgColor)
+                c.addPath(MoodHeart().path(in: CGRect(x: x - 9, y: y + 2, width: 18, height: 17)).cgPath); c.fillPath()
+            }
+            for _ in 0..<30 {
+                let s = r(6, 14)
+                c.setFillColor(UIColor.white.withAlphaComponent(r(0.5, 0.9)).cgColor)
+                c.addPath(StarShape(points: 4, inner: 0.25).path(in: CGRect(x: r(0, w), y: r(90, h), width: s, height: s)).cgPath); c.fillPath()
             }
         case "halloween":
             // dusk-purple boards, orange fog rising, cobweb corner
