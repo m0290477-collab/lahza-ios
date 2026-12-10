@@ -21,25 +21,35 @@ struct ViewfinderWindow: View {
         let shape = TVShape(radius: 0.22, bulge: 0.014)
         let glass = TVShape(radius: 0.17, bulge: 0.012)
         ZStack {
-            // the thick bezel
-            GlossPlastic(shape: shape, base: t.rgb(.bezel), sheen: 0.8, edge: 4 * u)
-                .frame(width: ow, height: oh)
-                .shadow(color: Clay.shadow.opacity(0.35), radius: 6 * u, y: 6 * u)
-            // a soft groove half way through the bezel
-            shape.inset(by: ring * 0.42)
-                .stroke(t.rgb(.bezel).tone(-0.22).color.opacity(0.55), lineWidth: 1.6 * u)
-                .blur(radius: 1.2 * u)
-                .frame(width: ow, height: oh)
-            // inner lip falling into the glass
-            glass.fill(LinearGradient(colors: [t.rgb(.bezel).tone(-0.45).color, t.rgb(.bezel).tone(-0.2).color], startPoint: .top, endPoint: .bottom))
-                .frame(width: inner.width + ring * 0.7, height: inner.height + ring * 0.7)
-            glass.fill(Clay.glass)
-                .frame(width: inner.width + 3 * u, height: inner.height + 3 * u)
+            // bezel, groove, lip and glass: static, flattened into one layer under the live preview (heat)
+            ZStack {
+                // the thick bezel
+                GlossPlastic(shape: shape, base: t.rgb(.bezel), sheen: 0.8, edge: 4 * u)
+                    .frame(width: ow, height: oh)
+                    .shadow(color: Clay.shadow.opacity(0.35), radius: 6 * u, y: 6 * u)
+                // a soft groove half way through the bezel
+                shape.inset(by: ring * 0.42)
+                    .stroke(t.rgb(.bezel).tone(-0.22).color.opacity(0.55), lineWidth: 1.6 * u)
+                    .blur(radius: 1.2 * u)
+                    .frame(width: ow, height: oh)
+                // inner lip falling into the glass
+                glass.fill(LinearGradient(colors: [t.rgb(.bezel).tone(-0.45).color, t.rgb(.bezel).tone(-0.2).color], startPoint: .top, endPoint: .bottom))
+                    .frame(width: inner.width + ring * 0.7, height: inner.height + ring * 0.7)
+                glass.fill(Clay.glass)
+                    .frame(width: inner.width + 3 * u, height: inner.height + 3 * u)
+            }
+            .frame(width: ow, height: oh)
+            .flattened(pad: 16 * u)
             ViewfinderView(u: u, lay: lay)
                 .frame(width: inner.width, height: inner.height)
                 .clipShape(glass)
-            GlassShine(shape: glass)
-                .frame(width: inner.width, height: inner.height)
+            if !engine.hot {
+                // the glass reflection: pre-rendered once (flattened); off when the phone is hot
+                GlassShine(shape: glass)
+                    .frame(width: inner.width, height: inner.height)
+                    .drawingGroup()
+                    .allowsHitTesting(false)
+            }
             ViewfinderHUD(u: u)
                 .frame(width: inner.width, height: inner.height)
                 .clipShape(glass)

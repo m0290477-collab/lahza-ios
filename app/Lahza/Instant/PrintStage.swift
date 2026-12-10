@@ -24,7 +24,9 @@ struct PrintFlight: View {
     let print: PrintOut
     @EnvironmentObject var model: AppModel
 
-    enum Phase { case inside, ejecting, presented, flying }
+    /// inside → ejecting (slides out of the slot, the part still inside is hidden) → released (clears the slot)
+    /// → presented (lifts up and grows into full view, whole card on screen on every size) → flying (into the album)
+    enum Phase { case inside, ejecting, released, presented, flying }
     @State private var phase: Phase = .inside
     @State private var develop: Double = 0
     @State private var developStarted = false
@@ -37,24 +39,41 @@ struct PrintFlight: View {
         let w: CGFloat = min(lay.slot.width * 0.64, 230 * u)
         let h: CGFloat = PrintCard.height(for: w)
         let slotY: CGFloat = lay.slot.midY + lay.slot.height * 0.06
-        // hang out of the slot below the body when there is room (the mockup), else rise in front of it
-        let hangVisible: CGFloat = min(h * 0.72, lay.size.height - slotY - 4 * u)
-        let hangs = hangVisible > h * 0.42
-        let hangCenter = CGPoint(x: lay.slot.midX + 6 * u, y: slotY - h / 2 + hangVisible)
-        let riseCenter = CGPoint(x: lay.body.midX, y: lay.landscape ? lay.body.midY : lay.window.midY + 30 * u)
+        // sliding out: as far as the screen lets it (the rest of the card is still in the slot)
+        let room: CGFloat = max(0, lay.size.height - slotY - 6 * u)
+        let ejectOut: CGFloat = min(h * 0.62, max(h * 0.3, room))
+        let ejectCenter = CGPoint(x: lay.slot.midX + 4 * u, y: slotY - h / 2 + ejectOut)
+        // released: the top edge just clears the slot
+        let releasedCenter = CGPoint(x: lay.slot.midX + 6 * u, y: slotY + h / 2 + 2 * u)
+        // presented: the whole print, a bit bigger, fully on screen (inside the safe area) on SE, Pro and Pro Max
+        let top0: CGFloat = Insets.current.top + 12 * u
+        let bottom0: CGFloat = lay.size.height - max(Insets.current.bottom, 8) - 12 * u
+        let fitK: CGFloat = min(1.25, (bottom0 - top0) / h, (lay.size.width - 32 * u) / w)
+        let sH: CGFloat = h * fitK
+        let wantY: CGFloat = lay.landscape ? lay.body.midY : lay.window.midY + 0.12 * lay.window.height
+        let presY: CGFloat = min(max(wantY, top0 + sH / 2), bottom0 - sH / 2)
+        let presCenter = CGPoint(x: lay.landscape ? lay.body.midX : lay.size.width / 2, y: presY)
         let center: CGPoint = {
             switch phase {
             case .inside: return CGPoint(x: lay.slot.midX, y: slotY - h / 2)
-            case .ejecting: return hangs ? hangCenter : CGPoint(x: lay.slot.midX, y: slotY + h * 0.12)
-            case .presented: return hangs ? CGPoint(x: hangCenter.x + 4 * u, y: hangCenter.y + 2 * u) : riseCenter
+            case .ejecting: return ejectCenter
+            case .released: return releasedCenter
+            case .presented: return presCenter
             case .flying: return lay.albumCenter
             }
         }()
         let top: CGFloat = center.y - h / 2
-        let masked = phase == .inside || phase == .ejecting || (phase == .presented && hangs)
+        let masked = phase == .inside || phase == .ejecting
         let hidden: CGFloat = masked ? max(0, min(h, slotY - top)) : 0
-        let angle: Double = phase == .presented ? (hangs ? 3.5 : -3.5) : (phase == .flying ? 14 : (phase == .ejecting && hangs ? 1.5 : 0))
-        let scale: CGFloat = phase == .flying ? 0.14 : 1
+        let angle: Double = {
+            switch phase {
+            case .presented: return -2.5
+            case .flying: return 14
+            case .ejecting, .released: return 1.5
+            case .inside: return 0
+            }
+        }()
+        let scale: CGFloat = phase == .flying ? 0.14 : (phase == .presented ? fitK : 1)
         let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo)
         card
             .mask(alignment: .top) {
@@ -69,9 +88,9 @@ struct PrintFlight: View {
             .accessibilityValue(develop > 0.98 ? L("print.ready") : L("print.developing"))
             .accessibilityAddTraits(.isButton)
             .offset(x: wiggle ? 0.7 : -0.7)
-            .rotationEffect(.degrees(angle), anchor: .top)
+            .rotationEffect(.degrees(angle), anchor: phase == .presented ? .center : .top)
             .scaleEffect(scale)
-            .shadow(color: Clay.shadow.opacity(phase == .presented ? 0.35 : 0.15), radius: 12 * u, y: 10 * u)
+            .shadow(color: Clay.shadow.opacity(phase == .presented ? 0.35 : 0.15), radius: (phase == .presented ? 14 : 8) * u, y: (phase == .presented ? 12 : 6) * u)
             .opacity(phase == .flying ? 0 : 1)
             .frame(width: w, height: h)
             .position(center)
@@ -82,14 +101,18 @@ struct PrintFlight: View {
     private func start() {
         DispatchQueue.main.async {
             withAnimation(.easeInOut(duration: 0.12).repeatCount(8, autoreverses: true)) { wiggle.toggle() }
-            withAnimation(.timingCurve(0.3, 0.1, 0.4, 1.0, duration: 0.95)) { phase = .ejecting }
+            withAnimation(.timingCurve(0.3, 0.1, 0.4, 1.0, duration: 0.9)) { phase = .ejecting }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.92) {
             model.feel.play(.printSlide)
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { phase = .presented }
+            withAnimation(.easeOut(duration: 0.22)) { phase = .released }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.16) {
+            model.feel.play(.pop, intensity: 0.5)
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.74)) { phase = .presented }
             if print.image != nil || model.printOut?.image != nil { startDevelop() }
             guard !hold else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4.3) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.1) {
                 model.feel.play(.pop)
                 withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { model.printDone(print.id) }

@@ -210,23 +210,36 @@ struct InstantCamera: View {
                 .accessibilityElement()
                 .accessibilityLabel("camera body")
                 .accessibilityIdentifier("camera.body")
+            // Heat: every static part is flattened into one Metal-drawn layer (redrawn only when it changes),
+            // so its blurs / shadows / blend modes are not composited again on every viewfinder frame.
             BackdropGlow(lay: lay)
+                .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+                .drawingGroup()
             FlashBlock(lay: lay)
             CameraShell(lay: lay)
+                .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+                .drawingGroup()
             ViewfinderWindow(lay: lay)
             RecLampBadge(lay: lay)
             AlbumButton(d: lay.albumD, u: lay.u)
+                .flattened(pad: 14 * lay.u)
                 .position(lay.albumCenter)
             SelfieSwitch(size: lay.flipSize)
+                .flattened(pad: 10 * lay.u)
                 .position(lay.flipCenter)
             ShutterButton(d: lay.shutterD, u: lay.u)
+                .flattened(pad: 16 * lay.u)
                 .position(lay.shutterCenter)
             LookDial(d: lay.dialD, u: lay.u)
+                .flattened(pad: 16 * lay.u)
                 .position(lay.dialCenter)
             PrintSlot(u: lay.u)
                 .frame(width: lay.slot.width, height: lay.slot.height)
+                .flattened(pad: 8 * lay.u)
                 .position(x: lay.slot.midX, y: lay.slot.midY)
             Strap(lay: lay)
+                .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+                .drawingGroup()
             ProDrawer(lay: lay)
             DrawerHandle(u: lay.u)
                 .frame(width: lay.handle.width, height: lay.handle.height)
@@ -397,6 +410,12 @@ struct FlashBlock: View {
         let u = lay.u, f = lay.flash
         let on = engine.flash != .off
         let blockShape = RoundedRectangle(cornerRadius: f.width * 0.2, style: .continuous)
+        // the part of the block above the body's top edge is the only part that shows
+        let lift: CGFloat = max(0, lay.body.minY - f.minY)
+        let winBottom: CGFloat = f.height * 0.22
+        let band: CGFloat = max(14 * u, lift - winBottom - 1.5 * u)
+        let chipH: CGFloat = min(21 * u, band)
+        let chipY: CGFloat = winBottom + 0.5 * u + band / 2
         Button { model.tapFlash() } label: {
             ZStack(alignment: .top) {
                 // block shadow on the body
@@ -414,16 +433,15 @@ struct FlashBlock: View {
                     .frame(width: f.width * 0.66, height: f.height * 0.13)
                     .shadow(color: on ? Color(red: 1, green: 0.9, blue: 0.5) : .clear, radius: 8)
                     .offset(x: f.width * 0.05, y: f.height * 0.09)
-                HStack(spacing: 1.5 * u) {
-                    Image(systemName: on ? "bolt.fill" : "bolt.slash.fill")
-                    if engine.flash == .auto { Text(verbatim: "A") }
-                }
-                .font(Clay.font(9 * u, .heavy))
-                .foregroundStyle(t.ink(on: .flash).opacity(0.85))
-                .rotationEffect(.degrees(model.iconAngle))
-                .offset(y: f.height * 0.36)
+                // flash state, on the visible face of the block (between the flash window and the body edge):
+                // a high-contrast chip, bolt = on, bolt + A = auto, slashed bolt = off
+                FlashStateChip(mode: engine.flash == .auto ? 2 : (on ? 1 : 0), u: u, chip: chipH,
+                               fill: t.ink(on: .flash), glyph: t.rgb(.flash).luma > 0.55 ? Color.white : Color(red: 0.31, green: 0.24, blue: 0.22))
+                    .rotationEffect(.degrees(model.iconAngle))
+                    .offset(x: f.width * 0.04, y: chipY - chipH / 2)
             }
             .frame(width: f.width, height: f.height)
+            .flattened(pad: 14 * u)
         }
         .buttonStyle(PressStyle(depth: 4 * lay.u))
         .accessibilityIdentifier("btn.flash")
@@ -934,5 +952,39 @@ struct Strap: View {
                 .position(x: lug.x - 1 * u, y: lug.y + 16 * u)
         }
         .allowsHitTesting(false)
+    }
+}
+
+
+/// The flash mode on the flash block: bolt = on, bolt + A = auto, slashed bolt = off. Big enough to read.
+struct FlashStateChip: View {
+    let mode: Int // 0 off, 1 on, 2 auto
+    let u: CGFloat
+    let chip: CGFloat
+    let fill: Color
+    let glyph: Color
+
+    var body: some View {
+        let fs: CGFloat = min(14 * u, chip * 0.74)
+        HStack(spacing: 1.5 * u) {
+            Image(systemName: mode == 0 ? "bolt.slash.fill" : "bolt.fill")
+            if mode == 2 { Text(verbatim: "A") }
+        }
+        .font(.system(size: fs, weight: .black, design: .rounded))
+        .foregroundStyle(glyph)
+        .padding(.horizontal, 5 * u)
+        .frame(minWidth: chip * 1.25, minHeight: chip, maxHeight: chip)
+        .background(Capsule().fill(fill.opacity(mode == 0 ? 0.78 : 0.92)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8))
+        .accessibilityHidden(true)
+    }
+}
+
+
+extension View {
+    /// Flattens a part into one Metal-rendered layer that is redrawn only when the part changes, so its blurs,
+    /// shadows and blend modes are not re-composited on every viewfinder frame (heat). `pad` keeps shadows whole.
+    func flattened(pad: CGFloat = 0) -> some View {
+        padding(pad).drawingGroup().padding(-pad)
     }
 }

@@ -49,6 +49,8 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published var macroOn = false
     @Published var capturing = false
     @Published var micDenied = false
+    /// The phone is hot (thermal state serious or critical): preview at 24 fps, no zebra / peaking, no glass sheen.
+    @Published var hot = false
 
     // Settings pushed in from the UI
     var useHEIF = true
@@ -88,8 +90,11 @@ final class CameraEngine: NSObject, ObservableObject {
     var recordTimer: Timer?
     var configured = false
     var manualValues: [ManualParam: Double] = [:]
-    /// Small un-looked snapshot (for look thumbnails). Written on the data queue.
-    var lastThumb: CGImage?
+    /// Preview / capture frame-rate cap (session queue). 30 normally, 24 when the phone is hot.
+    var fpsCap: Int32 = 30
+    /// Paused because a full-screen view (album, Customize, Settings) covers the camera.
+    var pausedForCover = false
+    private var thermalObserver: NSObjectProtocol?
     /// Data queue: the front camera's connection could not mirror, so the frames are flipped in software.
     var frontNeedsSoftMirror = false
     /// Data queue: degrees (clockwise) the frames still need to stand upright on the portrait screen.
@@ -103,13 +108,86 @@ final class CameraEngine: NSObject, ObservableObject {
             DispatchQueue.main.async { self?.histogram = h }
         }
         processor.onMeter = { [weak self] mean in
-            // the histogram is measured in linear light: mean vs. 18% grey, in stops
+            // the histogram is measured in linear light: mean vs. 18% grey, in stops. Only big moves are
+            // published (each publish re-renders every view that watches the engine).
             let ev = max(-3, min(3, log2(max(0.005, mean) / 0.18)))
             DispatchQueue.main.async {
-                guard let self, ev.isFinite, abs(ev - self.meterEV) > 0.04 else { return }
+                guard let self, ev.isFinite, abs(ev - self.meterEV) > 0.2 else { return }
                 self.meterEV = ev
             }
         }
+        thermalObserver = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,
+                                                                 object: nil, queue: .main) { [weak self] _ in
+            self?.thermalChanged()
+        }
+        thermalChanged()
+    }
+
+    deinit { if let o = thermalObserver { NotificationCenter.default.removeObserver(o) } }
+
+    /// Thermal state: at .serious or worse drop to 24 fps and switch the live extras off until it cools.
+    func thermalChanged() {
+        let s: ProcessInfo.ThermalState = LaunchArgs.has("--force-hot") ? .serious : ProcessInfo.processInfo.thermalState
+        let isHot = s == .serious || s == .critical
+        if hot != isHot { hot = isHot }
+        dataQueue.async { self.processor.lowPower = isHot }
+        guard !isDemo else { return }
+        sessionQueue.async {
+            self.fpsCap = isHot ? 24 : 30
+            if let d = self.device, (try? d.lockForConfiguration()) != nil {
+                Self.capFrameRate(d, fps: self.fpsCap)
+                d.unlockForConfiguration()
+            }
+        }
+    }
+
+    /// Caps the frame rate (min frame duration) to `fps` when the active format allows it. Longer frames for
+    /// low light stay possible (the max duration is left alone). Call with the device locked.
+    static func capFrameRate(_ dev: AVCaptureDevice, fps: Int32) {
+        let want = CMTime(value: 1, timescale: fps)
+        for r in dev.activeFormat.videoSupportedFrameRateRanges where
+            CMTimeCompare(want, r.minFrameDuration) >= 0 && CMTimeCompare(want, r.maxFrameDuration) <= 0 {
+            dev.activeVideoMinFrameDuration = want
+            return
+        }
+    }
+
+    /// A lighter 4:3 video format (about 1920 x 1440, 420 YUV) that still takes photos as big as the current
+    /// one. The .photo preset streams full-sensor frames to the preview, which is most of the heat.
+    static func lightFormat(for dev: AVCaptureDevice) -> AVCaptureDevice.Format? {
+        func px(_ f: AVCaptureDevice.Format) -> Int {
+            f.supportedMaxPhotoDimensions.map { Int($0.width) * Int($0.height) }.max() ?? 0
+        }
+        let cur = dev.activeFormat
+        let cd = CMVideoFormatDescriptionGetDimensions(cur.formatDescription)
+        guard max(cd.width, cd.height) > 2100 else { return nil } // already light
+        let curPx = px(cur)
+        let ok = dev.formats.filter { f in
+            let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            let w = max(d.width, d.height), h = min(d.width, d.height)
+            return w >= 1280 && w <= 2016 && h > 0 && abs(Double(w) / Double(h) - 4.0 / 3.0) < 0.02
+                && CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
+                && f.isHighestPhotoQualitySupported
+                && px(f) >= curPx
+        }
+        return ok.max { a, b in
+            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription), db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
+            return (px(a), Int(da.width)) < (px(b), Int(db.width))
+        }
+    }
+
+    /// A full-screen view covers the camera: stop the session (and its frames) until it closes.
+    func pauseForCover() {
+        guard !pausedForCover, running || isDemo else { return }
+        pausedForCover = true
+        stop()
+    }
+
+    func resumeAfterCover() {
+        guard pausedForCover else { return }
+        pausedForCover = false
+        start()
     }
 
     var currentLens: LensOption? {
@@ -137,7 +215,7 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     func stop() {
-        if isDemo { demo?.stop(); return }
+        if isDemo { demo?.stop(); demo = nil; return }
         sessionQueue.async {
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.running = false }
@@ -177,6 +255,7 @@ final class CameraEngine: NSObject, ObservableObject {
         flashAvailable = true
         guard demo == nil, let d = DemoSource() else { running = true; return }
         demo = d
+        d.portraitVideo = (mode == .video)
         d.start(on: dataQueue) { [weak self] img, time in
             self?.handleFrame(img, time: time)
         }
@@ -307,6 +386,11 @@ final class CameraEngine: NSObject, ObservableObject {
         if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
         if session.canAddInput(input) {
             session.addInput(input); videoInput = input; device = dev
+            // photo mode: stream a light format to the preview (stills stay full size); RAW keeps the preset
+            if !video, !wantRaw, let lf = Self.lightFormat(for: dev), (try? dev.lockForConfiguration()) != nil {
+                dev.activeFormat = lf
+                dev.unlockForConfiguration()
+            }
         } else if let old, session.canAddInput(old) {
             session.addInput(old); videoInput = old // this lens can't be used right now; keep the previous one
         }
@@ -314,7 +398,8 @@ final class CameraEngine: NSObject, ObservableObject {
             session.addOutput(photoOutput)
         }
         if !session.outputs.contains(videoOutput), session.canAddOutput(videoOutput) {
-            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            // YUV straight from the sensor pipeline: no BGRA conversion per frame (Core Image reads it directly)
+            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
             videoOutput.alwaysDiscardsLateVideoFrames = true
             videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
             session.addOutput(videoOutput)
@@ -361,6 +446,8 @@ final class CameraEngine: NSObject, ObservableObject {
             if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
             if dev.isSmoothAutoFocusSupported { dev.isSmoothAutoFocusEnabled = video }
+            // 30 fps is plenty for a viewfinder and for video; 24 when the phone is hot
+            Self.capFrameRate(dev, fps: fpsCap)
             dev.unlockForConfiguration()
         }
         let flashOK = video ? dev.hasTorch : !photoOutput.supportedFlashModes.filter { $0 != .off }.isEmpty
@@ -420,17 +507,21 @@ final class CameraEngine: NSObject, ObservableObject {
 
     // MARK: frames
 
+    /// Data queue, every frame: GPU-only work (Core Image recipes rendered by the shared Metal context into the
+    /// MTKView). No CGImage / UIImage per frame and no SwiftUI state per frame.
     func handleFrame(_ image: CIImage, time: CMTime) {
         frameCount &+= 1
-        if frameCount % 20 == 1 {
-            let s = 320 / max(1, image.extent.width)
-            let small = image.transformed(by: CGAffineTransform(scaleX: s, y: s))
-            lastThumb = processor.context.createCGImage(small, from: small.extent, format: .RGBA8,
-                                                         colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        if let r = recorder { r.appendVideo(processor.applyLook(image), time: time) } // full size for the file
+        // the preview: scale down to the viewfinder's pixels first, then the look runs on far fewer pixels
+        let long = max(image.extent.width, image.extent.height)
+        let target = renderer.targetLongSide
+        var src = image
+        if long > target * 1.1, long.isFinite, target > 0 {
+            let k = target / long
+            src = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
+            src = src.transformed(by: CGAffineTransform(translationX: -src.extent.minX, y: -src.extent.minY))
         }
-        let looked = processor.applyLook(image)
-        if let r = recorder { r.appendVideo(looked, time: time) }
-        renderer.push(processor.preview(from: looked))
+        renderer.push(processor.preview(from: processor.applyLook(src)))
     }
 }
 

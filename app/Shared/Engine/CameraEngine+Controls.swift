@@ -122,7 +122,8 @@ extension CameraEngine {
 
     func startReadoutTimer() {
         readoutTimer?.invalidate()
-        readoutTimer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: true) { [weak self] _ in
+        // 4 Hz: each change re-renders every view that watches the engine
+        readoutTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.pollReadout()
         }
     }

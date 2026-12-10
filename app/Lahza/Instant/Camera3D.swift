@@ -717,7 +717,7 @@ struct CameraTurntable: UIViewRepresentable {
         v.backgroundColor = UIColor(red: 0.975, green: 0.94, blue: 0.89, alpha: 1)
         v.antialiasingMode = Studio3D.lite ? .none : .multisampling4X
         v.rendersContinuously = true
-        v.preferredFramesPerSecond = 60
+        v.preferredFramesPerSecond = 30 // Customize turntable: 30 is smooth enough and half the GPU heat
         holder.eulerAngles.y = -0.45
         holder.runAction(.repeatForever(.sequence([
             .rotateTo(x: 0, y: 0.45, z: 0, duration: 4, usesShortestUnitArc: true).eased(.easeInEaseOut),

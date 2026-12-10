@@ -11,17 +11,21 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
     private var latest: CIImage?
     private var pending = false
     private let inFlight = DispatchSemaphore(value: 2)
+    private var longSide: CGFloat = 1200
     weak var view: MTKView?
 
     override init() {
-        device = MTLCreateSystemDefaultDevice()
+        device = SharedCI.device
         queue = device?.makeCommandQueue()
-        if let d = device {
-            context = CIContext(mtlDevice: d, options: [.cacheIntermediates: false])
-        } else {
-            context = CIContext()
-        }
+        context = SharedCI.context
         super.init()
+    }
+
+    /// Long side of the drawable in pixels: frames are scaled to this before the look is applied
+    /// (the camera delivers far more pixels than the small viewfinder shows).
+    var targetLongSide: CGFloat {
+        lock.lock(); defer { lock.unlock() }
+        return longSide
     }
 
     /// Newest frame (any thread).
@@ -45,7 +49,11 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         return latest
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        let l = max(size.width, size.height)
+        guard l.isFinite, l > 64 else { return }
+        lock.lock(); longSide = l; lock.unlock()
+    }
 
     func draw(in view: MTKView) {
         guard let image = snapshot() else { return }
@@ -87,6 +95,9 @@ struct PreviewSurface: UIViewRepresentable {
         v.backgroundColor = .black
         v.delegate = renderer
         v.isUserInteractionEnabled = false
+        // the viewfinder is small: 2x pixels is plenty and saves a third of the GPU fill on 3x phones
+        v.contentScaleFactor = min(UIScreen.main.scale, 2)
+        v.autoResizeDrawable = true
         renderer.view = v
         return v
     }

@@ -50,7 +50,8 @@ struct RootView: View {
             if p == .active {
                 model.feel.wake()
                 model.stats.markToday()
-                model.engine.start()
+                // not while the album / Customize / Settings still covers the camera (heat)
+                if !model.engine.pausedForCover { model.engine.start() }
             }
             if p == .background { model.engine.stop() }
         }

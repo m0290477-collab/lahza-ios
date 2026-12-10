@@ -48,6 +48,9 @@
 "aid.peak" = "PEAK";
 "aid.zebra" = "ZEBRA";
 "cap.data" = "Photo data";
+"cap.frame" = "Print frame";
+"cap.frame.s" = "On: photos saved to your library or shared get the white instant-print frame, with your stickers, like the album. Off: the photo only. RAW shots always keep the original.";
+"cap.frame.t" = "Save and share with the white frame";
 "cap.hdr" = "HDR";
 "cap.hdr.s" = "On: the camera merges several frames for more highlight and shadow detail. Off: faster shots.";
 "cap.hdr.t" = "Smart HDR, best quality";
@@ -71,7 +74,7 @@
 "deco.cat.words" = "Words";
 "deco.delete" = "Remove sticker";
 "deco.free" = "ALL FREE";
-"deco.hint" = "Tap a sticker to add it. Drag to move, pinch to resize, twist to turn.";
+"deco.hint" = "Tap a sticker to add it. Drag it anywhere, on the photo or the white frame. Pinch to resize, twist to turn.";
 "deco.save" = "Save";
 "deco.saved" = "Saved to your album";
 "deco.shop" = "Sticker shop";
@@ -81,6 +84,8 @@
 "drawer.tab" = "PRO";
 "drawer.timer" = "Self-timer";
 "drawer.title" = "Pro drawer";
+"export.frame" = "With frame";
+"export.photo" = "Photo only";
 "flip.back" = "Back camera";
 "flip.selfie" = "Selfie camera";
 "guide.album" = "Album";

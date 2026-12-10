@@ -226,6 +226,11 @@ struct CaptureSettingsView: View {
                     }
                 }
                 CreamPanel {
+                    PanelTitle(key: "cap.frame")
+                    SettingToggle(key: "cap.frame.t", isOn: $settings.printFrame, id: "toggle.frame")
+                    Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
+                }
+                CreamPanel {
                     PanelTitle(key: "cap.data")
                     SettingToggle(key: "cap.location", isOn: Binding(get: { settings.embedLocation }, set: { v in
                         settings.embedLocation = v

@@ -59,6 +59,7 @@ struct AlbumHeader: View {
     let items: [RollItem]
     let close: () -> Void
     @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         HStack(spacing: 10) {
@@ -77,7 +78,8 @@ struct AlbumHeader: View {
                 .accessibilityIdentifier("roll.filter")
                 .accessibilityLabel(favoritesOnly ? L("roll.favorites") : L("roll.all"))
             if !items.isEmpty {
-                ShareLink(items: items.prefix(20).filter { !$0.isVideo }.map { roll.url($0) }) {
+                ShareLink(items: items.prefix(20).filter { !$0.isVideo }.map { roll.shared($0, frame: settings.printFrame) },
+                          preview: { _ in SharePreview(Text(verbatim: L("roll.share"))) }) {
                     ZStack {
                         ClayFill.sky(Capsule())
                         Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
@@ -146,7 +148,7 @@ struct PinnedPrint: View {
         let tilt = [-4.0, 2.5, -1.5, 3.5, -3.0, 1.5, 4.0, -2.0, 2.0][index % 9]
         let pin = index % 3 == 1 ? Clay.sky : Clay.coral
         ZStack(alignment: .top) {
-            PrintCard(image: roll.thumbnail(item), develop: 1, width: width, isVideo: item.isVideo)
+            RollPrint(item: item, image: roll.thumbnail(item), width: width)
                 .shadow(color: Clay.shadow.opacity(0.28), radius: 4, x: 1, y: 4)
                 .overlay(alignment: .bottomTrailing) {
                     if item.favorite {
@@ -173,6 +175,7 @@ struct PrintDetail: View {
     let close: () -> Void
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var settings: AppSettings
     @State private var current: UUID?
     @State private var confirmDelete = false
     @State private var decorating = false
@@ -201,6 +204,11 @@ struct PrintDetail: View {
                             .shadow(color: Clay.shadow.opacity(0.2), radius: 2, y: 2)
                     }
                 }
+                if let it = currentItem, !it.isVideo {
+                    // what save / share hands out: the whole print (default) or the photo only
+                    FrameChoice(withFrame: $settings.printFrame, compact: true)
+                        .padding(.top, 4)
+                }
                 Spacer()
                 DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating)
             }
@@ -217,6 +225,7 @@ struct PrintDetail: View {
             if let it = currentItem {
                 DecorateView(item: it) { decorating = false }
                     .environmentObject(roll)
+                    .environmentObject(settings)
                     .statusBarHidden(true)
             }
         }
@@ -258,7 +267,7 @@ struct DetailPage: View {
                         .padding(.horizontal, 16)
                 } else {
                     let w = min(g.size.width - 48, (g.size.height - 200) / 1.45)
-                    PrintCard(image: roll.image(item), develop: 1, width: w)
+                    RollPrint(item: item, image: roll.image(item), width: w)
                         .rotationEffect(.degrees(-1.5))
                         .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -273,6 +282,7 @@ struct DetailActions: View {
     @Binding var confirmDelete: Bool
     @Binding var decorate: Bool
     @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         HStack(spacing: 18) {
@@ -281,13 +291,13 @@ struct DetailActions: View {
                     .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, lit: it.favorite, feel: .pop))
                     .accessibilityIdentifier("roll.fav")
                     .accessibilityLabel(L("roll.favorites"))
-                ShareLink(item: roll.url(it)) {
-                    ZStack {
-                        ClayFill.sky(Circle())
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                Group {
+                    if it.isVideo {
+                        ShareLink(item: roll.url(it)) { shareFace }
+                    } else {
+                        ShareLink(item: roll.shared(it, frame: settings.printFrame),
+                                  preview: SharePreview(Text(verbatim: L("roll.share")), image: Image(uiImage: roll.thumbnail(it) ?? UIImage()))) { shareFace }
                     }
-                    .frame(width: 62, height: 62)
-                    .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
                 }
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
                 .accessibilityIdentifier("roll.share")
@@ -308,5 +318,14 @@ struct DetailActions: View {
         .padding(.horizontal, 22)
         .frame(height: 78)
         .background(Capsule().fill(Clay.creamLight.opacity(0.9)).shadow(color: Clay.shadow.opacity(0.2), radius: 8, y: 4))
+    }
+
+    private var shareFace: some View {
+        ZStack {
+            ClayFill.sky(Circle())
+            Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+        }
+        .frame(width: 62, height: 62)
+        .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
     }
 }

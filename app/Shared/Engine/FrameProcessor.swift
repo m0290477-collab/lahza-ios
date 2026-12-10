@@ -1,7 +1,18 @@
 import CoreImage
+import QuartzCore
 import ImageIO
 import Metal
 import UIKit
+
+/// One Metal device + one Core Image context for the whole app (preview, histogram, recording, thumbnails).
+/// Contexts are expensive; making more than one per frame path doubles GPU caches and work.
+enum SharedCI {
+    static let device: MTLDevice? = MTLCreateSystemDefaultDevice()
+    static let context: CIContext = {
+        if let d = device { return CIContext(mtlDevice: d, options: [.cacheIntermediates: false, .name: "lahza.shared"]) }
+        return CIContext(options: [.cacheIntermediates: false])
+    }()
+}
 
 /// Applies the live look and the viewfinder aids (zebra, focus peaking) and measures the histogram.
 /// Runs on the camera data queue. Flags are set from the main thread (plain stores, read per frame).
@@ -15,6 +26,8 @@ final class FrameProcessor {
     var zebra = false
     var peaking = false
     var histogramOn = true
+    /// Thermal state serious or worse: no zebra / peaking, histogram at 1 Hz.
+    var lowPower = false
     var demoExposure: Float = 0
     var onHistogram: (([Float]) -> Void)?
     /// Mean frame brightness (0...1, linear light), for the analog light-meter needle.
@@ -22,13 +35,10 @@ final class FrameProcessor {
 
     private var filter: CIFilter?
     private var frame = 0
+    private var lastMeasure: CFTimeInterval = 0
 
     init() {
-        if let dev = MTLCreateSystemDefaultDevice() {
-            context = CIContext(mtlDevice: dev, options: [.cacheIntermediates: false])
-        } else {
-            context = CIContext()
-        }
+        context = SharedCI.context
         stillContext = CIContext(options: [.cacheIntermediates: false])
         filter = LookLibrary.shared.makeFilter(for: lookID)
     }
@@ -46,10 +56,18 @@ final class FrameProcessor {
     /// Preview = looked frame + aids. Also feeds the histogram every few frames.
     func preview(from looked: CIImage) -> CIImage {
         frame &+= 1
-        if frame % 4 == 0 { measure(looked) }  // also feeds the light meter
+        // The histogram needs a GPU -> CPU read-back, so it runs only when it is shown, at most 4 times a second
+        // (1 Hz when the phone is hot). Publishing it re-renders SwiftUI, so this also keeps the UI quiet.
+        if histogramOn {
+            let now = CACurrentMediaTime()
+            if now - lastMeasure >= (lowPower ? 1.0 : 0.25) {
+                lastMeasure = now
+                measure(looked)
+            }
+        }
         var out = looked
-        if peaking { out = addPeaking(out) }
-        if zebra { out = addZebra(out) }
+        if peaking && !lowPower { out = addPeaking(out) }
+        if zebra && !lowPower { out = addZebra(out) }
         return out
     }
 

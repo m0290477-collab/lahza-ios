@@ -315,6 +315,7 @@ struct DecorateView: View {
     let item: RollItem
     let close: () -> Void
     @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var settings: AppSettings
     @State private var image: UIImage?
     @State private var stickers: [PlacedSticker] = []
     @State private var selected: UUID?
@@ -333,11 +334,10 @@ struct DecorateView: View {
                 header
                 GeometryReader { g in
                     let fit = canvasSize(in: g.size)
+                    // the whole print is the canvas: stickers go on the photo or on the white frame
                     canvas(size: fit)
                         .frame(width: fit.width, height: fit.height)
-                        .padding(10)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white)
-                            .shadow(color: Clay.shadow.opacity(0.3), radius: 12, y: 8))
+                        .shadow(color: Clay.shadow.opacity(0.3), radius: 12, y: 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 Text(verbatim: L("deco.hint"))
@@ -345,6 +345,7 @@ struct DecorateView: View {
                     .foregroundStyle(Clay.inkSoft)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
+                FrameChoice(withFrame: $settings.printFrame, compact: true)
                 shop
             }
             if saved {
@@ -362,13 +363,21 @@ struct DecorateView: View {
         .onAppear {
             image = roll.image(item)
             if LaunchArgs.has("--demo-stickers") && stickers.isEmpty {
+                // card fractions: the photo window is y 0.052...0.817 of the print; below it is the white margin
                 stickers = [
                     PlacedSticker(kind: .art("crown"), pos: CGPoint(x: 0.5, y: 0.2), scale: 1.5, angle: -8),
-                    PlacedSticker(kind: .art("glasses"), pos: CGPoint(x: 0.3, y: 0.55), scale: 1.2, angle: 6),
-                    PlacedSticker(kind: .art("bubble.yasalam"), pos: CGPoint(x: 0.72, y: 0.72), scale: 1.6, angle: 4),
-                    PlacedSticker(kind: .emoji("💖"), pos: CGPoint(x: 0.82, y: 0.22), scale: 1.1, angle: 12),
+                    PlacedSticker(kind: .art("glasses"), pos: CGPoint(x: 0.3, y: 0.5), scale: 1.2, angle: 6),
+                    PlacedSticker(kind: .art("bubble.yasalam"), pos: CGPoint(x: 0.68, y: 0.905), scale: 1.3, angle: 4),
+                    PlacedSticker(kind: .emoji("💖"), pos: CGPoint(x: 0.16, y: 0.9), scale: 1.0, angle: -10),
+                    PlacedSticker(kind: .emoji("⭐️"), pos: CGPoint(x: 0.94, y: 0.06), scale: 0.8, angle: 12),
                 ]
                 selected = stickers.last?.id
+                if LaunchArgs.has("--demo-export") {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 4_000_000_000)
+                        save()
+                    }
+                }
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: saved)
@@ -406,22 +415,18 @@ struct DecorateView: View {
     }
 
     private func canvasSize(in avail: CGSize) -> CGSize {
-        let img = image?.size ?? CGSize(width: 3, height: 4)
-        let aspect = img.width / max(1, img.height)
+        let aspect = 1 / PrintGeo.heightK
         let maxW = max(100, avail.width - 52), maxH = max(100, avail.height - 30)
         var w = maxW, h = w / aspect
         if h > maxH { h = maxH; w = h * aspect }
         return CGSize(width: w, height: h)
     }
 
-    /// The photo with its stickers; `editing` adds the selection frame and the gestures.
+    /// The whole print (frame + photo) with its stickers, plus the selection frame and the gestures.
+    /// Sticker positions are fractions of the whole print, so the export (same view, bigger) matches.
     private func canvas(size: CGSize) -> some View {
         ZStack {
-            if let img = image {
-                Image(uiImage: img).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
-            } else {
-                Color(red: 0.85, green: 0.82, blue: 0.78)
-            }
+            RollPrint(item: item, image: image, width: size.width)
             ForEach(stickers) { st in
                 stickerNode(st, size: size)
             }
@@ -558,7 +563,7 @@ struct DecorateView: View {
         let n = stickers.count
         // new stickers land near the middle, fanned out a little so they don't stack exactly
         let jitter = CGFloat(n % 5) * 0.06 - 0.12
-        let s = PlacedSticker(kind: k, pos: CGPoint(x: 0.5 + jitter, y: 0.45 + jitter * 0.6), scale: 1.2, angle: Double((n % 3) - 1) * 6)
+        let s = PlacedSticker(kind: k, pos: CGPoint(x: 0.5 + jitter, y: 0.42 + jitter * 0.6), scale: 1.2, angle: Double((n % 3) - 1) * 6)
         stickers.append(s)
         selected = s.id
     }
@@ -573,39 +578,49 @@ struct DecorateView: View {
         stickers.append(stickers.remove(at: i))
     }
 
-    /// Renders the photo + stickers at the photo's own resolution and adds it as a new print.
+    /// Renders the whole print + stickers (the editor's view, bigger) and adds it to the album as a whole print.
+    /// Photos gets that, or just the photo window when "Photo only" is picked.
     @MainActor private func save() {
         guard let img = image, !saving else { return }
         saving = true
         selected = nil
         let w: CGFloat = 1000
-        let h = w * img.size.height / max(1, img.size.width)
-        let size = CGSize(width: w, height: h)
+        let size = PrintGeo.size(w)
         let list = stickers
         let flat = ZStack {
-            Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
+            RollPrint(item: item, image: img, width: w)
             ForEach(list) { st in
                 StickerArt(kind: st.kind, s: w * 0.2)
                     .scaleEffect(st.scale)
                     .rotationEffect(.degrees(st.angle))
-                    .position(x: st.pos.x * w, y: st.pos.y * h)
+                    .position(x: st.pos.x * w, y: st.pos.y * size.height)
             }
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+        .background(Color.white)
         .environment(\.layoutDirection, .leftToRight)
         let r = ImageRenderer(content: flat)
-        let px = img.size.width * img.scale
-        r.scale = min(4, max(1, px / w))
+        // keep the photo's detail: the window is 0.88 of the print width
+        let px = item.framed == true ? img.size.width * img.scale : min(img.size.width, img.size.height) * img.scale / PrintGeo.windowK
+        r.scale = min(4, max(1.5, px / w))
+        r.isOpaque = true
         guard let out = r.uiImage, let data = out.jpegData(compressionQuality: 0.92) else { saving = false; return }
+        let photoData = settings.printFrame ? data : (PrintExport.photoOnly(fromFramed: out).jpegData(compressionQuality: 0.92) ?? data)
+        if LaunchArgs.has("--demo-export"), let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? data.write(to: docs.appendingPathComponent("export_framed.jpg"))
+            try? PrintExport.photoOnly(fromFramed: out).jpegData(compressionQuality: 0.9)?.write(to: docs.appendingPathComponent("export_photo.jpg"))
+        }
         let media = CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                   lookID: item.lookID, thumbnail: FrameProcessor.thumbnail(from: data))
-        let added = roll.add(media)
+        let added = roll.add(media, framed: true)
         Feedback.shared.play(.chime)
         saved = true
         // Photos is asked for the first time here (a save), never earlier
         if let added, !LaunchArgs.demo {
-            PhotoSaver.save(media) { asset in
+            let toPhotos = CapturedMedia(kind: .photo, data: photoData, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                         lookID: item.lookID, thumbnail: media.thumbnail)
+            PhotoSaver.save(toPhotos) { asset in
                 DispatchQueue.main.async { roll.setAsset(added.id, asset) }
             }
         }

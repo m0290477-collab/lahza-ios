@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     @Published var hdr: Bool { didSet { d.set(hdr, forKey: "hdr") } }
     @Published var maxResolution: Bool { didSet { d.set(maxResolution, forKey: "maxResolution") } }
     @Published var embedLocation: Bool { didSet { d.set(embedLocation, forKey: "embedLocation") } }
+    /// Saved and shared photos get the white instant-print frame (default on); off = the photo only.
+    @Published var printFrame: Bool { didSet { d.set(printFrame, forKey: "printFrame") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -30,7 +32,7 @@ final class AppSettings: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false])
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true])
         // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
         if !d.bool(forKey: "b8.aidsReset") {
             for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
@@ -52,6 +54,8 @@ final class AppSettings: ObservableObject {
         hdr = d.bool(forKey: "hdr")
         maxResolution = d.bool(forKey: "maxResolution")
         embedLocation = d.bool(forKey: "embedLocation")
+        printFrame = d.bool(forKey: "printFrame")
+        if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
         if let t = LaunchArgs.value("-timer"), let v = Int(t) { timer = v }
@@ -67,6 +71,8 @@ struct RollItem: Codable, Identifiable, Equatable {
     let lookID: String
     var favorite: Bool
     var assetID: String?
+    /// The file is a whole print (white frame included, e.g. stickers on the frame): drawn as it is.
+    var framed: Bool?
 }
 
 /// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
@@ -103,7 +109,7 @@ final class RollStore: ObservableObject {
     }
 
     @discardableResult
-    func add(_ media: CapturedMedia) -> RollItem? {
+    func add(_ media: CapturedMedia, framed: Bool = false) -> RollItem? {
         let id = UUID()
         let file = "\(id.uuidString).\(media.fileExtension)"
         let dest = dir.appendingPathComponent(file)
@@ -120,7 +126,7 @@ final class RollStore: ObservableObject {
             thumbs[id] = t
         }
         let item = RollItem(id: id, isVideo: media.kind == .video, file: file, thumb: thumbName, date: Date(),
-                            lookID: media.lookID, favorite: false, assetID: nil)
+                            lookID: media.lookID, favorite: false, assetID: nil, framed: framed ? true : nil)
         items.insert(item, at: 0)
         trim()
         save()

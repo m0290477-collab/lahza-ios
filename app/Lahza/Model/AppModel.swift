@@ -153,6 +153,22 @@ final class AppModel: ObservableObject {
         settings.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             DispatchQueue.main.async { self?.applySettings() }
         }.store(in: &bag)
+
+        // Heat: when the album, Customize, Settings or the intro covers the camera, stop the session and its
+        // frames; start again when the camera shows. (Backgrounding stops it in RootView.)
+        Publishers.CombineLatest4($showRoll, $showCustomize, $showSettings, $showIntro)
+            .map { $0 || $1 || $2 || $3 }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] covered in
+                guard let self else { return }
+                if covered {
+                    self.engine.pauseForCover()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.engine.resumeAfterCover() }
+                }
+            }.store(in: &bag)
     }
 
     func applySettings() {
@@ -435,6 +451,22 @@ final class AppModel: ObservableObject {
             printOut = PrintOut(image: m.thumbnail, isVideo: true)
         }
         guard let item, !engine.isDemo else { return }
+        // Photos gets the whole print with its white frame (Settings > Capture > Print frame, default on).
+        // RAW shots keep the original so the RAW pair stays intact.
+        if settings.printFrame, m.kind == .photo, m.rawURL == nil {
+            let loc = settings.embedLocation ? location.last : nil
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                var out = PrintExport.framedMedia(m) ?? m
+                if let loc, let d = out.data, let tagged = GeoTag.add(loc, to: d) {
+                    out = CapturedMedia(kind: out.kind, data: tagged, fileURL: nil, rawURL: nil, fileExtension: out.fileExtension,
+                                        lookID: out.lookID, thumbnail: out.thumbnail)
+                }
+                PhotoSaver.save(out) { asset in
+                    DispatchQueue.main.async { self?.roll.setAsset(item.id, asset) }
+                }
+            }
+            return
+        }
         PhotoSaver.save(m) { [weak self] asset in
             DispatchQueue.main.async {
                 self?.roll.setAsset(item.id, asset)
