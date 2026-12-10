@@ -1,0 +1,32 @@
+name: real
+on:
+  push:
+    branches: [real]
+jobs:
+  render:
+    if: github.actor == 'm0290477-collab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [sunny, orange]
+        shot: [screen, hero, macro]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender
+        run: |
+          curl -sL -o b.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.5-linux-x64.tar.xz
+          tar xf b.tar.xz
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 > /dev/null || true
+      - name: Render
+        run: |
+          mkdir -p out
+          ./blender-4.2.5-linux-x64/blender -b -P real/real.py -- ${{ matrix.theme }} ${{ matrix.shot }} $PWD/out/${{ matrix.theme }}_${{ matrix.shot }}.png ${{ matrix.shot == 'macro' && '224' || '192' }} 1440 1920 2>&1 | grep -v "^Fra:" | tail -40
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-${{ matrix.theme }}-${{ matrix.shot }}
+          path: out
+          retention-days: 3
