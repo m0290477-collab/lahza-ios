@@ -830,6 +830,8 @@ enum LookTint {
         case "natural": return Color(red: 0.94, green: 0.90, blue: 0.80)
         case "fireside": return Color(red: 0.80, green: 0.25, blue: 0.22)
         case "pumpkin_night": return Color(red: 0.96, green: 0.52, blue: 0.14)
+        case "lantern_glow": return Color(red: 0.88, green: 0.72, blue: 0.38)
+        case "frosting": return Color(red: 1.0, green: 0.62, blue: 0.78)
         default: return Color(red: 0.80, green: 0.62, blue: 0.85)
         }
     }
@@ -846,6 +848,8 @@ enum LookTint {
         case "basra_haze": return "cloud.sun"
         case "fireside": return "snowflake"
         case "pumpkin_night": return "moon.haze"
+        case "lantern_glow": return "moon.stars.fill"
+        case "frosting": return "birthday.cake"
         default: return "sparkles"
         }
     }

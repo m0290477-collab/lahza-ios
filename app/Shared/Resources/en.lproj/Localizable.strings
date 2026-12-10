@@ -156,6 +156,10 @@
 "look.desert_gold.note" = "Sun-baked gold, soft lifted shadows.";
 "look.fireside" = "Fireside";
 "look.fireside.note" = "Candle-warm skin, deep pine greens, berry reds.";
+"look.frosting" = "Frosting";
+"look.frosting.note" = "Bright, soft pastel colour with creamy highlights.";
+"look.lantern_glow" = "Lantern Glow";
+"look.lantern_glow.note" = "Gold lantern light over deep night blues.";
 "look.natural" = "Natural";
 "look.natural.note" = "True colour, gentle film curve.";
 "look.palm_grove" = "Palm Grove";
@@ -272,6 +276,7 @@
 "styles.use" = "Use this style";
 "theme.allcream" = "Cream";
 "theme.berry" = "Berry";
+"theme.birthday" = "Birthday";
 "theme.black" = "Classic Black";
 "theme.chill" = "Chill";
 "theme.christmas" = "Christmas";
@@ -291,6 +296,7 @@
 "theme.olive" = "Olive";
 "theme.party" = "Party";
 "theme.rage" = "Rage";
+"theme.ramadan" = "Ramadan";
 "theme.royal" = "Royal";
 "theme.sad" = "Rainy";
 "theme.sunny" = "Sunny";

@@ -292,6 +292,8 @@ struct AppPalette {
         case .energy: return make(0xC6F432, 0xFFFFFF)
         case .christmas: return make(0xE2B24E, 0xE0473F)
         case .halloween: return make(0xFF8A2A, 0x8FD14F)
+        case .ramadan: return make(0xE3BE6A, 0x2FA3AE)
+        case .birthday: return make(0xFF5C9A, 0xFFD23F)
         }
     }
 }

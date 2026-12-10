@@ -30,6 +30,9 @@ final class LookLibrary {
         // build 19: the occasion cameras' own looks
         Look(id: "fireside", code: "09"),
         Look(id: "pumpkin_night", code: "10"),
+        // build 20
+        Look(id: "lantern_glow", code: "11"),
+        Look(id: "frosting", code: "12"),
     ]
 
     private var cache: [String: Data] = [:]

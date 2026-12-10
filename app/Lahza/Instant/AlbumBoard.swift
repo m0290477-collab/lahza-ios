@@ -32,7 +32,7 @@ enum BoardArt {
     /// Dark boards get the light print shadows tuned down and the pins brightened (used by the view).
     static func isDark(_ t: CameraTheme) -> Bool {
         switch kind(for: t) {
-        case "love", "chill", "sad", "funny", "nostalgia", "classic": return false
+        case "love", "chill", "sad", "funny", "nostalgia", "classic", "birthday": return false
         default: return true
         }
     }
@@ -278,6 +278,57 @@ enum BoardArt {
                 c.fillEllipse(in: CGRect(x: r(0, w), y: r(90, h), width: d, height: d))
             }
             radial(c, center: CGPoint(x: w * 0.5, y: h * 0.25), radius: h * 0.6, color: UIColor(red: 1, green: 0.75, blue: 0.4, alpha: 1), alpha: 0.1)
+        case "ramadan":
+            // midnight-blue wall with a faint star lattice, warm lantern glows along the top
+            fillGradient(c, size, hexRGB(0x1A2550), hexRGB(0x0A1128))
+            grain(c, size, &rng, count: 14000, light: true, alpha: 0.0...0.04, dot: 0.8)
+            c.setStrokeColor(UIColor(red: 0.85, green: 0.7, blue: 0.37, alpha: 0.12).cgColor)
+            c.setLineWidth(0.8)
+            var yy: CGFloat = 40
+            var row = 0
+            while yy < h {
+                var xx: CGFloat = row % 2 == 0 ? 30 : 70
+                while xx < w {
+                    c.addPath(EightStar().path(in: CGRect(x: xx - 16, y: yy - 16, width: 32, height: 32)).cgPath)
+                    xx += 80
+                }
+                yy += 70; row += 1
+            }
+            c.strokePath()
+            for k in 0..<4 {
+                let x = w * (0.14 + 0.24 * CGFloat(k)), y = 54 + CGFloat(k % 2) * 26
+                c.setStrokeColor(UIColor(red: 0.85, green: 0.7, blue: 0.37, alpha: 0.6).cgColor); c.setLineWidth(0.8)
+                c.move(to: CGPoint(x: x, y: 0)); c.addLine(to: CGPoint(x: x, y: y - 10)); c.strokePath()
+                radial(c, center: CGPoint(x: x, y: y), radius: 70, color: UIColor(red: 1, green: 0.75, blue: 0.35, alpha: 1), alpha: 0.35)
+                c.setFillColor(UIColor(red: 1, green: 0.86, blue: 0.5, alpha: 1).cgColor)
+                c.fill(CGRect(x: x - 5, y: y - 8, width: 10, height: 15))
+                c.setFillColor(UIColor(red: 0.85, green: 0.7, blue: 0.37, alpha: 1).cgColor)
+                c.fill(CGRect(x: x - 6, y: y - 11, width: 12, height: 3)); c.fill(CGRect(x: x - 6, y: y + 7, width: 12, height: 3))
+            }
+        case "birthday":
+            // pastel sky paper, bunting across the top, balloons drifting up the sides
+            fillGradient(c, size, hexRGB(0xE3F3FF), hexRGB(0xC3E3FA))
+            grain(c, size, &rng, count: 8000, light: false, alpha: 0.02...0.05)
+            let cols: [UIColor] = [UIColor(red: 1, green: 0.36, blue: 0.6, alpha: 1), UIColor(red: 1, green: 0.82, blue: 0.25, alpha: 1),
+                                   UIColor(red: 0.45, green: 0.78, blue: 0.95, alpha: 1), UIColor(red: 0.7, green: 0.55, blue: 1, alpha: 1)]
+            c.setStrokeColor(UIColor(white: 1, alpha: 0.9).cgColor); c.setLineWidth(1)
+            c.move(to: CGPoint(x: 0, y: 22)); c.addQuadCurve(to: CGPoint(x: w, y: 22), control: CGPoint(x: w / 2, y: 62)); c.strokePath()
+            for k in 0..<12 {
+                let t = (CGFloat(k) + 0.5) / 12
+                let x = w * t, y = (1 - t) * (1 - t) * 22 + 2 * (1 - t) * t * 62 + t * t * 22
+                c.setFillColor(cols[k % cols.count].cgColor)
+                c.move(to: CGPoint(x: x - 11, y: y)); c.addLine(to: CGPoint(x: x + 11, y: y)); c.addLine(to: CGPoint(x: x, y: y + 22)); c.closePath(); c.fillPath()
+            }
+            for k in 0..<7 {
+                let x = k % 2 == 0 ? r(10, 60) : r(w - 60, w - 10), y = r(140, h - 80), d = r(26, 40)
+                radial(c, center: CGPoint(x: x, y: y + d * 0.3), radius: d, color: UIColor.black, alpha: 0.06)
+                c.setFillColor(cols[k % cols.count].withAlphaComponent(0.85).cgColor)
+                c.fillEllipse(in: CGRect(x: x - d / 2, y: y - d * 0.6, width: d, height: d * 1.18))
+                c.setFillColor(UIColor.white.withAlphaComponent(0.5).cgColor)
+                c.fillEllipse(in: CGRect(x: x - d * 0.28, y: y - d * 0.45, width: d * 0.22, height: d * 0.3))
+                c.setStrokeColor(UIColor.white.withAlphaComponent(0.8).cgColor); c.setLineWidth(0.7)
+                c.move(to: CGPoint(x: x, y: y + d * 0.6)); c.addQuadCurve(to: CGPoint(x: x + 4, y: y + d * 2.2), control: CGPoint(x: x - 8, y: y + d * 1.4)); c.strokePath()
+            }
         case "halloween":
             // dusk-purple boards, orange fog rising, cobweb corner
             fillGradient(c, size, hexRGB(0x2A1838), hexRGB(0x120A18))

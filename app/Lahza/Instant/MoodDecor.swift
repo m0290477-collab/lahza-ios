@@ -184,6 +184,26 @@ struct MoodBase: View {
                 }
                 ctx.stroke(p, with: .color(.white.opacity(r.range(0.28, 0.5))), style: StrokeStyle(lineWidth: max(0.7, g.s(0.0035)), lineCap: .round))
             }
+        case .ramadan:
+            // a faint eight-point star lattice in gold over the midnight body
+            for _ in 0..<22 {
+                let c = pt(), R = g.s(r.range(0.02, 0.034))
+                ctx.stroke(EightStar().path(in: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2)),
+                           with: .color(t.color(.trim).opacity(r.range(0.25, 0.45))), lineWidth: max(0.7, g.s(0.0035)))
+            }
+            for _ in 0..<60 {
+                let c = pt(), d = g.s(r.range(0.004, 0.009))
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)), with: .color(Color(red: 1, green: 0.92, blue: 0.7).opacity(0.5)))
+            }
+        case .birthday:
+            // rainbow sprinkles
+            let cols: [Color] = [Color(red: 1, green: 0.36, blue: 0.6), Color(red: 1, green: 0.82, blue: 0.25), Color.white,
+                                 Color(red: 0.55, green: 0.9, blue: 0.55), Color(red: 0.7, green: 0.55, blue: 1)]
+            for k in 0..<80 {
+                let c = pt(), a = r.range(0, .pi), l = g.s(r.range(0.018, 0.028))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.9)), style: StrokeStyle(lineWidth: g.s(0.009), lineCap: .round))
+            }
         case .halloween:
             // pumpkin ribs: soft darker bands running down the body
             for k in 0..<9 {
@@ -322,6 +342,23 @@ struct MoodTop: View {
             Holly(d: g.s(0.075)).position(g.leftPin)
             Holly(d: g.s(0.07)).position(g.rightPin)
             Bauble(d: g.s(0.06), color: t.color(.buttons)).position(x: g.p(0.08, 0).x, y: top - g.s(0.03))
+        case .ramadan:
+            // a crescent moon and a hanging lantern on its chain, stars in the gutters
+            Crescent().fill(LinearGradient(colors: [Color(red: 1, green: 0.9, blue: 0.6), t.color(.trim)], startPoint: .top, endPoint: .bottom))
+                .shadow(color: Color(red: 1, green: 0.85, blue: 0.5).opacity(0.7), radius: 4)
+                .frame(width: g.s(0.075), height: g.s(0.075))
+                .position(x: g.p(0.1, 0).x, y: top - g.s(0.03))
+            Rectangle().fill(t.color(.trim)).frame(width: 1, height: g.s(0.05))
+                .position(x: g.p(0.3, 0).x, y: top + g.s(0.022))
+            Lantern(d: g.s(0.06), gold: t.color(.trim)).position(x: g.p(0.3, 0).x, y: top + g.s(0.075))
+            EightStar().fill(t.color(.trim)).frame(width: g.pinD, height: g.pinD).position(g.leftPin)
+            EightStar().fill(t.color(.trim)).frame(width: g.pinD * 0.85, height: g.pinD * 0.85).position(g.rightPin)
+        case .birthday:
+            // a party hat on the strap side, balloons in the gutters, a bunting line over the top
+            PartyHat(d: g.s(0.08)).position(x: g.p(0.09, 0).x, y: top - g.s(0.035))
+            Bunting(w: g.s(0.42), h: g.s(0.04)).position(x: g.p(0.36, 0).x, y: top + g.s(0.02))
+            Balloon(d: g.s(0.05), color: Color(red: 1, green: 0.36, blue: 0.6)).position(g.leftPin)
+            Balloon(d: g.s(0.045), color: Color(red: 1, green: 0.82, blue: 0.25)).position(g.rightPin)
         case .halloween:
             // a pumpkin stem on top, a spider hanging from its thread, bats in the gutters
             StemShape().fill(LinearGradient(colors: [Color(red: 0.42, green: 0.55, blue: 0.2), Color(red: 0.25, green: 0.34, blue: 0.12)], startPoint: .leading, endPoint: .trailing))
@@ -345,7 +382,7 @@ struct MoodCap: View {
     let cap: CGFloat
     let u: CGFloat
 
-    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny || m == .halloween || m == .christmas }
+    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny || m == .halloween || m == .christmas || m == .ramadan || m == .birthday }
 
     var body: some View {
         let c = t.rgb(.shutter)
@@ -376,6 +413,34 @@ struct MoodCap: View {
                 Triangle().fill(Color(red: 1, green: 0.85, blue: 0.3)).frame(width: cap * 0.2, height: cap * 0.17).offset(x: -cap * 0.17, y: -cap * 0.1)
                 Triangle().fill(Color(red: 1, green: 0.85, blue: 0.3)).frame(width: cap * 0.2, height: cap * 0.17).offset(x: cap * 0.17, y: -cap * 0.1)
                 GrinShape().fill(Color(red: 1, green: 0.8, blue: 0.25)).frame(width: cap * 0.5, height: cap * 0.18).offset(y: cap * 0.19)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .ramadan:
+            // a gold eight-point star cap with a glowing centre
+            ZStack {
+                Circle().fill(RadialGradient(colors: [c.tone(0.4).color, c.color, c.tone(-0.3).color], center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                EightStar().fill(LinearGradient(colors: [Color(red: 1, green: 0.95, blue: 0.75), c.tone(-0.15).color], startPoint: .top, endPoint: .bottom))
+                    .frame(width: cap * 0.7, height: cap * 0.7)
+                EightStar().stroke(c.tone(-0.45).color, lineWidth: 1 * u).frame(width: cap * 0.7, height: cap * 0.7)
+                Circle().fill(Color(red: 0.12, green: 0.17, blue: 0.37)).frame(width: cap * 0.22, height: cap * 0.22)
+                Circle().strokeBorder(c.tone(-0.4).color, lineWidth: 1.5 * u)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .birthday:
+            // a frosted cap with sprinkles
+            ZStack {
+                Circle().fill(RadialGradient(colors: [Color.white, c.color, c.tone(-0.12).color], center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                ForEach(0..<14, id: \.self) { k in
+                    let a = Double(k) * 2.4
+                    let rr = cap * (0.12 + 0.025 * CGFloat(k % 6))
+                    Capsule().fill([Color(red: 1, green: 0.36, blue: 0.6), Color(red: 1, green: 0.82, blue: 0.25), Color(red: 0.55, green: 0.85, blue: 0.95), Color(red: 0.7, green: 0.55, blue: 1)][k % 4])
+                        .frame(width: cap * 0.11, height: cap * 0.035)
+                        .rotationEffect(.radians(a * 1.7))
+                        .offset(x: rr * CGFloat(cos(a)), y: rr * CGFloat(sin(a)))
+                }
+                Circle().strokeBorder(c.tone(-0.3).color, lineWidth: 1.5 * u)
             }
             .frame(width: cap, height: cap)
             .clipShape(Circle())
@@ -687,6 +752,8 @@ struct MoodGlyph: View {
             case .energy: BoltShape().fill(Color(red: 1, green: 0.92, blue: 0.24)).overlay(BoltShape().stroke(Color.black, lineWidth: 1))
             case .christmas: Holly(d: d)
             case .halloween: JackGlyph(d: d)
+            case .ramadan: Crescent().fill(Color(red: 0.89, green: 0.74, blue: 0.4))
+            case .birthday: Balloon(d: d * 0.7, color: Color(red: 1, green: 0.36, blue: 0.6))
             }
         }
         .frame(width: d, height: d)
@@ -850,5 +917,101 @@ struct JackGlyph: View {
             StemShape().fill(Color(red: 0.35, green: 0.5, blue: 0.18)).frame(width: d * 0.18, height: d * 0.2).offset(y: -d * 0.46)
         }
         .frame(width: d, height: d)
+    }
+}
+
+
+// MARK: - occasion parts (build 20, original drawings)
+
+/// Eight-point star (two overlapping squares).
+struct EightStar: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
+        for i in 0..<16 {
+            let a = (-90 + Double(i) * 22.5) * .pi / 180
+            let rr = i % 2 == 0 ? R : R * 0.72
+            let pt = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct Crescent: Shape {
+    func path(in r: CGRect) -> Path {
+        let R = min(r.width, r.height) / 2
+        let c = CGPoint(x: r.midX, y: r.midY)
+        var outer = Path(ellipseIn: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2))
+        let inner = Path(ellipseIn: CGRect(x: c.x - R * 0.55, y: c.y - R * 1.02, width: R * 1.8, height: R * 1.8))
+        outer = outer.subtracting(inner)
+        return outer
+    }
+}
+
+/// A small fanoos-style lantern: domed cap, glowing panels, gold frame.
+struct Lantern: View {
+    let d: CGFloat
+    let gold: Color
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(red: 1, green: 0.8, blue: 0.4).opacity(0.45)).frame(width: d * 1.5, height: d * 1.5).blur(radius: d * 0.25)
+            VStack(spacing: 0) {
+                Circle().fill(gold).frame(width: d * 0.16, height: d * 0.16)
+                Triangle().fill(gold).frame(width: d * 0.5, height: d * 0.22)
+                RoundedRectangle(cornerRadius: d * 0.06).fill(LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.62), Color(red: 1, green: 0.66, blue: 0.25)], startPoint: .top, endPoint: .bottom))
+                    .overlay(HStack(spacing: d * 0.1) { ForEach(0..<2, id: \.self) { _ in Rectangle().fill(gold).frame(width: max(1, d * 0.04)) } })
+                    .overlay(RoundedRectangle(cornerRadius: d * 0.06).stroke(gold, lineWidth: max(1, d * 0.05)))
+                    .frame(width: d * 0.46, height: d * 0.5)
+                Triangle().fill(gold).rotationEffect(.degrees(180)).frame(width: d * 0.4, height: d * 0.16)
+            }
+        }
+        .frame(width: d, height: d * 1.2)
+    }
+}
+
+struct PartyHat: View {
+    let d: CGFloat
+    var body: some View {
+        ZStack {
+            Triangle().fill(LinearGradient(colors: [Color(red: 1, green: 0.36, blue: 0.6), Color(red: 0.86, green: 0.2, blue: 0.48)], startPoint: .leading, endPoint: .trailing))
+            Triangle().fill(Color.white.opacity(0.35)).scaleEffect(x: 0.35, y: 1, anchor: .bottom).offset(x: -d * 0.12)
+            Circle().fill(Color(red: 1, green: 0.84, blue: 0.27)).frame(width: d * 0.22, height: d * 0.22).offset(y: -d * 0.5)
+        }
+        .frame(width: d * 0.7, height: d)
+        .rotationEffect(.degrees(-12))
+    }
+}
+
+struct Balloon: View {
+    let d: CGFloat
+    let color: Color
+    var body: some View {
+        VStack(spacing: 0) {
+            Ellipse().fill(RadialGradient(colors: [Color.white.opacity(0.9), color, color.opacity(0.85)], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 0, endRadius: d * 0.6))
+                .frame(width: d, height: d * 1.18)
+            Triangle().fill(color).rotationEffect(.degrees(180)).frame(width: d * 0.16, height: d * 0.1)
+            Rectangle().fill(Color.white.opacity(0.7)).frame(width: 0.8, height: d * 0.4)
+        }
+        .frame(width: d, height: d * 1.7)
+    }
+}
+
+/// A string of little flags.
+struct Bunting: View {
+    let w: CGFloat
+    let h: CGFloat
+    var body: some View {
+        let cols: [Color] = [Color(red: 1, green: 0.36, blue: 0.6), Color(red: 1, green: 0.82, blue: 0.25), Color(red: 0.55, green: 0.85, blue: 0.95), Color(red: 0.7, green: 0.55, blue: 1), Color.white]
+        ZStack(alignment: .top) {
+            Rectangle().fill(Color.white.opacity(0.8)).frame(height: 1)
+            HStack(spacing: w * 0.02) {
+                ForEach(0..<7, id: \.self) { k in
+                    Triangle().fill(cols[k % cols.count]).rotationEffect(.degrees(180)).frame(width: w * 0.11, height: h)
+                }
+            }
+        }
+        .frame(width: w, height: h)
     }
 }

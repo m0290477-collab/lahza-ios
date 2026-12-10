@@ -253,6 +253,30 @@ enum PrintFrameArt {
             let top = PrintGeo.window(w).maxY + w * 0.035
             c.setFillColor(UIColor(red: 0.12, green: 0.36, blue: 0.24, alpha: 0.85).cgColor)
             c.fill(CGRect(x: 0, y: top, width: w, height: w * 0.022))
+        case "ramadan":
+            // gold eight-point stars and a crescent on midnight paper
+            for _ in 0..<26 {
+                let R = w * rnd(0.012, 0.026)
+                let rect = CGRect(x: rnd(0, w) - R, y: rnd(0, h) - R, width: R * 2, height: R * 2)
+                c.setFillColor(acc.withAlphaComponent(rnd(0.3, 0.6)).cgColor)
+                c.addPath(EightStar().path(in: rect).cgPath); c.fillPath()
+            }
+            let top = PrintGeo.window(w).maxY
+            let R = w * 0.05
+            c.setFillColor(acc.withAlphaComponent(0.9).cgColor)
+            c.addPath(Crescent().path(in: CGRect(x: w * PrintGeo.inset + w * 0.12, y: top + (h - top) / 2 - R, width: R * 2, height: R * 2)).cgPath)
+            c.fillPath()
+        case "birthday":
+            // sprinkles and a bunting line along the top edge
+            let cols: [UIColor] = [UIColor(red: 1, green: 0.36, blue: 0.6, alpha: 1), UIColor(red: 1, green: 0.82, blue: 0.25, alpha: 1),
+                                   UIColor(red: 0.45, green: 0.78, blue: 0.95, alpha: 1), UIColor(red: 0.7, green: 0.55, blue: 1, alpha: 1)]
+            c.setLineCap(.round)
+            for i in 0..<120 {
+                let x = rnd(0, w), y = rnd(0, h), a = rnd(0, .pi), l = w * rnd(0.012, 0.02)
+                c.setStrokeColor(cols[i % cols.count].withAlphaComponent(0.85).cgColor)
+                c.setLineWidth(w * 0.006)
+                c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
+            }
         case "halloween":
             // bats and a cobweb corner on pumpkin paper
             c.setStrokeColor(UIColor(red: 0.11, green: 0.08, blue: 0.13, alpha: 0.35).cgColor)

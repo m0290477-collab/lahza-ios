@@ -225,9 +225,11 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     case funny, love, rage, luxury, royal, horror, party, nostalgia, chill, mystery, sad, energy
     /// Build 19: occasion cameras (after the classic colourways in the pickers, numbered from 20).
     case christmas, halloween
+    /// Build 20: more occasions.
+    case ramadan, birthday
     var id: String { rawValue }
 
-    static let occasions: [Mood] = [.christmas, .halloween]
+    static let occasions: [Mood] = [.christmas, .halloween, .ramadan, .birthday]
     static let everyday: [Mood] = allCases.filter { !$0.isOccasion }
     var isOccasion: Bool { Mood.occasions.contains(self) }
 
@@ -241,6 +243,8 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .christmas: return "fireside"
         case .halloween: return "pumpkin_night"
+        case .ramadan: return "lantern_glow"
+        case .birthday: return "frosting"
         default: return nil
         }
     }
@@ -249,7 +253,7 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     var topper: CGFloat { self == .royal ? 0.075 : 0 }
 
     /// Dark backdrop moods get light ink on the screen around the camera.
-    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween].contains(self) }
+    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween, .ramadan].contains(self) }
 
     var backdrop: (top: RGB, bottom: RGB) {
         switch self {
@@ -267,6 +271,8 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .energy: return (hexRGB(0xF7FFE2), hexRGB(0xE2F7A8))
         case .christmas: return (hexRGB(0x1B3A2B), hexRGB(0x0C1D15))
         case .halloween: return (hexRGB(0x2B1838), hexRGB(0x120A18))
+        case .ramadan: return (hexRGB(0x17224A), hexRGB(0x0A1026))
+        case .birthday: return (hexRGB(0xEAF6FF), hexRGB(0xCDE9FB))
         }
     }
 
@@ -295,6 +301,10 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         // build 19: cranberry body, snow-cream trim, pine bezel, warm gold controls
         case .christmas: return t(.pebble, body: 0xB3232F, trim: 0xF6F0E4, bezel: 0x1E5A3A, buttons: 0xE2B24E, dial: 0xF6F0E4, flash: 0x1E5A3A, shutter: 0xE2B24E, lens: 0xE2B24E)
         // build 19: pumpkin body, licorice trim, dusk-purple bezel, slime-green buttons
+        // build 20: midnight-blue body, lantern-gold trim, deep teal bezel
+        case .ramadan: return t(.classic, body: 0x1F2B5E, trim: 0xD9B25F, bezel: 0x0F5B64, buttons: 0xD9B25F, dial: 0xD9B25F, flash: 0x0F5B64, shutter: 0xE9CF8A, lens: 0xD9B25F)
+        // build 20: sky-blue body, candle-yellow bezel, frosting-pink buttons
+        case .birthday: return t(.pebble, body: 0x5BB8EE, trim: 0xFFFFFF, bezel: 0xFFD23F, buttons: 0xFF5C9A, dial: 0xFFFFFF, flash: 0xFF5C9A, shutter: 0xFFFFFF, lens: 0xFFD23F)
         case .halloween: return t(.block, body: 0xEE7A1E, trim: 0x1C1420, bezel: 0x4A2868, buttons: 0x8FD14F, dial: 0x1C1420, flash: 0x4A2868, shutter: 0xEE7A1E, lens: 0x4A2868)
         }
     }
