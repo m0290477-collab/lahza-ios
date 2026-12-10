@@ -74,6 +74,10 @@ struct GlassShine: View {
                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
                 shape.stroke(Color.black.opacity(0.45), lineWidth: 5).blur(radius: 3)
             }
+            // Pin the stack to the glass. The oversized reflection ellipse made this ZStack 1.25 x 1.1 the
+            // glass, placed at the top-left of the GeometryReader, so the clip shape (and its dark inner edge)
+            // was drawn a size bigger, offset right and down: the "ghost" outline seen on device.
+            .frame(width: w, height: h)
             .clipShape(shape)
         }
         .allowsHitTesting(false)
@@ -166,19 +170,16 @@ struct ViewfinderHUD: View {
                     RecordTime(seconds: engine.recordSeconds, u: u)
                 } else if !model.drawerOpen && model.backLenses.count > 1 && !model.isFront {
                     LensChips(u: u * 0.84, prefix: "vfchip")
-                } else if model.isFront && !model.drawerOpen {
-                    Text(verbatim: L("lens.front"))
-                        .font(Clay.font(9.5 * u, .heavy)).foregroundStyle(Color.white)
-                        .padding(.horizontal, 8 * u).frame(height: 20 * u)
-                        .background(Capsule().fill(Color.black.opacity(0.42)))
-                        .accessibilityIdentifier("vf.selfie")
                 }
                 Spacer()
+                // kept clear of the glass's rounded corners so nothing is clipped
                 HStack(alignment: .bottom, spacing: 6 * u) {
                     if settings.histogram { HistogramView(bins: engine.histogram, u: u) }
                     Spacer(minLength: 0)
                     if engine.manual { ManualReadout(u: u) }
                 }
+                .padding(.horizontal, 9 * u)
+                .padding(.bottom, 8 * u)
             }
             .padding(9 * u)
             if let s = model.scrub { ScrubScale(param: s, u: u) }
@@ -191,6 +192,7 @@ struct ViewfinderHUD: View {
                     .background(Capsule().fill(Color.black.opacity(0.32)))
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                     .id(name)
+                    .rotationEffect(.degrees(model.iconAngle))
                     .accessibilityIdentifier("vf.lookToast")
             }
             if let c = model.countdown {
@@ -198,6 +200,7 @@ struct ViewfinderHUD: View {
                     .font(Clay.font(96 * u, .heavy))
                     .foregroundStyle(Color.white)
                     .shadow(color: Color.black.opacity(0.5), radius: 0, y: 4)
+                    .rotationEffect(.degrees(model.iconAngle))
                     .transition(.scale.combined(with: .opacity))
                     .id(c)
                     .accessibilityIdentifier("vf.countdown")
@@ -268,6 +271,7 @@ struct LensChips: View {
                         .font(Clay.font(light ? 14 * u : 11.5 * u, .heavy))
                         .monospacedDigit()
                         .foregroundStyle(chipText(on))
+                        .rotationEffect(.degrees(model.iconAngle))
                         .frame(width: light ? 38 * u : 27 * u, height: light ? 38 * u : 27 * u)
                         .background(Circle().fill(chipFill(on)))
                         .overlay(Circle().strokeBorder(light ? Clay.creamDeep : Color.white.opacity(0.25), lineWidth: light ? 1.5 : 1))

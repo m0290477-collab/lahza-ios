@@ -229,7 +229,14 @@ struct CaptureSettingsView: View {
                     PanelTitle(key: "cap.data")
                     SettingToggle(key: "cap.location", isOn: Binding(get: { settings.embedLocation }, set: { v in
                         settings.embedLocation = v
-                        if v { LocationService.shared.request { _ in } }
+                        // Location is asked for only here, when geotagging is turned on
+                        if v {
+                            LocationService.shared.request { ok in
+                                DispatchQueue.main.async {
+                                    if ok { LocationService.shared.start() } else { settings.embedLocation = false }
+                                }
+                            }
+                        }
                     }), id: "toggle.location")
                     Text(verbatim: L("cap.location.s")).font(.footnote).foregroundStyle(Clay.inkSoft)
                     SettingToggle(key: "cap.mirror", isOn: $settings.mirrorSelfie, id: "toggle.mirror")

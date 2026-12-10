@@ -101,6 +101,13 @@ struct RootView: View {
                 model.lookRotor.step(1)
             case "roll":
                 model.seedDemoRoll { model.showRoll = true }
+            case "decorate":
+                model.seedDemoRoll {
+                    model.albumRoute = "decorate"
+                    model.showRoll = true
+                }
+            case "front":
+                model.flipCamera()
             case "video": model.setMode(.video)
             default: break
             }

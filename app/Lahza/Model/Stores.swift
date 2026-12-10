@@ -28,9 +28,14 @@ final class AppSettings: ObservableObject {
             UserDefaults.standard.removePersistentDomain(forName: bid)
         }
         let d = UserDefaults.standard
-        d.register(defaults: ["sounds": true, "haptics": true, "histogram": true, "grid": false,
+        d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": false, "hdr": true, "maxResolution": true, "embedLocation": true])
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false])
+        // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
+        if !d.bool(forKey: "b8.aidsReset") {
+            for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
+            d.set(true, forKey: "b8.aidsReset")
+        }
         timer = [0, 3, 10].contains(d.integer(forKey: "timer")) ? d.integer(forKey: "timer") : 0
         sounds = d.bool(forKey: "sounds")
         haptics = d.bool(forKey: "haptics")

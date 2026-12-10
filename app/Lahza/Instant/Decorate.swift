@@ -1,0 +1,612 @@
+import SwiftUI
+import UIKit
+
+// MARK: - stickers
+
+/// What a sticker is: a system emoji, or one of Lahza's own drawn stickers (original vector art).
+enum StickerKind: Hashable {
+    case emoji(String)
+    case art(String)
+
+    var id: String {
+        switch self {
+        case .emoji(let e): return "e." + e.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "-")
+        case .art(let a): return "a." + a
+        }
+    }
+}
+
+/// One sticker placed on the photo. Position is a fraction of the photo (0...1), scale 1 = a fifth of its width.
+struct PlacedSticker: Identifiable, Equatable {
+    let id = UUID()
+    var kind: StickerKind
+    var pos: CGPoint
+    var scale: CGFloat = 1
+    var angle: Double = 0
+}
+
+/// The sticker shop: every pack is free and made for Lahza.
+struct StickerPack: Identifiable {
+    let id: String
+    let icon: String
+    let items: [StickerKind]
+    var title: String { L("deco.cat.\(id)") }
+
+    static let all: [StickerPack] = [
+        StickerPack(id: "funny", icon: "theatermasks.fill", items: [
+            .art("glasses"), .art("moustache"), .art("crown"), .art("sparkles"), .art("partyhat"), .art("blush"),
+            .emoji("🕶️"), .emoji("🥸"), .emoji("🎩"), .emoji("👑"), .emoji("🎉"), .emoji("🦄"), .emoji("🐱"), .emoji("🍕"),
+        ]),
+        StickerPack(id: "hearts", icon: "heart.fill", items: [
+            .art("heart"), .art("heartpink"), .art("hearts3"),
+            .emoji("❤️"), .emoji("🧡"), .emoji("💛"), .emoji("💚"), .emoji("💙"), .emoji("💜"), .emoji("🤍"), .emoji("💖"), .emoji("💘"), .emoji("💕"), .emoji("😍"),
+        ]),
+        StickerPack(id: "emoji", icon: "face.smiling.inverse", items: [
+            .emoji("😀"), .emoji("😂"), .emoji("🥳"), .emoji("😎"), .emoji("🤪"), .emoji("🤩"), .emoji("😇"), .emoji("🥹"),
+            .emoji("😜"), .emoji("🤠"), .emoji("😴"), .emoji("🙈"), .emoji("🔥"), .emoji("⭐️"), .emoji("🌴"), .emoji("☀️"),
+        ]),
+        StickerPack(id: "words", icon: "text.bubble.fill", items: [
+            .art("bubble.wow"), .art("bubble.yasalam"), .art("bubble.lol"), .art("bubble.habibi"),
+            .art("burst.hi"), .art("burst.lahza"), .art("burst.yay"), .art("burst.wallah"),
+        ]),
+    ]
+}
+
+/// Draws any sticker at a side length `s`.
+struct StickerArt: View {
+    let kind: StickerKind
+    let s: CGFloat
+
+    var body: some View {
+        switch kind {
+        case .emoji(let e):
+            Text(verbatim: e).font(.system(size: s * 0.78)).frame(width: s, height: s)
+        case .art(let name):
+            art(name).frame(width: s, height: s)
+        }
+    }
+
+    @ViewBuilder private func art(_ name: String) -> some View {
+        let ink = Color(red: 0.16, green: 0.12, blue: 0.12)
+        switch name {
+        case "glasses":
+            ZStack {
+                Capsule().fill(ink).frame(width: s * 0.2, height: s * 0.06).offset(y: -s * 0.03)
+                ForEach([-1.0, 1.0], id: \.self) { side in
+                    ZStack {
+                        Circle().fill(Color(red: 0.55, green: 0.80, blue: 0.95).opacity(0.35))
+                        Circle().strokeBorder(ink, lineWidth: s * 0.07)
+                        Capsule().fill(Color.white.opacity(0.85)).frame(width: s * 0.05, height: s * 0.14).rotationEffect(.degrees(30)).offset(x: -s * 0.06, y: -s * 0.05)
+                    }
+                    .frame(width: s * 0.4, height: s * 0.4)
+                    .offset(x: CGFloat(side) * s * 0.25)
+                }
+            }
+        case "moustache":
+            Moustache().fill(LinearGradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.12), Color(red: 0.16, green: 0.09, blue: 0.06)], startPoint: .top, endPoint: .bottom))
+                .overlay(Moustache().stroke(Color.white.opacity(0.25), lineWidth: s * 0.01))
+                .frame(width: s, height: s * 0.4)
+        case "crown":
+            ZStack {
+                Crown().fill(LinearGradient(colors: [Color(red: 1.0, green: 0.86, blue: 0.35), Color(red: 0.93, green: 0.63, blue: 0.13)], startPoint: .top, endPoint: .bottom))
+                Crown().stroke(Color(red: 0.62, green: 0.38, blue: 0.06), lineWidth: s * 0.025)
+                HStack(spacing: s * 0.1) {
+                    ForEach(0..<3, id: \.self) { k in
+                        Circle().fill(k == 1 ? Color(red: 0.93, green: 0.30, blue: 0.40) : Color(red: 0.35, green: 0.62, blue: 0.95))
+                            .frame(width: s * 0.1, height: s * 0.1)
+                            .overlay(Circle().fill(Color.white.opacity(0.7)).frame(width: s * 0.03).offset(x: -s * 0.015, y: -s * 0.015))
+                    }
+                }
+                .offset(y: s * 0.13)
+            }
+            .frame(width: s, height: s * 0.72)
+        case "sparkles":
+            ZStack {
+                Twinkle().fill(Color(red: 1.0, green: 0.85, blue: 0.30)).frame(width: s * 0.62, height: s * 0.62).offset(x: -s * 0.1, y: s * 0.08)
+                Twinkle().fill(Color.white).frame(width: s * 0.3, height: s * 0.3).offset(x: s * 0.28, y: -s * 0.24)
+                Twinkle().fill(Color(red: 1.0, green: 0.62, blue: 0.55)).frame(width: s * 0.22, height: s * 0.22).offset(x: s * 0.3, y: s * 0.3)
+            }
+            .shadow(color: .black.opacity(0.2), radius: s * 0.02, y: s * 0.02)
+        case "partyhat":
+            ZStack {
+                PartyHat().fill(LinearGradient(colors: [Color(red: 0.55, green: 0.80, blue: 0.97), Color(red: 0.36, green: 0.56, blue: 0.90)], startPoint: .leading, endPoint: .trailing))
+                PartyHat().stroke(ink.opacity(0.6), lineWidth: s * 0.02)
+                ForEach(0..<3, id: \.self) { k in
+                    Circle().fill(Color(red: 1.0, green: 0.85, blue: 0.3)).frame(width: s * 0.07).offset(x: CGFloat(k - 1) * s * 0.08, y: CGFloat(k) * s * 0.18 - s * 0.05)
+                }
+                Circle().fill(Color(red: 0.94, green: 0.45, blue: 0.48)).frame(width: s * 0.16).offset(y: -s * 0.42)
+            }
+        case "blush":
+            HStack(spacing: s * 0.34) {
+                ForEach(0..<2, id: \.self) { _ in
+                    Ellipse().fill(Color(red: 1.0, green: 0.45, blue: 0.52).opacity(0.65)).frame(width: s * 0.3, height: s * 0.18).blur(radius: s * 0.02)
+                }
+            }
+        case "heart", "heartpink":
+            let c = name == "heart" ? Color(red: 0.93, green: 0.26, blue: 0.33) : Color(red: 1.0, green: 0.55, blue: 0.70)
+            ZStack {
+                HeartShape().fill(Color.white).frame(width: s * 0.98, height: s * 0.9)
+                HeartShape().fill(LinearGradient(colors: [c.opacity(0.85), c], startPoint: .top, endPoint: .bottom)).frame(width: s * 0.84, height: s * 0.76)
+                Ellipse().fill(Color.white.opacity(0.6)).frame(width: s * 0.16, height: s * 0.1).rotationEffect(.degrees(-30)).offset(x: -s * 0.2, y: -s * 0.18)
+            }
+        case "hearts3":
+            ZStack {
+                HeartShape().fill(Color(red: 0.93, green: 0.26, blue: 0.33)).frame(width: s * 0.5, height: s * 0.46).offset(x: -s * 0.14, y: s * 0.1)
+                HeartShape().fill(Color(red: 1.0, green: 0.55, blue: 0.70)).frame(width: s * 0.34, height: s * 0.31).offset(x: s * 0.24, y: -s * 0.14)
+                HeartShape().fill(Color.white).frame(width: s * 0.22, height: s * 0.2).offset(x: s * 0.26, y: s * 0.28)
+            }
+            .shadow(color: .black.opacity(0.18), radius: s * 0.02, y: s * 0.02)
+        default:
+            if name.hasPrefix("bubble.") {
+                WordBubble(text: Self.word(name), s: s)
+            } else if name.hasPrefix("burst.") {
+                WordBurst(text: Self.word(name), s: s)
+            } else {
+                Color.clear
+            }
+        }
+    }
+
+    static func word(_ name: String) -> String {
+        switch name {
+        case "bubble.wow": return "WOW!"
+        case "bubble.yasalam": return "يا سلام!"
+        case "bubble.lol": return "LOL"
+        case "bubble.habibi": return "حبيبي"
+        case "burst.hi": return "Hi!"
+        case "burst.lahza": return "لحظة"
+        case "burst.yay": return "YAY!"
+        case "burst.wallah": return "والله!"
+        default: return ""
+        }
+    }
+}
+
+struct WordBubble: View {
+    let text: String
+    let s: CGFloat
+    var body: some View {
+        ZStack {
+            SpeechBubble().fill(Color.white)
+            SpeechBubble().stroke(Color(red: 0.16, green: 0.12, blue: 0.12), lineWidth: s * 0.035)
+            Text(verbatim: text)
+                .font(.system(size: s * 0.2, weight: .black, design: .rounded))
+                .foregroundStyle(Color(red: 0.16, green: 0.12, blue: 0.12))
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .padding(.horizontal, s * 0.1)
+                .offset(y: -s * 0.06)
+        }
+        .frame(width: s, height: s * 0.72)
+    }
+}
+
+struct WordBurst: View {
+    let text: String
+    let s: CGFloat
+    var body: some View {
+        ZStack {
+            Burst(points: 12).fill(Color(red: 1.0, green: 0.84, blue: 0.28))
+            Burst(points: 12).stroke(Color(red: 0.85, green: 0.38, blue: 0.20), lineWidth: s * 0.03)
+            Text(verbatim: text)
+                .font(.system(size: s * 0.2, weight: .black, design: .rounded))
+                .foregroundStyle(Color(red: 0.75, green: 0.20, blue: 0.22))
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .padding(.horizontal, s * 0.18)
+        }
+    }
+}
+
+// MARK: - shapes (Lahza's own sticker art)
+
+struct Moustache: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = r.width, h = r.height, x = r.minX, y = r.minY
+        p.move(to: CGPoint(x: x + w * 0.5, y: y + h * 0.28))
+        p.addCurve(to: CGPoint(x: x + w * 0.02, y: y + h * 0.38), control1: CGPoint(x: x + w * 0.38, y: y - h * 0.05), control2: CGPoint(x: x + w * 0.12, y: y + h * 0.05))
+        p.addCurve(to: CGPoint(x: x + w * 0.16, y: y + h * 0.18), control1: CGPoint(x: x - w * 0.02, y: y + h * 0.3), control2: CGPoint(x: x + w * 0.06, y: y + h * 0.16))
+        p.addCurve(to: CGPoint(x: x + w * 0.5, y: y + h * 0.95), control1: CGPoint(x: x + w * 0.1, y: y + h * 0.9), control2: CGPoint(x: x + w * 0.4, y: y + h * 1.05))
+        p.addCurve(to: CGPoint(x: x + w * 0.84, y: y + h * 0.18), control1: CGPoint(x: x + w * 0.6, y: y + h * 1.05), control2: CGPoint(x: x + w * 0.9, y: y + h * 0.9))
+        p.addCurve(to: CGPoint(x: x + w * 0.98, y: y + h * 0.38), control1: CGPoint(x: x + w * 0.94, y: y + h * 0.16), control2: CGPoint(x: x + w * 1.02, y: y + h * 0.3))
+        p.addCurve(to: CGPoint(x: x + w * 0.5, y: y + h * 0.28), control1: CGPoint(x: x + w * 0.88, y: y + h * 0.05), control2: CGPoint(x: x + w * 0.62, y: y - h * 0.05))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct Crown: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = r.width, h = r.height, x = r.minX, y = r.minY
+        p.move(to: CGPoint(x: x + w * 0.1, y: y + h * 0.95))
+        p.addLine(to: CGPoint(x: x + w * 0.04, y: y + h * 0.2))
+        p.addLine(to: CGPoint(x: x + w * 0.3, y: y + h * 0.5))
+        p.addLine(to: CGPoint(x: x + w * 0.5, y: y + h * 0.05))
+        p.addLine(to: CGPoint(x: x + w * 0.7, y: y + h * 0.5))
+        p.addLine(to: CGPoint(x: x + w * 0.96, y: y + h * 0.2))
+        p.addLine(to: CGPoint(x: x + w * 0.9, y: y + h * 0.95))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A four-point twinkle star.
+struct Twinkle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.midY), a = r.width / 2, b = r.height / 2
+        p.move(to: CGPoint(x: c.x, y: c.y - b))
+        p.addQuadCurve(to: CGPoint(x: c.x + a, y: c.y), control: c)
+        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y + b), control: c)
+        p.addQuadCurve(to: CGPoint(x: c.x - a, y: c.y), control: c)
+        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y - b), control: c)
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct PartyHat: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.1))
+        p.addLine(to: CGPoint(x: r.minX + r.width * 0.2, y: r.maxY - r.height * 0.05))
+        p.addQuadCurve(to: CGPoint(x: r.maxX - r.width * 0.2, y: r.maxY - r.height * 0.05), control: CGPoint(x: r.midX, y: r.maxY + r.height * 0.06))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct HeartShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = r.width, h = r.height, x = r.minX, y = r.minY
+        p.move(to: CGPoint(x: x + w * 0.5, y: y + h))
+        p.addCurve(to: CGPoint(x: x, y: y + h * 0.3), control1: CGPoint(x: x + w * 0.2, y: y + h * 0.78), control2: CGPoint(x: x, y: y + h * 0.55))
+        p.addArc(center: CGPoint(x: x + w * 0.25, y: y + h * 0.27), radius: w * 0.25, startAngle: .degrees(175), endAngle: .degrees(-20), clockwise: false)
+        p.addLine(to: CGPoint(x: x + w * 0.5, y: y + h * 0.2))
+        p.addArc(center: CGPoint(x: x + w * 0.75, y: y + h * 0.27), radius: w * 0.25, startAngle: .degrees(200), endAngle: .degrees(5), clockwise: false)
+        p.addCurve(to: CGPoint(x: x + w * 0.5, y: y + h), control1: CGPoint(x: x + w, y: y + h * 0.55), control2: CGPoint(x: x + w * 0.8, y: y + h * 0.78))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct SpeechBubble: Shape {
+    func path(in r: CGRect) -> Path {
+        let body = CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height * 0.78)
+        var p = Path(roundedRect: body, cornerRadius: body.height * 0.42, style: .continuous)
+        var tail = Path()
+        tail.move(to: CGPoint(x: r.minX + r.width * 0.26, y: body.maxY - 2))
+        tail.addLine(to: CGPoint(x: r.minX + r.width * 0.18, y: r.maxY))
+        tail.addLine(to: CGPoint(x: r.minX + r.width * 0.44, y: body.maxY - 2))
+        tail.closeSubpath()
+        p.addPath(tail)
+        return p
+    }
+}
+
+struct Burst: Shape {
+    let points: Int
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.midY)
+        let n = points * 2
+        for i in 0..<n {
+            let a = CGFloat(Double(i) / Double(n) * 2 * Double.pi - Double.pi / 2)
+            let k: CGFloat = i % 2 == 0 ? 1 : 0.72
+            let pt = CGPoint(x: c.x + cos(a) * r.width / 2 * k, y: c.y + sin(a) * r.height / 2 * k)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+// MARK: - editor
+
+/// Decorate a print: pick stickers from the (free) shop, drag to move, pinch to resize, twist to turn,
+/// tap the × to remove. Save writes a new decorated copy to the album and to Photos.
+struct DecorateView: View {
+    let item: RollItem
+    let close: () -> Void
+    @EnvironmentObject var roll: RollStore
+    @State private var image: UIImage?
+    @State private var stickers: [PlacedSticker] = []
+    @State private var selected: UUID?
+    @State private var pack = "funny"
+    @State private var saving = false
+    @State private var saved = false
+    // live two-finger gesture on the selected sticker
+    @State private var pinch: CGFloat = 1
+    @State private var twist: Double = 0
+    @State private var dragFrom: CGPoint?
+
+    var body: some View {
+        ZStack {
+            Clay.backdrop.ignoresSafeArea()
+            VStack(spacing: 10) {
+                header
+                GeometryReader { g in
+                    let fit = canvasSize(in: g.size)
+                    canvas(size: fit)
+                        .frame(width: fit.width, height: fit.height)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white)
+                            .shadow(color: Clay.shadow.opacity(0.3), radius: 12, y: 8))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                Text(verbatim: L("deco.hint"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Clay.inkSoft)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                shop
+            }
+            if saved {
+                Label(L("deco.saved"), systemImage: "checkmark.circle.fill")
+                    .font(Clay.font(17, .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 18).frame(height: 48)
+                    .background(Capsule().fill(Clay.ink.opacity(0.9)))
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityIdentifier("deco.saved")
+            }
+        }
+        .environment(\.colorScheme, .light)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityIdentifier("deco.view")
+        .onAppear {
+            image = roll.image(item)
+            if LaunchArgs.has("--demo-stickers") && stickers.isEmpty {
+                stickers = [
+                    PlacedSticker(kind: .art("crown"), pos: CGPoint(x: 0.5, y: 0.2), scale: 1.5, angle: -8),
+                    PlacedSticker(kind: .art("glasses"), pos: CGPoint(x: 0.3, y: 0.55), scale: 1.2, angle: 6),
+                    PlacedSticker(kind: .art("bubble.yasalam"), pos: CGPoint(x: 0.72, y: 0.72), scale: 1.6, angle: 4),
+                    PlacedSticker(kind: .emoji("💖"), pos: CGPoint(x: 0.82, y: 0.22), scale: 1.1, angle: 12),
+                ]
+                selected = stickers.last?.id
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: saved)
+    }
+
+    private var header: some View {
+        HStack {
+            Button {
+                Feedback.shared.play(.pop)
+                close()
+            } label: { Image(systemName: "xmark") }
+                .buttonStyle(ClayButtonStyle(size: 46, tone: .cream, feel: nil))
+                .accessibilityIdentifier("deco.close")
+                .accessibilityLabel(L("a11y.close"))
+            Spacer()
+            Text(verbatim: L("deco.title")).font(Clay.font(20, .heavy)).foregroundStyle(Clay.ink)
+            Spacer()
+            Button { save() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.arrow.down.fill")
+                    Text(verbatim: L("deco.save"))
+                }
+                .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                .padding(.horizontal, 14).frame(height: 44)
+                .background(Capsule().fill(Clay.accent))
+                .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
+            }
+            .buttonStyle(PressStyle(depth: 2))
+            .disabled(saving || stickers.isEmpty)
+            .opacity(stickers.isEmpty ? 0.5 : 1)
+            .accessibilityIdentifier("deco.save")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    private func canvasSize(in avail: CGSize) -> CGSize {
+        let img = image?.size ?? CGSize(width: 3, height: 4)
+        let aspect = img.width / max(1, img.height)
+        let maxW = max(100, avail.width - 52), maxH = max(100, avail.height - 30)
+        var w = maxW, h = w / aspect
+        if h > maxH { h = maxH; w = h * aspect }
+        return CGSize(width: w, height: h)
+    }
+
+    /// The photo with its stickers; `editing` adds the selection frame and the gestures.
+    private func canvas(size: CGSize) -> some View {
+        ZStack {
+            if let img = image {
+                Image(uiImage: img).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+            } else {
+                Color(red: 0.85, green: 0.82, blue: 0.78)
+            }
+            ForEach(stickers) { st in
+                stickerNode(st, size: size)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .contentShape(Rectangle())
+        .onTapGesture { selected = nil }
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { v in pinch = v.magnification }
+            .onEnded { v in
+                update(selected) { $0.scale = max(0.35, min(5, $0.scale * v.magnification)) }
+                pinch = 1
+            })
+        .simultaneousGesture(RotateGesture()
+            .onChanged { v in twist = v.rotation.degrees }
+            .onEnded { v in
+                update(selected) { $0.angle += v.rotation.degrees }
+                twist = 0
+            })
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("deco.canvas")
+    }
+
+    private func stickerNode(_ st: PlacedSticker, size: CGSize) -> some View {
+        let isSel = st.id == selected
+        let base = size.width * 0.2
+        let sc = st.scale * (isSel ? pinch : 1)
+        let ang = st.angle + (isSel ? twist : 0)
+        let i = stickers.firstIndex(where: { $0.id == st.id }) ?? 0
+        return StickerArt(kind: st.kind, s: base)
+            .overlay {
+                if isSel {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.white, style: StrokeStyle(lineWidth: 1.5 / max(0.3, sc), dash: [5 / max(0.3, sc), 4 / max(0.3, sc)]))
+                        .padding(-6)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isSel {
+                    Button {
+                        Feedback.shared.play(.button)
+                        stickers.removeAll { $0.id == st.id }
+                        selected = nil
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 11 / max(0.3, sc), weight: .heavy)).foregroundStyle(.white)
+                            .frame(width: 24 / max(0.3, sc), height: 24 / max(0.3, sc))
+                            .background(Circle().fill(Clay.ink))
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: 14 / max(0.3, sc), y: -14 / max(0.3, sc))
+                    .accessibilityIdentifier("deco.delete")
+                    .accessibilityLabel(L("deco.delete"))
+                }
+            }
+            .scaleEffect(sc)
+            .rotationEffect(.degrees(ang))
+            .position(x: st.pos.x * size.width, y: st.pos.y * size.height)
+            .onTapGesture {
+                Feedback.shared.play(.button, intensity: 0.4)
+                selected = st.id
+                bringToFront(st.id)
+            }
+            .gesture(DragGesture(minimumDistance: 2)
+                .onChanged { v in
+                    if dragFrom == nil { dragFrom = st.pos; selected = st.id }
+                    guard let from = dragFrom else { return }
+                    update(st.id) {
+                        $0.pos = CGPoint(x: min(1, max(0, from.x + v.translation.width / size.width)),
+                                         y: min(1, max(0, from.y + v.translation.height / size.height)))
+                    }
+                }
+                .onEnded { _ in dragFrom = nil })
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("deco.sticker.\(i)")
+    }
+
+    private var shop: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "bag.fill").foregroundStyle(Clay.accent)
+                Text(verbatim: L("deco.shop")).font(Clay.font(16, .heavy)).foregroundStyle(Clay.ink)
+                Text(verbatim: L("deco.free")).font(Clay.font(11, .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(Clay.accentSky))
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(StickerPack.all) { p in
+                        Button {
+                            Feedback.shared.play(.toggle, intensity: 0.5)
+                            pack = p.id
+                        } label: {
+                            Label(p.title, systemImage: p.icon)
+                                .font(Clay.font(14, .heavy))
+                                .foregroundStyle(pack == p.id ? Color.white : Clay.ink)
+                                .padding(.horizontal, 12).frame(height: 34)
+                                .background(Capsule().fill(pack == p.id ? Clay.ink : Color.white.opacity(0.8)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("deco.tab.\(p.id)")
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHGrid(rows: [GridItem(.fixed(64), spacing: 8), GridItem(.fixed(64), spacing: 8)], spacing: 8) {
+                    ForEach(StickerPack.all.first(where: { $0.id == pack })?.items ?? [], id: \.self) { k in
+                        Button { add(k) } label: {
+                            StickerArt(kind: k, s: 48)
+                                .frame(width: 64, height: 64)
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.85)))
+                                .shadow(color: Clay.shadow.opacity(0.18), radius: 2, y: 2)
+                        }
+                        .buttonStyle(SquishStyle())
+                        .accessibilityIdentifier("deco.item.\(k.id)")
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            .frame(height: 140)
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 6)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Clay.creamUI)
+            .shadow(color: Clay.shadow.opacity(0.2), radius: 10, y: -3)
+            .ignoresSafeArea(edges: .bottom))
+    }
+
+    // MARK: actions
+
+    private func add(_ k: StickerKind) {
+        Feedback.shared.play(.pop)
+        let n = stickers.count
+        // new stickers land near the middle, fanned out a little so they don't stack exactly
+        let jitter = CGFloat(n % 5) * 0.06 - 0.12
+        let s = PlacedSticker(kind: k, pos: CGPoint(x: 0.5 + jitter, y: 0.45 + jitter * 0.6), scale: 1.2, angle: Double((n % 3) - 1) * 6)
+        stickers.append(s)
+        selected = s.id
+    }
+
+    private func update(_ id: UUID?, _ f: (inout PlacedSticker) -> Void) {
+        guard let id, let i = stickers.firstIndex(where: { $0.id == id }) else { return }
+        f(&stickers[i])
+    }
+
+    private func bringToFront(_ id: UUID) {
+        guard let i = stickers.firstIndex(where: { $0.id == id }), i != stickers.count - 1 else { return }
+        stickers.append(stickers.remove(at: i))
+    }
+
+    /// Renders the photo + stickers at the photo's own resolution and adds it as a new print.
+    @MainActor private func save() {
+        guard let img = image, !saving else { return }
+        saving = true
+        selected = nil
+        let w: CGFloat = 1000
+        let h = w * img.size.height / max(1, img.size.width)
+        let size = CGSize(width: w, height: h)
+        let list = stickers
+        let flat = ZStack {
+            Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h).clipped()
+            ForEach(list) { st in
+                StickerArt(kind: st.kind, s: w * 0.2)
+                    .scaleEffect(st.scale)
+                    .rotationEffect(.degrees(st.angle))
+                    .position(x: st.pos.x * w, y: st.pos.y * h)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .environment(\.layoutDirection, .leftToRight)
+        let r = ImageRenderer(content: flat)
+        let px = img.size.width * img.scale
+        r.scale = min(4, max(1, px / w))
+        guard let out = r.uiImage, let data = out.jpegData(compressionQuality: 0.92) else { saving = false; return }
+        let media = CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                  lookID: item.lookID, thumbnail: FrameProcessor.thumbnail(from: data))
+        let added = roll.add(media)
+        Feedback.shared.play(.chime)
+        saved = true
+        // Photos is asked for the first time here (a save), never earlier
+        if let added, !LaunchArgs.demo {
+            PhotoSaver.save(media) { asset in
+                DispatchQueue.main.async { roll.setAsset(added.id, asset) }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            saving = false
+            close()
+        }
+    }
+}

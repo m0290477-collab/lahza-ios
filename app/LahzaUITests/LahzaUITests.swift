@@ -140,25 +140,94 @@ final class LahzaUITests: XCTestCase {
         shot("00_layout_drawer")
     }
 
-    private let cameraIDs = ["btn.flash", "led.rec", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
+    private let cameraIDs = ["btn.flash", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
                              "dial.look", "label.look", "slot.print", "drawer.handle"]
 
-    /// The body relayouts sideways: everything still on screen, nothing overlapping, the shutter works.
+    /// The camera body sits in the middle of the screen (both ways) and never leaves it.
+    func testCentred() {
+        launch()
+        let screen = app.windows.firstMatch.frame
+        let body = el("camera.body")
+        XCTAssertTrue(body.waitForExistence(timeout: 6), "missing camera.body")
+        let b = body.frame
+        let a = XCTAttachment(string: "screen \(screen)\nbody \(b)\nleft \(b.minX - screen.minX) right \(screen.maxX - b.maxX) top \(b.minY - screen.minY) bottom \(screen.maxY - b.maxY)")
+        a.name = "centring"
+        a.lifetime = .keepAlways
+        add(a)
+        XCTAssertEqual(b.midX, screen.midX, accuracy: 2, "body centred left/right")
+        XCTAssertTrue(screen.contains(b), "body on screen")
+        // the flash block stands on top, so the body sits a little lower; the band below must stay small
+        XCTAssertLessThan(screen.maxY - b.maxY, 60, "no big empty band under the camera")
+        XCTAssertFalse(el("vf.grid").exists, "grid off by default")
+        XCTAssertFalse(el("vf.histogram").exists, "histogram off by default")
+        XCTAssertFalse(el("vf.selfie").exists, "no FRONT label")
+        shot("00_centred")
+    }
+
+    /// Portrait lock (like the system Camera): turning the phone keeps the screen and the camera body as
+    /// they are; only the icons turn. The shutter still works sideways.
     func testLandscape() {
         launch()
+        let before = el("camera.body").frame
+        let shutterBefore = el("btn.shutter").frame
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
         shot("16_landscape")
+        let win = app.windows.firstMatch.frame
+        XCTAssertLessThan(win.width, win.height, "interface stays portrait")
+        XCTAssertEqual(el("camera.body").frame, before, "the body does not move or squeeze")
+        XCTAssertEqual(el("btn.shutter").frame, shutterBefore, "controls stay put")
         checkLayout(cameraIDs, name: "layout_landscape")
         tap("btn.shutter")
         XCTAssertTrue(el("print.out").waitForExistence(timeout: 6), "print in landscape")
         sleep(2)
         shot("17_landscape_print")
-        openDrawer()
-        shot("18_landscape_drawer")
-        closeDrawer()
+        XCUIDevice.shared.orientation = .landscapeRight
+        sleep(2)
+        shot("18_landscape_right")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Decorate a print: sticker shop, add, move, pinch, twist, remove, save as a new print.
+    func testDecorate() {
+        launch()
+        tap("btn.shutter")
+        sleep(7)
+        tap("btn.roll")
+        tap("roll.item.0")
+        tap("roll.decorate")
+        XCTAssertTrue(el("deco.view").waitForExistence(timeout: 5), "sticker editor opens")
+        sleep(1)
+        tap("deco.tab.funny")
+        tap("deco.item.a.glasses")
+        tap("deco.item.a.crown")
+        tap("deco.tab.hearts")
+        tap("deco.item.a.heart")
+        tap("deco.tab.words")
+        tap("deco.item.a.bubble.wow")
+        tap("deco.tab.emoji")
+        let firstEmoji = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'deco.item.e.'")).firstMatch
+        if firstEmoji.waitForExistence(timeout: 3) { firstEmoji.tap(); usleep(300_000) }
+        for i in 0..<5 { XCTAssertTrue(el("deco.sticker.\(i)").waitForExistence(timeout: 3), "sticker \(i) placed") }
+        // move the last one, then pinch + twist the selection
+        let s4 = el("deco.sticker.4")
+        if s4.exists { s4.press(forDuration: 0.15, thenDragTo: el("deco.canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.25))) }
+        let canvas = el("deco.canvas")
+        canvas.pinch(withScale: 1.5, velocity: 1.5)
+        canvas.rotate(0.5, withVelocity: 1.0)
+        sleep(1)
+        shot("22_decorate")
+        tap("deco.delete")
+        XCTAssertFalse(el("deco.sticker.4").exists, "removed")
+        tap("deco.save")
+        XCTAssertTrue(el("deco.saved").waitForExistence(timeout: 5), "saved")
+        sleep(2)
+        let close = el("roll.detail.close")
+        if close.waitForExistence(timeout: 4) { close.tap() }
+        XCTAssertTrue(el("roll.item.1").waitForExistence(timeout: 4), "the decorated copy is a new print in the album")
+        shot("23_album_decorated")
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -319,26 +388,39 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// First launch plays the 3D intro (no skip): build + permissions checklist, choose a colourway, finale.
+    /// First launch plays the 3D intro (no skip, no permission prompts): build, choose a colourway (it confirms
+    /// itself when its ring runs out), finale. About 25 s. The camera opens in the colourway picked.
     func testIntro() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         launch(onboarded: false)
+        let t0 = Date()
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "intro should play on first launch")
         XCTAssertFalse(el("intro.skip").exists, "no skip button")
-        sleep(5)
+        XCTAssertFalse(el("intro.perm.camera").exists, "no permission checklist")
+        sleep(3)
+        XCTAssertEqual(springboard.alerts.count, 0, "no system alert during the build")
         shot("15_intro_build")
-        XCTAssertTrue(el("intro.perm.camera").exists, "permission checklist under the camera")
         let confirm = el("intro.confirm")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 45), "choose your camera step")
-        sleep(1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 30), "choose your camera step")
         let card = el("intro.card.lilac")
         if card.waitForExistence(timeout: 3) { card.tap() }
         sleep(2)
+        XCTAssertEqual(springboard.alerts.count, 0, "no system alert while choosing")
         shot("15b_intro_choose")
-        confirm.tap()
-        sleep(3)
-        shot("15c_intro_finale")
-        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 25), "camera after the intro")
+        // no tap on "This one": the ring runs out and confirms the pick
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: el("intro.view"))
+        waitForExpectations(timeout: 40)
+        let total = Date().timeIntervalSince(t0)
+        let a = XCTAttachment(string: String(format: "intro length (launch to camera) %.1f s", total))
+        a.name = "intro_length"
+        a.lifetime = .keepAlways
+        add(a)
+        XCTAssertGreaterThan(total, 20, "intro too short")
+        XCTAssertLessThan(total, 31, "intro too long")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5), "camera after the intro")
         sleep(1)
+        XCTAssertEqual(value("camera.theme"), "lilac", "the camera opens in the colourway picked in the intro")
         shot("15d_camera_lilac")
         XCTAssertEqual(app.state, .runningForeground)
     }

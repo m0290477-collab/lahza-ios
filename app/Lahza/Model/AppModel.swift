@@ -55,6 +55,11 @@ final class AppModel: ObservableObject {
     @Published var countdown: Int?
     /// Values each manual knob steps through (depend on the active camera).
     @Published var knobValues: [ManualParam: [Double]] = [:]
+    /// The screen stays portrait (like the system Camera); icons, labels and lens numbers turn by this
+    /// angle so they face the user when the phone is held sideways.
+    @Published var iconAngle: Double = 0
+    /// Album deep link for screenshots ("decorate" opens the first print in the sticker editor).
+    var albumRoute: String?
 
     let looks = LookLibrary.shared.looks
     let lookRotor: DetentRotor
@@ -83,6 +88,28 @@ final class AppModel: ObservableObject {
         wire()
         applySettings()
         refreshKnobs()
+        watchOrientation()
+    }
+
+    private func watchOrientation() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateIconAngle() }
+            .store(in: &bag)
+    }
+
+    /// Device turned: rotate the icons (the interface itself is locked to portrait).
+    func updateIconAngle() {
+        let a: Double
+        switch UIDevice.current.orientation {
+        case .landscapeLeft: a = 90
+        case .landscapeRight: a = -90
+        case .portrait: a = 0
+        default: return // face up / down / upside down: keep the last angle
+        }
+        guard a != iconAngle else { return }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { iconAngle = a }
     }
 
     var look: Look { LookLibrary.shared.look(at: lookIndex) }
@@ -442,14 +469,18 @@ final class AppModel: ObservableObject {
 
     // MARK: intro + welcome
 
-    /// The intro asked for the permissions and the colourway, so it goes straight to the camera.
+    /// The intro chose the colourway; only now (after "Ready!") does the camera ask for access and start.
+    /// Photos is asked at the first save, Location only when geotagging is turned on in Settings.
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)
         withAnimation(.easeInOut(duration: 0.45)) { showIntro = false }
         if !settings.onboarded { settings.onboarded = true }
-        if !engine.running { engine.start() }
-        if settings.embedLocation { location.start() }
         feel.play(.chime, intensity: 0.6)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            if !self.engine.running { self.engine.start() }
+            if self.settings.embedLocation { self.location.start() }
+        }
     }
 
     func replayIntro() {

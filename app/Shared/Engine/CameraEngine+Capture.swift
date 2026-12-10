@@ -21,11 +21,13 @@ extension CameraEngine {
         sessionQueue.async {
             let settings = self.makeSettings(flash: flashMode, raw: raw, heif: heif, suppressSound: suppress)
             if let c = self.photoOutput.connection(with: .video) {
-                if c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle }
+                // mirror first, then the rotation for how the phone is held (portrait or sideways):
+                // the saved photo stands upright and matches the selfie preview
                 if c.isVideoMirroringSupported {
                     c.automaticallyAdjustsVideoMirroring = false
                     c.isVideoMirrored = self.device?.position == .front && self.mirrorFrontPhotos
                 }
+                if c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle }
             }
             let id = settings.uniqueID
             let delegate = PhotoCaptureDelegate(lookID: look, heif: heif, processor: self.processor)

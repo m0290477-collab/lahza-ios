@@ -47,6 +47,10 @@ struct AlbumView: View {
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: selected?.id)
         .environment(\.colorScheme, .light)
+        .onAppear {
+            // screenshot deep link: open the first print straight into the sticker editor
+            if model.albumRoute == "decorate", let first = items.first { selected = first }
+        }
     }
 }
 
@@ -168,8 +172,10 @@ struct PrintDetail: View {
     let start: RollItem
     let close: () -> Void
     @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var model: AppModel
     @State private var current: UUID?
     @State private var confirmDelete = false
+    @State private var decorating = false
 
     var body: some View {
         ZStack {
@@ -196,11 +202,24 @@ struct PrintDetail: View {
                     }
                 }
                 Spacer()
-                DetailActions(item: currentItem, confirmDelete: $confirmDelete)
+                DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating)
             }
             .padding(16)
         }
-        .onAppear { current = start.id }
+        .onAppear {
+            current = start.id
+            if model.albumRoute == "decorate" {
+                model.albumRoute = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decorating = true }
+            }
+        }
+        .fullScreenCover(isPresented: $decorating) {
+            if let it = currentItem {
+                DecorateView(item: it) { decorating = false }
+                    .environmentObject(roll)
+                    .statusBarHidden(true)
+            }
+        }
         .confirmationDialog(L("roll.delete.confirm"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(L("roll.delete"), role: .destructive) { deleteCurrent() }
                 .accessibilityIdentifier("roll.delete.confirm")
@@ -252,10 +271,11 @@ struct DetailPage: View {
 struct DetailActions: View {
     let item: RollItem?
     @Binding var confirmDelete: Bool
+    @Binding var decorate: Bool
     @EnvironmentObject var roll: RollStore
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 18) {
             if let it = item {
                 Button { roll.toggleFavorite(it.id) } label: { Image(systemName: it.favorite ? "heart.fill" : "heart") }
                     .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, lit: it.favorite, feel: .pop))
@@ -272,6 +292,13 @@ struct DetailActions: View {
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
                 .accessibilityIdentifier("roll.share")
                 .accessibilityLabel(L("roll.share"))
+                if !it.isVideo {
+                    // decorate: the sticker shop (emoji, hearts, funny bits, words), all free
+                    Button { decorate = true } label: { Image(systemName: "face.smiling.inverse") }
+                        .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, feel: .pop))
+                        .accessibilityIdentifier("roll.decorate")
+                        .accessibilityLabel(L("roll.decorate"))
+                }
                 Button { confirmDelete = true } label: { Image(systemName: "trash") }
                     .buttonStyle(ClayButtonStyle(size: 54, tone: .coral, feel: .button))
                     .accessibilityIdentifier("roll.delete")

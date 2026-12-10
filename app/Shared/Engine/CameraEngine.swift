@@ -90,6 +90,10 @@ final class CameraEngine: NSObject, ObservableObject {
     var manualValues: [ManualParam: Double] = [:]
     /// Small un-looked snapshot (for look thumbnails). Written on the data queue.
     var lastThumb: CGImage?
+    /// Data queue: the front camera's connection could not mirror, so the frames are flipped in software.
+    var frontNeedsSoftMirror = false
+    /// Data queue: degrees (clockwise) the frames still need to stand upright on the portrait screen.
+    var softRotation = 0
     private var frameCount = 0
 
     override init() {
@@ -320,12 +324,22 @@ final class CameraEngine: NSObject, ObservableObject {
         session.commitConfiguration()
 
         if let c = videoOutput.connection(with: .video) {
-            if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
+            // mirror first, then rotate: the selfie preview reads like a mirror and stands upright
+            var mirrored = false
             if c.isVideoMirroringSupported {
                 c.automaticallyAdjustsVideoMirroring = false
                 c.isVideoMirrored = (pos == .front)
+                mirrored = c.isVideoMirrored
             }
+            if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
             if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
+            let front = pos == .front
+            // whatever rotation the connection did not take is done in software
+            let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
+            dataQueue.async {
+                self.frontNeedsSoftMirror = front && !mirrored
+                self.softRotation = (missing + 360) % 360
+            }
         }
         photoOutput.maxPhotoQualityPrioritization = .quality
         guard device === dev else { return } // input could not be added; keep the old state
@@ -428,6 +442,19 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         }
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        handleFrame(CIImage(cvPixelBuffer: pb), time: time)
+        var img = CIImage(cvPixelBuffer: pb)
+        // The screen is always portrait. If a connection ignored the rotation (seen with the selfie camera:
+        // the face came out sideways), the buffer is still landscape: turn it upright here.
+        var turn = softRotation
+        if turn == 0, previewAngle == 90, img.extent.width > img.extent.height { turn = 90 }
+        if turn != 0 {
+            img = img.oriented(turn == 90 ? .right : (turn == 180 ? .down : .left))
+            img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        }
+        if frontNeedsSoftMirror {
+            img = img.oriented(.upMirrored)
+            img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        }
+        handleFrame(img, time: time)
     }
 }

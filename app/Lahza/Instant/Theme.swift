@@ -144,6 +144,16 @@ final class ThemeStore: ObservableObject {
         var t = CameraTheme.coral
         if LaunchArgs.has("--reset") { UserDefaults.standard.removeObject(forKey: key) }
         if let d = UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(CameraTheme.self, from: d) { t = s }
+        // Build 8: a colourway mixed part by part (clashing colours) goes back to its preset once
+        if !UserDefaults.standard.bool(forKey: "b8.themeReset") {
+            UserDefaults.standard.set(true, forKey: "b8.themeReset")
+            if !t.isPreset || CameraTheme.presets.first(where: { $0.id == t.id }) != t {
+                let shape = t.shape
+                t = CameraTheme.presets.first(where: { $0.id == t.id }) ?? CameraTheme.coral
+                t.shape = shape
+                if let d = try? JSONEncoder().encode(t) { UserDefaults.standard.set(d, forKey: key) }
+            }
+        }
         if let id = LaunchArgs.value("-theme"), let p = CameraTheme.presets.first(where: { $0.id == id }) { t = p }
         theme = t
         saved = t
@@ -158,6 +168,8 @@ final class ThemeStore: ObservableObject {
 
     func commit(_ t: CameraTheme? = nil) {
         if let t { preview(t) }
+        // always redraw the camera on commit (the intro's pick must show on the camera screen)
+        revision &+= 1
         saved = theme
         if let d = try? JSONEncoder().encode(theme) { UserDefaults.standard.set(d, forKey: key) }
     }

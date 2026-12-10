@@ -6,14 +6,15 @@ import simd
 import SwiftUI
 import UIKit
 
-/// First-launch intro (about 25 s, no skip), real-time 3D:
-/// 1. "Building your camera": parts arrive one at a time while the camera cuts to close-ups of each one
-///    (the engraved lens ring, the vents, the flash and its slider, the bezel, the shutter, the dial...),
-///    each with its own sound, haptic, sparkle and impact lines. The camera turns so you see every side.
-///    Under it, a checklist asks for Camera, Photos and Location one after another (system prompts).
-/// 2. A full turn and the paint sweep colours it.
-/// 3. "Choose your camera": a carousel of numbered colourways; the 3D camera repaints and spins per card.
-/// 4. The flash fires, the first print slides out and develops, the name appears, then the camera opens.
+/// First-launch intro (25 s, no skip), real-time 3D:
+/// 1. "Building your camera" (12.5 s): parts arrive one at a time while the camera cuts to close-ups of each
+///    one (the engraved lens ring, the vents, the flash and its slider, the bezel, the shutter, the dial...),
+///    each with its own sound, haptic, sparkle and impact lines. A full turn and the paint sweep colour it.
+/// 2. "Choose your camera" (up to 6.5 s): a carousel of numbered colourways; the 3D camera repaints and
+///    spins per card. "This one" confirms (it confirms itself when its ring runs out).
+/// 3. "Ready!" (5.5 s): the flash fires, the first print slides out and develops, the name appears.
+/// No system permission prompt is shown during the intro: Camera is asked when the camera opens after it,
+/// Photos at the first save and Location only if geotagging is turned on.
 struct IntroView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var director = IntroDirector()
@@ -35,7 +36,7 @@ struct IntroView: View {
                         .padding(.top, max(18, g.safeAreaInsets.top + 8))
                     Spacer()
                     if director.phase == .build {
-                        PermissionChecklist(director: director)
+                        BuildProgress(director: director)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else if director.phase == .choose {
                         ColourCarousel(director: director)
@@ -82,46 +83,22 @@ struct IntroTitle: View {
     }
 }
 
-/// Camera · Photos · Location, ticked one by one as the system prompts are answered, and a privacy line.
-struct PermissionChecklist: View {
+/// A chunky progress bar under the camera while it is being built (no prompts, no text to read).
+struct BuildProgress: View {
     @ObservedObject var director: IntroDirector
     var body: some View {
-        VStack(spacing: 9) {
-            ForEach(Array(IntroDirector.perms.enumerated()), id: \.offset) { i, p in
-                let state = director.permState[i]
-                HStack(spacing: 10) {
-                    ZStack {
-                        Circle().fill(state == nil ? Color.white.opacity(0.7) : (state == true ? Clay.accent : Clay.inkSoft.opacity(0.4)))
-                            .frame(width: 24, height: 24)
-                            .overlay(Circle().strokeBorder(Clay.creamDeep, lineWidth: 1.5))
-                        if let s = state {
-                            Image(systemName: s ? "checkmark" : "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
-                                .transition(.scale.combined(with: .opacity))
-                        } else if director.permAsking == i {
-                            ProgressView().scaleEffect(0.6)
-                        }
-                    }
-                    Text(verbatim: L(p.title)).font(Clay.font(16, .heavy)).foregroundStyle(Clay.ink)
-                    Spacer(minLength: 0)
-                }
-                .frame(width: 210)
-                .scaleEffect(director.permAsking == i ? 1.05 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.55), value: state)
-                .accessibilityElement(children: .ignore)
-                .accessibilityIdentifier("intro.perm.\(p.id)")
-                .accessibilityValue(state == nil ? "waiting" : (state == true ? "granted" : "skipped"))
-            }
-            Text(verbatim: L("intro.privacy"))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Clay.inkSoft)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 30)
-                .padding(.top, 4)
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color.white.opacity(0.6))
+                .overlay(Capsule().strokeBorder(Clay.creamDeep, lineWidth: 1.5))
+            Capsule().fill(LinearGradient(colors: [Clay.accent.opacity(0.85), Clay.accent], startPoint: .top, endPoint: .bottom))
+                .frame(width: max(14, 196 * director.buildProgress))
+                .padding(3)
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 18)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.55)).blur(radius: 0.5))
-        .padding(.horizontal, 20)
+        .frame(width: 202, height: 20)
+        .padding(.bottom, 26)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("intro.progress")
+        .accessibilityValue("\(Int(director.buildProgress * 100))%")
     }
 }
 
@@ -156,12 +133,19 @@ struct ColourCarousel: View {
             .onChange(of: director.themeID) { _, id in if centred != id { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { centred = id } } }
             .onAppear { centred = director.themeID }
             Button { director.confirm() } label: {
-                Text(verbatim: L("intro.confirm"))
-                    .font(Clay.font(18, .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: 200, height: 54)
-                    .background(Capsule().fill(Clay.ink))
-                    .shadow(color: Clay.shadow.opacity(0.35), radius: 6, y: 4)
+                HStack(spacing: 10) {
+                    Text(verbatim: L("intro.confirm"))
+                        .font(Clay.font(18, .heavy))
+                    // the time left to choose: the pick is confirmed when the ring runs out
+                    Circle().trim(from: 0, to: director.chooseLeft)
+                        .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 18, height: 18)
+                }
+                .foregroundStyle(.white)
+                .frame(width: 200, height: 54)
+                .background(Capsule().fill(Clay.ink))
+                .shadow(color: Clay.shadow.opacity(0.35), radius: 6, y: 4)
             }
             .buttonStyle(PressStyle(depth: 3))
             .accessibilityIdentifier("intro.confirm")
@@ -263,8 +247,6 @@ struct IntroSceneView: UIViewRepresentable {
 final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate {
     enum Phase { case build, choose, finale }
     struct Impact: Identifiable { let id = UUID(); let point: CGPoint; let seed: Int }
-    struct Perm { let id: String; let title: String }
-    static let perms = [Perm(id: "camera", title: "intro.perm.camera"), Perm(id: "photos", title: "intro.perm.photos"), Perm(id: "location", title: "intro.perm.location")]
 
     @Published var phase: Phase = .build
     @Published var flash: Double = 0
@@ -272,8 +254,10 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     @Published var brand: Double = 0
     @Published var titleShown = false
     @Published var impacts: [Impact] = []
-    @Published var permState: [Bool?] = [nil, nil, nil]
-    @Published var permAsking: Int?
+    /// 0...1 while the camera is built.
+    @Published var buildProgress: Double = 0
+    /// 1...0 while choosing (the ring on "This one").
+    @Published var chooseLeft: Double = 1
     @Published var themeID: String = ThemeStore.shared.theme.isPreset ? ThemeStore.shared.theme.id : "coral"
 
     private let scene = SCNScene()
@@ -299,7 +283,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     private let objY: Float = 0.75
     private var actors: [Cue] = []
 
-    static let assemblyEnd = 16.4
+    static let assemblyEnd = 12.6
+    /// "Choose your camera" confirms itself after this long (the user can tap sooner).
+    static let chooseTime = 6.5
 
     /// Demo recording / UI tests: no system prompts, the carousel turns by itself.
     private var auto: Bool { LaunchArgs.has("--intro-demo") }
@@ -361,6 +347,11 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
 
     private func at(_ t: Double, _ f: @escaping () -> Void) { timeline.append((t, f)) }
 
+    /// The build is scripted on a 16.4 s sheet and played at this speed (12.5 s) so the whole intro,
+    /// build + choose + finale, runs about 25 s.
+    static let k: Double = 12.5 / 16.4
+    private func T(_ t: Double) -> Double { t * Self.k }
+
     private func after(_ t: Double, _ f: @escaping () -> Void) {
         let w = DispatchWorkItem { [weak self] in
             guard let self, !self.finished else { return }
@@ -378,7 +369,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         for (t, f) in timeline { after(t, f) }
         for n in actors { n.runPending() }
         after(0.6) { [weak self] in self?.titleShown = true }
-        after(1.4) { [weak self] in self?.askNext(0) }
+        after(0.05) { [weak self] in
+            withAnimation(.linear(duration: Self.assemblyEnd - 0.1)) { self?.buildProgress = 1 }
+        }
         after(Self.assemblyEnd) { [weak self] in
             self?.assemblyDone = true
             self?.toChooseIfReady()
@@ -387,44 +380,12 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
 
     private func play(_ f: Feel, _ k: Float = 1) { Feedback.shared.play(f, intensity: k) }
 
-    // MARK: permissions (woven into the build)
-
-    private func askNext(_ i: Int) {
-        guard i < Self.perms.count, !finished else { toChooseIfReady(); return }
-        permAsking = i
-        let answer: (Bool) -> Void = { [weak self] ok in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) {
-                    self.permState[i] = ok
-                    self.permAsking = nil
-                }
-                self.play(ok ? .pop : .button)
-                self.log.append(["t": CACurrentMediaTime() - self.appearT, "perm": Self.perms[i].id, "granted": ok])
-                self.after(0.7) { self.askNext(i + 1) }
-            }
-        }
-        if auto || testing {
-            after(replay ? 0.5 : 2.6) { answer(true) }
-            return
-        }
-        switch i {
-        case 0:
-            let s = AVCaptureDevice.authorizationStatus(for: .video)
-            if s == .notDetermined { AVCaptureDevice.requestAccess(for: .video) { answer($0) } } else { after(0.4) { answer(s == .authorized) } }
-        case 1:
-            let s = PHPhotoLibrary.authorizationStatus(for: .addOnly)
-            if s == .notDetermined {
-                PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in answer(st == .authorized || st == .limited) }
-            } else { after(0.4) { answer(s == .authorized || s == .limited) } }
-        default:
-            LocationService.shared.request { ok in answer(ok) }
-        }
-    }
-
     private func toChooseIfReady() {
-        guard assemblyDone, phase == .build, !permState.contains(where: { $0 == nil }), permAsking == nil else { return }
+        guard assemblyDone, phase == .build else { return }
         phase = .choose
+        chooseLeft = 1
+        DispatchQueue.main.async { withAnimation(.linear(duration: Self.chooseTime)) { self.chooseLeft = 0 } }
+        after(Self.chooseTime) { [weak self] in self?.confirm() }
         play(.chime, 0.7)
         log.append(["t": CACurrentMediaTime() - appearT, "event": "choose"])
         // the camera sways slowly while you pick
@@ -434,9 +395,10 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
             .rotateTo(x: 0, y: 0.5, z: 0, duration: 2.4, usesShortestUnitArc: true).eased(.easeInEaseOut),
         ])), forKey: "sway")
         if auto || testing && LaunchArgs.has("--intro-auto") {
-            let ids = ["mint", "sunny", "night", "coral"]
-            for (k, id) in ids.enumerated() { after(1.3 + Double(k) * 1.35) { [weak self] in self?.choose(id) } }
-            after(1.3 + Double(ids.count) * 1.35 + 0.4) { [weak self] in self?.confirm() }
+            // demo recording: three cards, ends on 04 Sunny (the camera screen must open yellow + teal)
+            let ids = ["mint", "night", "sunny"]
+            for (k, id) in ids.enumerated() { after(1.0 + Double(k) * 1.4) { [weak self] in self?.choose(id) } }
+            after(5.6) { [weak self] in self?.confirm() }
         }
     }
 
@@ -469,12 +431,12 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
 
     private func finale() {
         shot(yaw: 0, target: SCNVector3(0, objY - 0.3, 0), dist: fitDistance() * 1.04, dur: 1.0)
-        after(1.1) { [weak self] in self?.play(.flashPop) }
-        after(1.43) { [weak self] in self?.fireFlash() }
-        after(1.8) { [weak self] in self?.play(.whirr) }
+        after(0.75) { [weak self] in self?.play(.flashPop) }
+        after(1.05) { [weak self] in self?.fireFlash() }
+        after(1.35) { [weak self] in self?.play(.whirr) }
         let p = cam3d.printNode
         p.runAction(.sequence([
-            .wait(duration: 1.8),
+            .wait(duration: 1.35),
             .unhide(),
             .customAction(duration: 1.0) { n, e in
                 let k = Float(e) / 1.0
@@ -486,17 +448,17 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
                 .rotateBy(x: -0.3, y: 0.12, z: -0.14, duration: 0.5),
             ]),
         ]))
-        after(3.0) { [weak self] in
+        after(2.5) { [weak self] in
             self?.play(.printSlide)
             self?.develop()
         }
-        after(3.3) { [weak self] in self?.brand = 1 }
-        after(4.6) { [weak self] in
+        after(2.7) { [weak self] in self?.brand = 1 }
+        after(3.7) { [weak self] in
             guard let self else { return }
             self.play(.chime)
             Studio3D.sparkles(on: self.cam3d.root, count: Studio3D.lite ? 160 : 420)
         }
-        after(6.0) { [weak self] in self?.finish() }
+        after(5.0) { [weak self] in self?.finish() }
     }
 
     private func finish() {
@@ -572,8 +534,8 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     }
 
     private func shotAt(_ t: Double, yaw: Float, target: SCNVector3, dist: Float, dur: Double) {
-        at(t) { [weak self] in
-            self?.shot(yaw: yaw, target: target, dist: dist, dur: dur)
+        at(T(t)) { [weak self] in
+            self?.shot(yaw: yaw, target: target, dist: dist, dur: dur * Self.k)
             self?.play(.whoosh, 0.3)
         }
     }
@@ -596,21 +558,20 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         shotAt(1.6, yaw: pi + 0.12, target: SCNVector3(0, y + 0.75, -0.6), dist: 4.4, dur: 0.9)
         let lens = m.node("lens")
         lens.isHidden = true
-        at(2.0) { lens.isHidden = false }
+        at(T(2.0)) { lens.isHidden = false }
         pop(lens.childNode(withName: "barrel", recursively: false) ?? SCNNode(), at: 2.0, dur: 0.28, land: .lensPop)
         if let ring = lens.childNode(withName: "lensRing", recursively: false) {
             let target = ring.position
             ring.position = SCNVector3(target.x, target.y, target.z - 2.5)
             ring.isHidden = true
             let a = Cue(ring)
-            a.pending = .sequence([.wait(duration: 2.55), .unhide(), .group([
+            a.pending = .sequence([.wait(duration: T(2.55)), .unhide(), .group([
                 .move(to: target, duration: 0.5).eased(.backOut),
                 .rotateBy(x: 0, y: CGFloat.pi * 4, z: 0, duration: 0.55).eased(.easeOut),
             ])])
             actors.append(a)
-            landing(ring, at: 3.05, .knob, sparkle: true)
-            at(3.2) { [weak self] in self?.play(.knob, 0.7) }
-            at(3.35) { [weak self] in self?.play(.knob, 0.5) }
+            landing(ring, at: T(3.05), .knob, sparkle: true)
+            at(T(3.2)) { [weak self] in self?.play(.knob, 0.7) }
         }
         if let rt = lens.childNode(withName: "ringText", recursively: false) { pop(rt, at: 3.0, dur: 0.2, land: nil) }
         for name in ["lensGlass", "lensInner0", "lensInner1", "lensInner2"] {
@@ -629,17 +590,17 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let knob = m.flashSliderKnob
         let k0 = knob.position
         let slide = Cue(knob)
-        slide.pending = .sequence([.wait(duration: 6.8), .move(to: SCNVector3(k0.x, k0.y + 0.2, k0.z), duration: 0.18).eased(.easeOut),
+        slide.pending = .sequence([.wait(duration: T(6.8)), .move(to: SCNVector3(k0.x, k0.y + 0.2, k0.z), duration: 0.18).eased(.easeOut),
                                    .wait(duration: 0.3), .move(to: k0, duration: 0.18).eased(.easeOut)])
         actors.append(slide)
-        at(6.8) { [weak self] in self?.play(.slide) }
-        at(7.3) { [weak self] in self?.play(.toggle, 0.7) }
-        at(7.45) { [weak self] in self?.blinkFlash() }
+        at(T(6.8)) { [weak self] in self?.play(.slide) }
+        at(T(7.3)) { [weak self] in self?.play(.toggle, 0.7) }
+        at(T(7.45)) { [weak self] in self?.blinkFlash() }
         // 4. turn to the back: bezel + glass
         shotAt(7.7, yaw: 0.05, target: SCNVector3(0, y + 0.66, 0.3), dist: 6.2, dur: 0.9)
         enter(m.node("bezel"), from: SCNVector3(-6, 1.5, 2), rot: SCNVector3(0, 3.6, 0.6), at: 8.1, dur: 0.42, land: .snap)
         pop(m.node("glass"), at: 8.65, dur: 0.26, land: .pop)
-        at(8.9) { [weak self] in self?.glowGlass() }
+        at(T(8.9)) { [weak self] in self?.glowGlass() }
         // 5. shutter close-up: collar, dome, a press
         shotAt(9.2, yaw: -0.25, target: SCNVector3(-0.04, y - 1.24, 0.3), dist: 3.6, dur: 0.8)
         pop(m.node("shutterRecess"), at: 9.6, dur: 0.16, land: nil)
@@ -648,48 +609,48 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let dome = m.shutterDome
         let d0 = dome.position
         let press = Cue(dome)
-        press.pending = .sequence([.wait(duration: 10.75), .move(to: SCNVector3(d0.x, d0.y, d0.z - 0.06), duration: 0.07),
+        press.pending = .sequence([.wait(duration: T(10.75)), .move(to: SCNVector3(d0.x, d0.y, d0.z - 0.06), duration: 0.07),
                                    .move(to: d0, duration: 0.16).eased(.backOut)])
         actors.append(press)
-        at(10.75) { [weak self] in self?.play(.shutterDown); self?.play(.clack, 0.8) }
+        at(T(10.75)) { [weak self] in self?.play(.shutterDown); self?.play(.clack, 0.8) }
         // 6. the look dial spins in and clicks
         enter(m.node("dial"), from: SCNVector3(4, 0.6, 1.5), rot: SCNVector3(Float.pi / 2, 0, 4), at: 11.1, dur: 0.34, land: .knob)
         let dial = m.node("dial")
         let dialTurn = Cue(dial)
-        dialTurn.pending = .sequence([.wait(duration: 11.6), .rotateBy(x: 0, y: CGFloat.pi / 4, z: 0, duration: 0.12), .wait(duration: 0.12),
+        dialTurn.pending = .sequence([.wait(duration: T(11.6)), .rotateBy(x: 0, y: CGFloat.pi / 4, z: 0, duration: 0.12), .wait(duration: 0.12),
                                       .rotateBy(x: 0, y: CGFloat.pi / 4, z: 0, duration: 0.12), .wait(duration: 0.12),
                                       .rotateBy(x: 0, y: -CGFloat.pi / 2, z: 0, duration: 0.2)])
         actors.append(dialTurn)
-        at(11.62) { [weak self] in self?.play(.knob, 0.8) }
-        at(11.86) { [weak self] in self?.play(.knob, 0.8) }
-        at(12.1) { [weak self] in self?.play(.knob, 0.6) }
+        at(T(11.62)) { [weak self] in self?.play(.knob, 0.8) }
+        at(T(11.86)) { [weak self] in self?.play(.knob, 0.8) }
+        at(T(12.1)) { [weak self] in self?.play(.knob, 0.6) }
         // 7. lower face: buttons, drawer tab, slot, strap
         shotAt(12.2, yaw: 0.2, target: SCNVector3(0, y - 1.0, 0.3), dist: 6.4, dur: 0.8)
         pop(m.node("album"), at: 12.5, dur: 0.2, land: .pop)
         pop(m.node("pill"), at: 12.7, dur: 0.2, land: .pop)
-        at(12.95) { [weak self] in self?.play(.toggle, 0.8) }
+        at(T(12.95)) { [weak self] in self?.play(.toggle, 0.8) }
         pop(m.node("tab"), at: 13.1, dur: 0.18, land: .pop)
         enter(m.node("slot"), from: SCNVector3(0, -5, 1), rot: SCNVector3(0.8, 0, 0), at: 13.3, dur: 0.34, land: .snap)
         pop(m.node("lug"), at: 13.8, dur: 0.16, land: .pop)
-        at(13.85) { [weak self] in self?.play(.whoosh, 0.6) }
+        at(T(13.85)) { [weak self] in self?.play(.whoosh, 0.6) }
         for (i, b) in m.beads.enumerated() {
             b.scale = SCNVector3(0.001, 0.001, 0.001)
             let a = Cue(b)
-            a.pending = .sequence([.wait(duration: 13.9 + Double(i / 2) * 0.004), .scale(to: 1, duration: 0.12).eased(.easeOut)])
+            a.pending = .sequence([.wait(duration: T(13.9) + Double(i / 2) * 0.004), .scale(to: 1, duration: 0.12).eased(.easeOut)])
             actors.append(a)
         }
         // 8. a full turn while the paint sweeps over it, then sparkle
-        at(14.4) { [weak self] in
+        at(T(14.4)) { [weak self] in
             guard let self else { return }
-            self.shot(yaw: 0, target: SCNVector3(0, y - 0.15, 0), dist: wide, dur: 0.9)
-            self.cam3d.root.runAction(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 2.0).eased(.easeInEaseOut), forKey: "turn")
+            self.shot(yaw: 0, target: SCNVector3(0, y - 0.15, 0), dist: wide, dur: 0.75)
+            self.cam3d.root.runAction(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 1.6).eased(.easeInEaseOut), forKey: "turn")
             self.play(.whoosh, 0.7)
         }
-        at(14.9) { [weak self] in self?.play(.paint) }
+        at(T(14.9)) { [weak self] in self?.play(.paint) }
         let sw = Cue(m.root)
-        sw.pending = .sequence([.wait(duration: 14.9), m.sweepAction(duration: 1.2)])
+        sw.pending = .sequence([.wait(duration: T(14.9)), m.sweepAction(duration: 0.95)])
         actors.append(sw)
-        at(16.1) { [weak self] in
+        at(T(16.1)) { [weak self] in
             guard let self else { return }
             self.play(.sparkle)
             Studio3D.sparkles(on: self.cam3d.root, count: Studio3D.lite ? 200 : 520)
@@ -713,10 +674,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
             .customScale(to: targetScale, duration: dur),
         ])
         let a = Cue(n)
-        a.pending = .sequence([.wait(duration: t), .unhide(), fly, squash(targetScale)])
+        a.pending = .sequence([.wait(duration: T(t)), .unhide(), fly, squash(targetScale)])
         actors.append(a)
-        at(t) { [weak self] in self?.play(.whoosh, 0.35) }
-        landing(n, at: t + dur, land, sparkle: land == .snap)
+        landing(n, at: T(t) + dur, land, sparkle: land == .snap)
     }
 
     private func pop(_ n: SCNNode, at t: Double, dur: Double, land: Feel?) {
@@ -724,10 +684,10 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         n.scale = SCNVector3(0.001, 0.001, 0.001)
         n.isHidden = true
         let a = Cue(n)
-        a.pending = .sequence([.wait(duration: t), .unhide(), .customScale(to: SCNVector3(s.x * 1.2, s.y * 1.2, s.z * 1.2), duration: dur * 0.7).eased(.easeOut),
+        a.pending = .sequence([.wait(duration: T(t)), .unhide(), .customScale(to: SCNVector3(s.x * 1.2, s.y * 1.2, s.z * 1.2), duration: dur * 0.7).eased(.easeOut),
                                .customScale(to: s, duration: dur * 0.5).eased(.easeInEaseOut)])
         actors.append(a)
-        landing(n, at: t + dur * 0.7, land, sparkle: false)
+        landing(n, at: T(t) + dur * 0.7, land, sparkle: false)
     }
 
     private func landing(_ n: SCNNode, at t: Double, _ land: Feel?, sparkle: Bool) {

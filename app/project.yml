@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: 3ATUP5SK5M
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "7"
+    CURRENT_PROJECT_VERSION: "8"
     VERSIONING_SYSTEM: apple-generic
     IPHONEOS_DEPLOYMENT_TARGET: "18.0"
     TARGETED_DEVICE_FAMILY: "1"
@@ -43,7 +43,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: "Lahza uses the camera to take photos and videos."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Lahza records sound only while you record video."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lahza saves the photos and videos you take to your library. It never reads your photos."
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Lahza adds where you took a photo to the photo itself, only when you allow it. It never leaves your phone."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIStatusBarHidden: YES

@@ -22,7 +22,7 @@ jobs:
   screens:
     if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 80
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +88,8 @@ jobs:
             shoot toast "$lang" toast 3 --onboarded
             shoot night "$lang" none 8 --onboarded -theme night
             shoot album "$lang" roll 20 --onboarded
+            shoot decorate "$lang" decorate 24 --onboarded --demo-stickers
+            shoot front "$lang" front 8 --onboarded
             shoot welcome "$lang" none 7 --no-onboard --skip-intro
           done
           ls out/shots
@@ -99,13 +101,20 @@ jobs:
           set +e
           BID=com.irqus.lahza
           mkdir -p out/intro
+          # 1: demo run (for the video). 2: a normal first launch (no demo, no test mode): it must show no
+          # system alert during the intro, and the Camera prompt only once the camera opens after it.
+          xcrun simctl privacy "$UDID" reset all "$BID" 2>/dev/null || true
           for k in 1 2; do
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null; sleep 2
             xcrun simctl io "$UDID" recordVideo --codec=h264 --force out/intro/intro_raw_$k.mp4 > /tmp/rec_$k.log 2>&1 &
             RP=$!
             sleep 3
-            xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
-            sleep 36
+            if [ $k = 1 ]; then
+              xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
+            else
+              xcrun simctl launch "$UDID" "$BID" --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
+            fi
+            sleep 33
             kill -INT $RP; wait $RP
             C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
             cp "$C/Documents/intro_events.json" out/intro/intro_events_$k.json 2>/dev/null || echo "no events log $k"
@@ -131,7 +140,7 @@ jobs:
       - name: Other sizes (SE, Pro Max)
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: |
           set +e
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
@@ -167,6 +176,8 @@ jobs:
             sz rec en rec 11 -look tigris_night
             sz customize en customize 10 -theme mint
             sz settings en settings 9
+            sz decorate en decorate 24 --demo-stickers
+            sz front en front 9
             xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap \
               test-without-building > /tmp/test_$tag.log 2>&1; echo "$tag layout exit $?" | tee -a out/sizes/layout.txt
