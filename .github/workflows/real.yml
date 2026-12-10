@@ -21,6 +21,7 @@ jobs:
           sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 > /dev/null || true
       - name: Render
         run: |
+          set -o pipefail
           mkdir -p out
           ./blender-4.2.5-linux-x64/blender -b -P real/real.py -- ${{ matrix.theme }} ${{ matrix.shot }} $PWD/out/${{ matrix.theme }}_${{ matrix.shot }}.png ${{ matrix.shot == 'macro' && '224' || '192' }} 1440 1920 2>&1 | grep -v "^Fra:" | tail -40
           ls -la out

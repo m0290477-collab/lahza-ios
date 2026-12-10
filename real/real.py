@@ -85,6 +85,7 @@ M = {
     "buttons": mat("buttons", hexc(T["buttons"]), rough=0.3, coat=0.4),
     "trim": mat("trim", hexc(T["trim"]), rough=0.4, bump=(1100, 0.06)),
     "shutter": mat("shutter", hexc(T["shutter"]), rough=0.22, coat=0.8),
+    "dial": mat("dial", hexc(T["dial"]), rough=0.3, coat=0.5, bump=(1500, 0.05)),
     "chrome": mat("chrome", (0.86, 0.86, 0.88, 1), rough=0.12, metal=1.0),
     "steel": mat("steel", (0.6, 0.6, 0.62, 1), rough=0.3, metal=1.0),
     "black": mat("black", (0.012, 0.012, 0.014, 1), rough=0.45),
