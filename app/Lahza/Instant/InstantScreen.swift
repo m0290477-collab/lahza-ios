@@ -201,6 +201,15 @@ struct InstantCamera: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Clay.backdrop
+            // the body's outline for UI tests (centring / portrait lock); draws nothing and sits under every
+            // control so it never covers one
+            Color.clear
+                .frame(width: lay.body.width, height: lay.body.height)
+                .position(x: lay.body.midX, y: lay.body.midY)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel("camera body")
+                .accessibilityIdentifier("camera.body")
             BackdropGlow(lay: lay)
             FlashBlock(lay: lay)
             CameraShell(lay: lay)
@@ -223,14 +232,6 @@ struct InstantCamera: View {
                 .frame(width: lay.handle.width, height: lay.handle.height)
                 .position(x: lay.handle.midX, y: lay.handle.midY)
             PrintStage(lay: lay)
-            // the body's outline for UI tests (centring / portrait lock); draws nothing
-            Color.clear
-                .frame(width: lay.body.width, height: lay.body.height)
-                .position(x: lay.body.midX, y: lay.body.midY)
-                .allowsHitTesting(false)
-                .accessibilityElement()
-                .accessibilityLabel("camera body")
-                .accessibilityIdentifier("camera.body")
         }
         .frame(width: lay.size.width, height: lay.size.height)
         .environment(\.layoutDirection, .leftToRight)
@@ -322,10 +323,12 @@ struct BackdropGlow: View {
 /// Body: cream rim (the shell's thickness, seen on the left and bottom), glossy faceplate, deep shadow,
 /// and the recess the viewfinder sits in.
 struct CameraShell: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let lay: BodyLayout
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         let b = lay.body, u = lay.u, r = lay.corner, tr = lay.trim
         let shell = RoundedRectangle(cornerRadius: r + tr, style: .continuous)
         let face = RoundedRectangle(cornerRadius: r, style: .continuous)
@@ -383,12 +386,14 @@ struct CameraShell: View {
 
 /// Flash: a tall chunky block standing up from the top edge. Tap for off / auto / on.
 struct FlashBlock: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         let u = lay.u, f = lay.flash
         let on = engine.flash != .off
         let blockShape = RoundedRectangle(cornerRadius: f.width * 0.2, style: .continuous)
@@ -507,6 +512,8 @@ struct RecLamp: View {
 /// Big shutter: a raised glossy cream push button in a recess moulded into the body.
 /// Press: it sinks with real travel; in video mode a small red dot marks it, glowing while recording.
 struct ShutterButton: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
@@ -514,7 +521,7 @@ struct ShutterButton: View {
     @State private var recPulse = false
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         let down = model.shutterDown
         let video = engine.mode == .video
         let cap: CGFloat = d * 0.66
@@ -575,13 +582,15 @@ struct ShutterButton: View {
 
 /// Round button (left of the face): a little stack of prints, opens the album.
 struct AlbumButton: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var roll: RollStore
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         Button {
             model.feel.play(.printSlide)
             model.showRoll = true
@@ -639,11 +648,13 @@ struct MiniPrint: View {
 /// Pill switch (right of the face): back camera <-> selfie. The track carries the "switch camera" arrows,
 /// the sliding knob shows which camera is live (camera = back, person = selfie).
 struct SelfieSwitch: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let size: CGSize
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         let on = model.isFront
         let h = size.height
         Button { model.flipCamera() } label: {
@@ -684,12 +695,14 @@ struct SelfieSwitch: View {
 
 /// Look dial: a big knurled cream dial with weather-style marks; turn it (or tap a side) for the next look.
 struct LookDial: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let d: CGFloat
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         ZStack {
             // the dial's side (its thickness) and its shadow on the body
             Circle().fill(Clay.shadow.opacity(0.35)).frame(width: d, height: d).offset(x: 3 * u, y: 7 * u).blur(radius: 4 * u)
@@ -806,11 +819,13 @@ struct Triangle: Shape {
 
 /// The print slot: a wide glossy lip around a dark opening. Tap it to open the album.
 struct PrintSlot: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         GeometryReader { g in
             let h = g.size.height, w = g.size.width
             ZStack {
@@ -835,11 +850,13 @@ struct PrintSlot: View {
 /// The pro drawer's pull tab: a wide cream tab with a grip and a "PRO" label, right above the print slot,
 /// so it can't be mistaken for the round album button. Drag up or tap to open, down or tap to close.
 struct DrawerHandle: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let u: CGFloat
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         GeometryReader { g in
             let h = g.size.height
             ZStack {

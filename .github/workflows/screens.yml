@@ -87,8 +87,8 @@ jobs:
             shoot stats "$lang" stats 8 --onboarded
             shoot toast "$lang" toast 3 --onboarded
             shoot night "$lang" none 8 --onboarded -theme night
-            shoot album "$lang" roll 20 --onboarded
-            shoot decorate "$lang" decorate 24 --onboarded --demo-stickers
+            shoot album "$lang" roll 30 --onboarded
+            shoot decorate "$lang" decorate 34 --onboarded --demo-stickers
             shoot front "$lang" front 8 --onboarded
             shoot welcome "$lang" none 7 --no-onboard --skip-intro
           done
@@ -112,7 +112,7 @@ jobs:
             if [ $k = 1 ]; then
               xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
             else
-              xcrun simctl launch "$UDID" "$BID" --reset --no-onboard --intro-demo -AppleLanguages "(en)" -AppleLocale en_US
+              xcrun simctl launch "$UDID" "$BID" --reset --no-onboard --intro-log -AppleLanguages "(en)" -AppleLocale en_US
             fi
             sleep 33
             kill -INT $RP; wait $RP
@@ -176,7 +176,7 @@ jobs:
             sz rec en rec 11 -look tigris_night
             sz customize en customize 10 -theme mint
             sz settings en settings 9
-            sz decorate en decorate 24 --demo-stickers
+            sz decorate en decorate 30 --demo-stickers
             sz front en front 9
             xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap \

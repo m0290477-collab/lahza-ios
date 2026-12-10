@@ -384,8 +384,11 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         guard assemblyDone, phase == .build else { return }
         phase = .choose
         chooseLeft = 1
-        DispatchQueue.main.async { withAnimation(.linear(duration: Self.chooseTime)) { self.chooseLeft = 0 } }
-        after(Self.chooseTime) { [weak self] in self?.confirm() }
+        // UI tests pick a card and tap "This one" themselves (the test runner can stall the app for seconds)
+        if !(testing && !auto) {
+            DispatchQueue.main.async { withAnimation(.linear(duration: Self.chooseTime)) { self.chooseLeft = 0 } }
+            after(Self.chooseTime) { [weak self] in self?.confirm() }
+        }
         play(.chime, 0.7)
         log.append(["t": CACurrentMediaTime() - appearT, "event": "choose"])
         // the camera sways slowly while you pick
@@ -474,7 +477,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     }
 
     private func writeLog() {
-        guard LaunchArgs.has("--intro-demo") || LaunchArgs.uiTesting else { return }
+        guard LaunchArgs.has("--intro-demo") || LaunchArgs.has("--intro-log") || LaunchArgs.uiTesting else { return }
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let out: [String: Any] = ["appear_to_scene": sceneStart > 0 ? sceneStart - appearT : -1, "events": log]
         if let d = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted]) {

@@ -4,12 +4,14 @@ import UIKit
 
 /// The live viewfinder inside a thick glossy bezel shaped like an old TV tube, set into the body.
 struct ViewfinderWindow: View {
+    /// Observed so the part redraws the moment the colourway changes (intro pick, Customize).
+    @EnvironmentObject var themeStore: ThemeStore
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var engine: CameraEngine
 
     var body: some View {
-        let t = ThemeStore.shared.theme
+        let t = themeStore.theme
         let u = lay.u
         let video = engine.mode == .video
         let inner = lay.interiorFor(video: video)
