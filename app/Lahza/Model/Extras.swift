@@ -226,8 +226,7 @@ enum LookSwatch {
         let s = min(1, maxPixel / max(ci.extent.width, ci.extent.height))
         let small = ci.transformed(by: CGAffineTransform(scaleX: s, y: s))
         let out = LookLibrary.shared.apply(small, lookID: id)
-        let ctx = CIContext(options: [.cacheIntermediates: false])
-        guard let cg = ctx.createCGImage(out, from: small.extent) else { return nil }
+        guard let cg = SharedCI.context.createCGImage(out, from: small.extent) else { return nil }
         return UIImage(cgImage: cg)
     }
 }

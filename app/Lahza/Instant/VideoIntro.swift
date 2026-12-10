@@ -48,6 +48,7 @@ final class VideoIntroDirector: ObservableObject {
     private var chosen: CameraTheme
     private var onDone: ((CameraTheme) -> Void)?
     private var observers: [Any] = []
+    private var endObserver: NSObjectProtocol?
     private var statusObs: NSKeyValueObservation?
     private var appearT: CFTimeInterval = 0
     private var startT: CFTimeInterval = 0
@@ -109,7 +110,7 @@ final class VideoIntroDirector: ObservableObject {
                 observers.append(o)
             }
         }
-        NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             self?.videoEnded()
         }
         // preload: play only once the item is ready and prerolled
@@ -152,6 +153,8 @@ final class VideoIntroDirector: ObservableObject {
         Feedback.shared.wake()
         withAnimation(.easeInOut(duration: 0.4)) { phase = .choose }
         Feedback.shared.play(.chime, intensity: 0.6)
+        // heat/memory: the picker does not show the video, so free the decoder once the cross-fade is done
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.releasePlayer() }
         if auto {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.choose("love") }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in self?.confirm() }
@@ -190,12 +193,19 @@ final class VideoIntroDirector: ObservableObject {
     }
 
     func teardown() {
+        pacer?.stop()
+        releasePlayer()
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    /// Stops playback and drops the item (and its decoder/buffers). Safe to call more than once.
+    private func releasePlayer() {
         player.pause()
         for o in observers { player.removeTimeObserver(o) }
         observers.removeAll()
         statusObs = nil
-        pacer?.stop()
-        NotificationCenter.default.removeObserver(self)
+        if let e = endObserver { NotificationCenter.default.removeObserver(e); endObserver = nil }
+        player.replaceCurrentItem(with: nil)
     }
 
     private func writeLog() {

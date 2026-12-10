@@ -39,7 +39,7 @@ final class FrameProcessor {
 
     init() {
         context = SharedCI.context
-        stillContext = CIContext(options: [.cacheIntermediates: false])
+        stillContext = SharedCI.context // one Metal-backed context for preview and stills (CIContext is thread-safe)
         filter = LookLibrary.shared.makeFilter(for: lookID)
     }
 
