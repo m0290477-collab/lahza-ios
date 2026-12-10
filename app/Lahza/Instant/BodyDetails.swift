@@ -212,14 +212,14 @@ private struct CounterWindow: View {
                 }
             }
             // index tick
-            Triangle().fill(Clay.rec).frame(width: h * 0.16, height: h * 0.12).offset(y: -h * 0.42)
+            TickTriangle().fill(Clay.rec).frame(width: h * 0.16, height: h * 0.12).offset(y: -h * 0.42)
         }
         .frame(width: w, height: h)
         .environment(\.layoutDirection, .leftToRight)
     }
 }
 
-private struct Triangle: Shape {
+private struct TickTriangle: Shape {
     func path(in r: CGRect) -> Path {
         Path { p in p.move(to: CGPoint(x: r.minX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.closeSubpath() }
     }
