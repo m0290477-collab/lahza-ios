@@ -135,6 +135,10 @@ final class AppModel: ObservableObject {
         engine.onLookFromControl = { [weak self] i in self?.selectLook(i, animated: true, sound: false) }
         // build 19: an occasion camera brings its own look
         NotificationCenter.default.addObserver(forName: ThemeStore.occasionLook, object: nil, queue: .main) { [weak self] n in
+            if let tag = n.object as? String, tag.hasPrefix("leave:") {
+                if self?.look.id == String(tag.dropFirst(6)) { self?.selectLook(id: "natural", animated: true, sound: false) }
+                return
+            }
             guard let id = n.object as? String, LookLibrary.shared.looks.contains(where: { $0.id == id }) else { return }
             self?.selectLook(id: id, animated: true, sound: false)
         }

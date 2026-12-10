@@ -79,6 +79,9 @@ struct RootView: View {
     private func applyScene() {
         if let look = LaunchArgs.value("-look") {
             model.selectLook(LookLibrary.shared.index(of: look), animated: false, sound: false)
+        } else if LaunchArgs.value("-theme") != nil, let own = ThemeStore.shared.theme.mood?.occasionLook {
+            // build 21: a camera set by launch argument (screenshots) shows its own look like a picked one
+            model.selectLook(id: own, animated: false, sound: false)
         }
         if let f = LaunchArgs.value("-flash") {
             model.engine.flash = f == "on" ? .on : (f == "auto" ? .auto : .off)

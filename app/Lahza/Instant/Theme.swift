@@ -201,6 +201,9 @@ final class ThemeStore: ObservableObject {
             // build 19: switching to an occasion camera also picks its own photo look
             if let look = theme.mood?.occasionLook, before != theme.mood {
                 NotificationCenter.default.post(name: ThemeStore.occasionLook, object: look)
+            } else if theme.mood?.occasionLook == nil, let old = before?.occasionLook {
+                // build 21: leaving an occasion camera drops its look (only if it is still on that look)
+                NotificationCenter.default.post(name: ThemeStore.occasionLook, object: "leave:" + old)
             }
         }
     }
