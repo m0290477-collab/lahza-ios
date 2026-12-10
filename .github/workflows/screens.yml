@@ -22,7 +22,7 @@ jobs:
   screens:
     if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 170
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
         with:
@@ -153,6 +153,13 @@ jobs:
               print(k, "pacing", pc)
           PYX
           ls -la out/intro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lahza-shots
+          path: out/shots
+          retention-days: 1
       - name: UI tests
         if: inputs.tests != 'no'
         continue-on-error: true
@@ -229,6 +236,13 @@ jobs:
             xcrun simctl shutdown "$U"
           done
           cat out/sizes/layout.txt; ls out/sizes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lahza-sizes
+          path: out/sizes
+          retention-days: 1
       - name: QA sweep (every control, SE + Pro Max, English + Arabic)
         if: always() && steps.build.outcome == 'success' && inputs.tests != 'no'
         continue-on-error: true
