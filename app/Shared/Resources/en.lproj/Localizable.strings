@@ -154,12 +154,16 @@
 "look.custom.note" = "Imported from your .cube file.";
 "look.desert_gold" = "Desert Gold";
 "look.desert_gold.note" = "Sun-baked gold, soft lifted shadows.";
+"look.eid_morning" = "Eid Morning";
+"look.eid_morning.note" = "Fresh morning light, clean whites, gentle greens.";
 "look.fireside" = "Fireside";
 "look.fireside.note" = "Candle-warm skin, deep pine greens, berry reds.";
 "look.frosting" = "Frosting";
 "look.frosting.note" = "Bright, soft pastel colour with creamy highlights.";
 "look.lantern_glow" = "Lantern Glow";
 "look.lantern_glow.note" = "Gold lantern light over deep night blues.";
+"look.midnight_spark" = "Midnight Spark";
+"look.midnight_spark.note" = "Deep blue night with golden sparkle in the lights.";
 "look.natural" = "Natural";
 "look.natural.note" = "True colour, gentle film curve.";
 "look.palm_grove" = "Palm Grove";
@@ -172,6 +176,8 @@
 "look.souq_brass.note" = "Coppersmith amber, rich contrast.";
 "look.tigris_night" = "Tigris Night";
 "look.tigris_night.note" = "Deep river blues that keep the city lights warm.";
+"look.veil" = "Veil";
+"look.veil.note" = "Soft, airy and bright with warm, glowing skin.";
 "looks.title" = "Film looks";
 "macro" = "MACRO";
 "mode.auto" = "Auto";
@@ -282,6 +288,7 @@
 "theme.christmas" = "Christmas";
 "theme.coral" = "Coral";
 "theme.custom" = "Your colours";
+"theme.eid" = "Eid";
 "theme.energy" = "Energy";
 "theme.funny" = "Funny";
 "theme.halloween" = "Halloween";
@@ -291,6 +298,7 @@
 "theme.luxury" = "Luxury";
 "theme.mint" = "Mint";
 "theme.mystery" = "Mystery";
+"theme.newyear" = "New Year";
 "theme.night" = "Night";
 "theme.nostalgia" = "Nostalgia";
 "theme.olive" = "Olive";
@@ -301,4 +309,5 @@
 "theme.sad" = "Rainy";
 "theme.sunny" = "Sunny";
 "theme.tan" = "Tan Brown";
+"theme.wedding" = "Wedding";
 "timer.off" = "OFF";

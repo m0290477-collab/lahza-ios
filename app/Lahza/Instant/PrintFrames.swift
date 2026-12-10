@@ -277,6 +277,41 @@ enum PrintFrameArt {
                 c.setLineWidth(w * 0.006)
                 c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
             }
+        case "eid":
+            // gold crescents and dots on mint paper
+            for _ in 0..<16 {
+                let R = w * rnd(0.014, 0.026)
+                c.setFillColor(acc.withAlphaComponent(rnd(0.35, 0.6)).cgColor)
+                c.addPath(Crescent().path(in: CGRect(x: rnd(0, w) - R, y: rnd(0, h) - R, width: R * 2, height: R * 2)).cgPath); c.fillPath()
+            }
+            for _ in 0..<40 {
+                let d = w * rnd(0.004, 0.008)
+                c.setFillColor(acc.withAlphaComponent(rnd(0.25, 0.45)).cgColor)
+                c.fillEllipse(in: CGRect(x: rnd(0, w), y: rnd(0, h), width: d, height: d))
+            }
+        case "wedding":
+            // blossoms and seed pearls on ivory paper
+            c.setLineWidth(max(0.8, w * 0.002))
+            for _ in 0..<18 {
+                let R = w * rnd(0.016, 0.028)
+                c.setStrokeColor(acc.withAlphaComponent(rnd(0.35, 0.55)).cgColor)
+                c.addPath(Blossom().path(in: CGRect(x: rnd(0, w) - R, y: rnd(0, h) - R, width: R * 2, height: R * 2)).cgPath); c.strokePath()
+            }
+            for _ in 0..<30 {
+                let d = w * rnd(0.006, 0.01)
+                c.setFillColor(UIColor.white.cgColor)
+                c.fillEllipse(in: CGRect(x: rnd(0, w), y: rnd(0, h), width: d, height: d))
+            }
+        case "newyear":
+            // gold and silver confetti on midnight paper
+            let cols: [UIColor] = [UIColor(red: 0.95, green: 0.76, blue: 0.31, alpha: 1), UIColor(red: 0.85, green: 0.86, blue: 0.9, alpha: 1)]
+            c.setLineCap(.round)
+            for i in 0..<90 {
+                let x = rnd(0, w), y = rnd(0, h), a = rnd(0, .pi), l = w * rnd(0.01, 0.018)
+                c.setStrokeColor(cols[i % 2].withAlphaComponent(rnd(0.45, 0.8)).cgColor)
+                c.setLineWidth(w * 0.005)
+                c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
+            }
         case "halloween":
             // bats and a cobweb corner on pumpkin paper
             c.setStrokeColor(UIColor(red: 0.11, green: 0.08, blue: 0.13, alpha: 0.35).cgColor)

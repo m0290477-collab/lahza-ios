@@ -32,7 +32,7 @@ enum BoardArt {
     /// Dark boards get the light print shadows tuned down and the pins brightened (used by the view).
     static func isDark(_ t: CameraTheme) -> Bool {
         switch kind(for: t) {
-        case "love", "chill", "sad", "funny", "nostalgia", "classic", "birthday": return false
+        case "love", "chill", "sad", "funny", "nostalgia", "classic", "birthday", "eid", "wedding": return false
         default: return true
         }
     }
@@ -328,6 +328,84 @@ enum BoardArt {
                 c.fillEllipse(in: CGRect(x: x - d * 0.28, y: y - d * 0.45, width: d * 0.22, height: d * 0.3))
                 c.setStrokeColor(UIColor.white.withAlphaComponent(0.8).cgColor); c.setLineWidth(0.7)
                 c.move(to: CGPoint(x: x, y: y + d * 0.6)); c.addQuadCurve(to: CGPoint(x: x + 4, y: y + d * 2.2), control: CGPoint(x: x - 8, y: y + d * 1.4)); c.strokePath()
+            }
+        case "eid":
+            // morning-mint wall, a gold garland of stars and crescents across the top, a faint star lattice
+            fillGradient(c, size, hexRGB(0xE9F7EF), hexRGB(0xBFE2D0))
+            grain(c, size, &rng, count: 9000, light: false, alpha: 0.015...0.04)
+            c.setStrokeColor(UIColor(red: 0.75, green: 0.6, blue: 0.25, alpha: 0.12).cgColor)
+            c.setLineWidth(0.8)
+            var yy: CGFloat = 150
+            var row = 0
+            while yy < h {
+                var xx: CGFloat = row % 2 == 0 ? 40 : 90
+                while xx < w {
+                    c.addPath(EightStar().path(in: CGRect(x: xx - 14, y: yy - 14, width: 28, height: 28)).cgPath)
+                    xx += 100
+                }
+                yy += 90; row += 1
+            }
+            c.strokePath()
+            let gold = UIColor(red: 0.85, green: 0.66, blue: 0.25, alpha: 1)
+            c.setStrokeColor(gold.withAlphaComponent(0.8).cgColor); c.setLineWidth(1)
+            c.move(to: CGPoint(x: 0, y: 26)); c.addQuadCurve(to: CGPoint(x: w, y: 26), control: CGPoint(x: w / 2, y: 70)); c.strokePath()
+            for k in 0..<9 {
+                let t = (CGFloat(k) + 0.5) / 9
+                let x = w * t, y = (1 - t) * (1 - t) * 26 + 2 * (1 - t) * t * 70 + t * t * 26
+                let drop: CGFloat = k % 2 == 0 ? 30 : 18
+                c.setStrokeColor(gold.withAlphaComponent(0.7).cgColor); c.setLineWidth(0.7)
+                c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x, y: y + drop)); c.strokePath()
+                radial(c, center: CGPoint(x: x, y: y + drop + 8), radius: 26, color: UIColor(red: 1, green: 0.85, blue: 0.45, alpha: 1), alpha: 0.35)
+                c.setFillColor(gold.cgColor)
+                let rect = CGRect(x: x - 9, y: y + drop, width: 18, height: 18)
+                c.addPath((k % 2 == 0 ? EightStar().path(in: rect) : Crescent().path(in: rect)).cgPath); c.fillPath()
+            }
+        case "wedding":
+            // ivory-to-blush linen, a string of warm fairy lights across the top, faint blossoms
+            fillGradient(c, size, hexRGB(0xFBF4EF), hexRGB(0xEED6CE))
+            c.setLineWidth(0.5)
+            var ly: CGFloat = 0
+            while ly < h { c.setStrokeColor(UIColor.white.withAlphaComponent(r(0.06, 0.18)).cgColor); c.move(to: CGPoint(x: 0, y: ly)); c.addLine(to: CGPoint(x: w, y: ly + r(-0.5, 0.5))); c.strokePath(); ly += r(1.6, 2.4) }
+            c.setLineWidth(0.8)
+            for _ in 0..<18 {
+                let R = r(10, 18)
+                c.setStrokeColor(UIColor(red: 0.8, green: 0.62, blue: 0.45, alpha: r(0.12, 0.22)).cgColor)
+                c.addPath(Blossom().path(in: CGRect(x: r(0, w) - R, y: r(120, h) - R, width: R * 2, height: R * 2)).cgPath); c.strokePath()
+            }
+            c.setStrokeColor(UIColor(red: 0.55, green: 0.45, blue: 0.38, alpha: 0.5).cgColor); c.setLineWidth(0.8)
+            c.move(to: CGPoint(x: -10, y: 30)); c.addQuadCurve(to: CGPoint(x: w + 10, y: 30), control: CGPoint(x: w / 2, y: 84)); c.strokePath()
+            for k in 0..<11 {
+                let t = (CGFloat(k) + 0.5) / 11
+                let x = -10 + (w + 20) * t, y = (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * 84 + t * t * 30
+                radial(c, center: CGPoint(x: x, y: y + 4), radius: 30, color: UIColor(red: 1, green: 0.82, blue: 0.5, alpha: 1), alpha: 0.4)
+                c.setFillColor(UIColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).cgColor)
+                c.fillEllipse(in: CGRect(x: x - 3, y: y, width: 6, height: 8))
+            }
+        case "newyear":
+            // midnight sky, gold and silver fireworks with soft glows, falling confetti
+            fillGradient(c, size, hexRGB(0x182040), hexRGB(0x05070F))
+            grain(c, size, &rng, count: 12000, light: true, alpha: 0.0...0.035, dot: 0.8)
+            let gold = UIColor(red: 0.98, green: 0.8, blue: 0.38, alpha: 1), silver = UIColor(red: 0.82, green: 0.86, blue: 0.96, alpha: 1)
+            let bursts: [(CGFloat, CGFloat, CGFloat)] = [(0.2, 0.12, 70), (0.72, 0.08, 56), (0.86, 0.3, 44), (0.12, 0.42, 40)]
+            for (i, b) in bursts.enumerated() {
+                let col = i % 2 == 0 ? gold : silver
+                let cx = w * b.0, cy = h * b.1
+                radial(c, center: CGPoint(x: cx, y: cy), radius: b.2 * 1.6, color: col, alpha: 0.22)
+                c.setLineCap(.round)
+                for k in 0..<24 {
+                    let a = CGFloat(k) * .pi / 12 + r(-0.05, 0.05)
+                    let l = b.2 * r(0.8, 1.05)
+                    c.setStrokeColor(col.withAlphaComponent(r(0.45, 0.85)).cgColor); c.setLineWidth(r(0.8, 1.6))
+                    c.move(to: CGPoint(x: cx + cos(a) * l * 0.25, y: cy + sin(a) * l * 0.25))
+                    c.addLine(to: CGPoint(x: cx + cos(a) * l, y: cy + sin(a) * l)); c.strokePath()
+                    c.setFillColor(col.cgColor)
+                    c.fillEllipse(in: CGRect(x: cx + cos(a) * l * 1.1 - 1, y: cy + sin(a) * l * 1.1 - 1, width: 2, height: 2))
+                }
+            }
+            for i in 0..<120 {
+                let x = r(0, w), y = r(0, h), a = r(0, .pi), l = r(3, 6)
+                c.setStrokeColor((i % 2 == 0 ? gold : silver).withAlphaComponent(r(0.2, 0.55)).cgColor); c.setLineWidth(1.4)
+                c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); c.strokePath()
             }
         case "halloween":
             // dusk-purple boards, orange fog rising, cobweb corner

@@ -33,6 +33,10 @@ final class LookLibrary {
         // build 20
         Look(id: "lantern_glow", code: "11"),
         Look(id: "frosting", code: "12"),
+        // build 21
+        Look(id: "eid_morning", code: "13"),
+        Look(id: "veil", code: "14"),
+        Look(id: "midnight_spark", code: "15"),
     ]
 
     private var cache: [String: Data] = [:]
