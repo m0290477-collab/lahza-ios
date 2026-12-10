@@ -169,6 +169,14 @@ jobs:
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
           ls out/test_shots | head -40
           rm -rf out/tests.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lahza-tests
+          path: |
+            out/test_summary.txt
+            out/test_exit.txt
+          retention-days: 1
       - name: Other sizes (SE, Pro Max)
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
