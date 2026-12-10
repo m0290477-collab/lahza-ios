@@ -70,6 +70,9 @@ struct RootView: View {
         if let look = LaunchArgs.value("-look") {
             model.selectLook(LookLibrary.shared.index(of: look), animated: false, sound: false)
         }
+        if let f = LaunchArgs.value("-flash") {
+            model.engine.flash = f == "on" ? .on : (f == "auto" ? .auto : .off)
+        }
         guard let scene = LaunchArgs.value("-scene") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             switch scene {

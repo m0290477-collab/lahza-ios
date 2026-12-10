@@ -44,6 +44,8 @@ S = {
  "deco.cat.words": ("Words", "كلمات"),
  "deco.delete": ("Remove sticker", "احذف الملصق"),
  "deco.hint": ("Tap a sticker to add it. Drag it anywhere, on the photo or the white frame. Pinch to resize, twist to turn.", "اضغط على ملصق لإضافته. اسحبه لأي مكان، على الصورة أو على الإطار الأبيض. قرّب أو بعّد بإصبعين لتكبيره، ولفّه لتدويره."),
+ "a11y.printsToday": ("Prints today", "صور اليوم"),
+ "a11y.timer": ("Self-timer", "المؤقّت الذاتي"),
  "export.frame": ("With frame", "مع الإطار"),
  "export.photo": ("Photo only", "الصورة فقط"),
  "cap.frame": ("Print frame", "إطار الصورة الفورية"),

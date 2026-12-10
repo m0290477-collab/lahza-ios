@@ -172,6 +172,23 @@ final class LahzaUITests: XCTestCase {
         shot("00_centred")
     }
 
+    /// Build 9: the print that comes out of the slot lifts fully into view (it was cut off by the screen bottom).
+    func testPrintVisible() {
+        launch(["--hold-print"])
+        let screen = app.windows.firstMatch.frame
+        tap("btn.shutter")
+        XCTAssertTrue(el("print.out").waitForExistence(timeout: 6), "print should come out")
+        sleep(3)
+        let f = el("print.out").frame
+        let a = XCTAttachment(string: "screen \(screen)\nprint \(f)")
+        a.name = "print_frame"
+        a.lifetime = .keepAlways
+        add(a)
+        shot("print_visible")
+        XCTAssertTrue(screen.insetBy(dx: -2, dy: -2).contains(f), "the whole print is on screen: \(f) in \(screen)")
+        XCTAssertGreaterThan(f.height, 150, "the print is shown big enough")
+    }
+
     /// Portrait lock (like the system Camera): turning the phone keeps the screen and the camera body as
     /// they are; only the icons turn. The shutter still works sideways.
     func testLandscape() {
@@ -403,7 +420,7 @@ final class LahzaUITests: XCTestCase {
     }
 
     /// First launch plays the 3D intro (no skip, no permission prompts): build, choose a colourway (it confirms
-    /// itself when its ring runs out), finale. About 25 s. The camera opens in the colourway picked.
+    /// itself when its ring runs out), finale. 20 s. The camera opens in the colourway picked.
     func testIntro() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         launch(onboarded: false)
@@ -413,7 +430,7 @@ final class LahzaUITests: XCTestCase {
         sleep(3)
         XCTAssertEqual(springboard.alerts.count, 0, "no system alert during the build")
         shot("15_intro_build")
-        // (in UI tests the choose step waits for the tap; the 25 s timing is measured from the app's own
+        // (in UI tests the choose step waits for the tap; the 20 s timing is measured from the app's own
         // intro log in the recording step, because the test runner stalls the app while it reads the screen)
         let confirm = el("intro.confirm")
         XCTAssertTrue(confirm.waitForExistence(timeout: 60), "choose your camera step")

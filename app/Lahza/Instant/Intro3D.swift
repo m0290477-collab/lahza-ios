@@ -6,13 +6,15 @@ import simd
 import SwiftUI
 import UIKit
 
-/// First-launch intro (25 s, no skip), real-time 3D:
-/// 1. "Building your camera" (12.5 s): parts arrive one at a time while the camera cuts to close-ups of each
-///    one (the engraved lens ring, the vents, the flash and its slider, the bezel, the shutter, the dial...),
-///    each with its own sound, haptic, sparkle and impact lines. A full turn and the paint sweep colour it.
-/// 2. "Choose your camera" (up to 6.5 s): a carousel of numbered colourways; the 3D camera repaints and
+/// First-launch intro (20 s, no skip), real-time 3D:
+/// 1. "Building your camera" (9.7 s): the WHOLE camera stays in view, centred at about 70 % of the screen width;
+///    parts fly in one at a time and snap onto the body where you can see them (gentle push-ins of at most
+///    1.3x that keep the whole part and its surroundings in frame), each with its own sound, haptic, sparkle
+///    and impact lines. A full turn and the paint sweep colour it.
+/// 2. "Choose your camera" (up to 4.8 s): a carousel of numbered colourways; the 3D camera repaints and
 ///    spins per card. "This one" confirms (it confirms itself when its ring runs out).
-/// 3. "Ready!" (5.5 s): the flash fires, the first print slides out and develops, the name appears.
+/// 3. "Ready!" (5.5 s incl. the fade, unchanged): the flash fires, the first print slides out and develops,
+///    the name appears.
 /// No system permission prompt is shown during the intro: Camera is asked when the camera opens after it,
 /// Photos at the first save and Location only if geotagging is turned on.
 struct IntroView: View {
@@ -69,13 +71,20 @@ struct IntroTitle: View {
             case .finale: return "intro.ready"
             }
         }()
+        // one title at a time on its own cream plate (build 8: the old and new titles crossed over the picture)
         Text(verbatim: L(key))
-            .font(Clay.font(30, .heavy))
+            .font(Clay.font(28, .heavy))
             .foregroundStyle(Clay.ink)
-            .shadow(color: Color.white.opacity(0.8), radius: 0, y: 1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .multilineTextAlignment(.center)
+            .padding(.horizontal, 20)
+            .frame(height: 50)
+            .background(Capsule().fill(Clay.creamLight.opacity(0.94)))
+            .padding(.horizontal, 24)
             .id(key)
-            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.92)).animation(.easeOut(duration: 0.3).delay(0.22)),
+                                    removal: .opacity.animation(.easeIn(duration: 0.18))))
             .opacity(director.titleShown ? 1 : 0)
             .animation(.spring(response: 0.45, dampingFraction: 0.75), value: key)
             .animation(.easeOut(duration: 0.5), value: director.titleShown)
@@ -283,9 +292,10 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
     private let objY: Float = 0.75
     private var actors: [Cue] = []
 
-    static let assemblyEnd = 12.6
+    /// Build 9.7 + choose 4.8 + finale 5.0 + fade 0.5 = 20 s.
+    static let assemblyEnd = 9.7
     /// "Choose your camera" confirms itself after this long (the user can tap sooner).
-    static let chooseTime = 6.5
+    static let chooseTime = 4.8
 
     /// Demo recording / UI tests: no system prompts, the carousel turns by itself.
     private var auto: Bool { LaunchArgs.has("--intro-demo") }
@@ -347,9 +357,9 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
 
     private func at(_ t: Double, _ f: @escaping () -> Void) { timeline.append((t, f)) }
 
-    /// The build is scripted on a 16.4 s sheet and played at this speed (12.5 s) so the whole intro,
-    /// build + choose + finale, runs about 25 s.
-    static let k: Double = 12.5 / 16.4
+    /// The build is scripted on a 16.4 s sheet and played at this speed (9.6 s) so the whole intro,
+    /// build + choose + finale, runs 20 s.
+    static let k: Double = 9.6 / 16.4
     private func T(_ t: Double) -> Double { t * Self.k }
 
     private func after(_ t: Double, _ f: @escaping () -> Void) {
@@ -400,8 +410,8 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         if auto || testing && LaunchArgs.has("--intro-auto") {
             // demo recording: three cards, ends on 04 Sunny (the camera screen must open yellow + teal)
             let ids = ["mint", "night", "sunny"]
-            for (k, id) in ids.enumerated() { after(1.0 + Double(k) * 1.4) { [weak self] in self?.choose(id) } }
-            after(5.6) { [weak self] in self?.confirm() }
+            for (k, id) in ids.enumerated() { after(0.7 + Double(k) * 1.1) { [weak self] in self?.choose(id) } }
+            after(4.4) { [weak self] in self?.confirm() }
         }
     }
 
@@ -509,7 +519,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         scene.rootNode.addChildNode(holder)
         // opening wide shot from the lens side, three-quarter view
         rig.eulerAngles = SCNVector3(-0.12, Float.pi + 0.6, 0)
-        camNode.position = SCNVector3(0, objY - 0.15, 17)
+        camNode.position = SCNVector3(0, objY + 0.1, 22)
         choreograph()
     }
 
@@ -522,6 +532,19 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let byW = halfW / (tan(14.0 * .pi / 180) * aspect)
         let byH = 3.05 / tan(14.0 * .pi / 180)
         return Float(min(18, max(10, max(byW, byH))))
+    }
+
+    /// The assembly shot: the whole body (and flash block) centred at about 70 % of the screen width,
+    /// never closer than that divided by 1.3 (`push` 1...1.3).
+    private func assemblyDistance(push: Float = 1) -> Float {
+        var size = view?.bounds.size ?? .zero
+        if size.width < 10 { size = UIScreen.main.bounds.size }
+        let aspect = max(0.3, Double(size.width / max(1, size.height)))
+        let t = tan(14.0 * .pi / 180)
+        let byW = (1.6 / 0.70) / (t * aspect)       // body half-width 1.6 → 70 % of the width
+        let byH = 3.3 / (t * 0.78)                  // flash top to slot: leave room for the title and the bar
+        let d = Float(min(26, max(12, max(byW, byH))))
+        return d / min(1.3, max(1, push))
     }
 
     /// Point the camera: turn the rig to `yaw` and move the lens so `target` (world) is centred at `dist`.
@@ -552,13 +575,16 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         let m = cam3d
         let y = objY
         let pi = Float.pi
-        let wide = fitDistance()
+        // every build shot keeps the whole camera in frame, centred (owner: the build-8 close-ups were too close)
+        let full = assemblyDistance()
+        let near = assemblyDistance(push: 1.25)
+        let mid = SCNVector3(0, y + 0.1, 0)
         // 0. wide, lens side
-        shotAt(0.0, yaw: pi + 0.5, target: SCNVector3(0, y - 0.15, 0), dist: wide * 1.05, dur: 1.4)
+        shotAt(0.0, yaw: pi + 0.5, target: mid, dist: full * 1.05, dur: 1.4)
         enter(m.node("shell"), from: SCNVector3(0, 7, 0), rot: SCNVector3(0, 0, 0.35), at: 0.3, dur: 0.45, land: .snap)
         enter(m.node("face"), from: SCNVector3(0, 0.4, -7), rot: SCNVector3(0.5, -0.3, 0), at: 1.0, dur: 0.4, land: .snap, scale: 1.25)
         // 1. lens close-up: barrel, the engraved ring spinning on, glass
-        shotAt(1.6, yaw: pi + 0.12, target: SCNVector3(0, y + 0.75, -0.6), dist: 4.4, dur: 0.9)
+        shotAt(1.6, yaw: pi + 0.25, target: SCNVector3(0, y + 0.25, 0), dist: near, dur: 0.9)
         let lens = m.node("lens")
         lens.isHidden = true
         at(T(2.0)) { lens.isHidden = false }
@@ -582,13 +608,13 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         }
         pop(m.node("vfFront"), at: 3.75, dur: 0.2, land: .pop)
         // 2. the vents on the side, one click each
-        shotAt(4.2, yaw: pi / 2, target: SCNVector3(1.1, y + 0.45, 0), dist: 3.8, dur: 0.8)
+        shotAt(4.2, yaw: pi / 2 + 0.45, target: mid, dist: full, dur: 0.8)
         let vents = m.node("vents")
         for k in 0..<5 {
             if let v = vents.childNode(withName: "vent\(k)", recursively: false) { pop(v, at: 4.8 + Double(k) * 0.13, dur: 0.14, land: .counterTick) }
         }
         // 3. the flash block rises, its slider clicks, it blinks
-        shotAt(5.6, yaw: pi / 2 - 0.55, target: SCNVector3(0.6, y + 2.15, 0), dist: 4.4, dur: 0.8)
+        shotAt(5.6, yaw: pi / 2 - 0.7, target: SCNVector3(0, y + 0.3, 0), dist: near, dur: 0.8)
         enter(m.node("flash"), from: SCNVector3(0, 5, 0), rot: SCNVector3(0, 0, -0.6), at: 6.0, dur: 0.4, land: .snap)
         let knob = m.flashSliderKnob
         let k0 = knob.position
@@ -600,12 +626,12 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         at(T(7.3)) { [weak self] in self?.play(.toggle, 0.7) }
         at(T(7.45)) { [weak self] in self?.blinkFlash() }
         // 4. turn to the back: bezel + glass
-        shotAt(7.7, yaw: 0.05, target: SCNVector3(0, y + 0.66, 0.3), dist: 6.2, dur: 0.9)
+        shotAt(7.7, yaw: 0.05, target: mid, dist: full, dur: 0.9)
         enter(m.node("bezel"), from: SCNVector3(-6, 1.5, 2), rot: SCNVector3(0, 3.6, 0.6), at: 8.1, dur: 0.42, land: .snap)
         pop(m.node("glass"), at: 8.65, dur: 0.26, land: .pop)
         at(T(8.9)) { [weak self] in self?.glowGlass() }
         // 5. shutter close-up: collar, dome, a press
-        shotAt(9.2, yaw: -0.25, target: SCNVector3(-0.04, y - 1.24, 0.3), dist: 3.6, dur: 0.8)
+        shotAt(9.2, yaw: -0.22, target: SCNVector3(0, y - 0.1, 0), dist: near, dur: 0.8)
         pop(m.node("shutterRecess"), at: 9.6, dur: 0.16, land: nil)
         enter(m.node("shutterCollar"), from: SCNVector3(4, -2, 2), rot: SCNVector3(Float.pi / 2, 0, 2.4), at: 9.7, dur: 0.34, land: .snap)
         enter(m.node("shutter"), from: SCNVector3(0, 0, 3), rot: SCNVector3(0, 0, 0), at: 10.1, dur: 0.3, land: .lensPop)
@@ -628,7 +654,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         at(T(11.86)) { [weak self] in self?.play(.knob, 0.8) }
         at(T(12.1)) { [weak self] in self?.play(.knob, 0.6) }
         // 7. lower face: buttons, drawer tab, slot, strap
-        shotAt(12.2, yaw: 0.2, target: SCNVector3(0, y - 1.0, 0.3), dist: 6.4, dur: 0.8)
+        shotAt(12.2, yaw: 0.2, target: mid, dist: full, dur: 0.8)
         pop(m.node("album"), at: 12.5, dur: 0.2, land: .pop)
         pop(m.node("pill"), at: 12.7, dur: 0.2, land: .pop)
         at(T(12.95)) { [weak self] in self?.play(.toggle, 0.8) }
@@ -645,7 +671,7 @@ final class IntroDirector: NSObject, ObservableObject, SCNSceneRendererDelegate 
         // 8. a full turn while the paint sweeps over it, then sparkle
         at(T(14.4)) { [weak self] in
             guard let self else { return }
-            self.shot(yaw: 0, target: SCNVector3(0, y - 0.15, 0), dist: wide, dur: 0.75)
+            self.shot(yaw: 0, target: mid, dist: full, dur: 0.75)
             self.cam3d.root.runAction(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 1.6).eased(.easeInEaseOut), forKey: "turn")
             self.play(.whoosh, 0.7)
         }

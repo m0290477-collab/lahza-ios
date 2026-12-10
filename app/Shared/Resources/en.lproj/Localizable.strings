@@ -16,6 +16,7 @@
 "a11y.off" = "Off";
 "a11y.on" = "On";
 "a11y.print" = "Print";
+"a11y.printsToday" = "Prints today";
 "a11y.recLamp" = "Recording";
 "a11y.record" = "Record";
 "a11y.roll" = "Album";
@@ -24,6 +25,7 @@
 "a11y.shutter" = "Shutter";
 "a11y.speed" = "Shutter speed dial";
 "a11y.stop" = "Stop recording";
+"a11y.timer" = "Self-timer";
 "a11y.turret" = "Lens";
 "ach.all" = "All";
 "ach.first" = "First print";

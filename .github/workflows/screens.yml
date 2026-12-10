@@ -92,6 +92,12 @@ jobs:
             shoot front "$lang" front 8 --onboarded
             shoot welcome "$lang" none 7 --no-onboard --skip-intro
           done
+          # build 9: the saved file itself (whole print + stickers on the frame) and its photo-only cut
+          shoot decorate_export en decorate 44 --onboarded --demo-stickers --demo-export
+          C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+          cp "$C/Documents/export_framed.jpg" out/shots/export_framed.jpg 2>/dev/null || echo "no export_framed"
+          cp "$C/Documents/export_photo.jpg" out/shots/export_photo.jpg 2>/dev/null || echo "no export_photo"
+          shoot hot en none 8 --onboarded --force-hot
           ls out/shots
       - name: Intro recording
         if: always() && steps.build.outcome == 'success'
@@ -114,12 +120,28 @@ jobs:
             else
               xcrun simctl launch "$UDID" "$BID" --reset --no-onboard --intro-log -AppleLanguages "(en)" -AppleLocale en_US
             fi
-            sleep 33
+            sleep 27
             kill -INT $RP; wait $RP
             C=$(xcrun simctl get_app_container "$UDID" "$BID" data)
             cp "$C/Documents/intro_events.json" out/intro/intro_events_$k.json 2>/dev/null || echo "no events log $k"
             tail -3 /tmp/rec_$k.log
           done
+          # build 9: the intro must run 20 s (scene start -> finished, from the app's own log), +-1.2 s
+          python3 - <<'PYX' | tee out/intro/duration.txt
+          import json
+          for k in (1, 2):
+              try:
+                  d = json.load(open(f"out/intro/intro_events_{k}.json"))
+              except Exception as e:
+                  print(k, "no log", e); continue
+              ev = d.get("events", [])
+              st = next((e["t"] for e in ev if e.get("event") == "scene_start"), None)
+              fin = next((e["t"] for e in ev if e.get("event") == "finished"), None)
+              if st is None or fin is None:
+                  print(k, "incomplete", st, fin); continue
+              dur = fin - st + 0.5
+              print(k, "intro %.2f s" % dur, "OK" if abs(dur - 20) <= 1.2 else "OUT OF RANGE")
+          PYX
           ls -la out/intro
       - name: UI tests
         if: inputs.tests != 'no'
@@ -172,6 +194,8 @@ jobs:
             sz drawer en drawer 10 -look baghdad_dusk
             sz drawer ar drawer 9 -look baghdad_dusk
             sz print en print 10 --hold-print -look desert_gold
+            sz flash_auto en none 8 -flash auto
+            sz flash_on en none 8 -flash on
             sz album en roll 20
             sz rec en rec 11 -look tigris_night
             sz customize en customize 10 -theme mint
@@ -179,9 +203,9 @@ jobs:
             sz decorate en decorate 30 --demo-stickers
             sz front en front 9
             xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -destination "id=$U" -derivedDataPath build/dd \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -only-testing:LahzaUITests/LahzaUITests/testLayoutNoOverlap -only-testing:LahzaUITests/LahzaUITests/testPrintVisible \
               test-without-building > /tmp/test_$tag.log 2>&1; echo "$tag layout exit $?" | tee -a out/sizes/layout.txt
-            grep -E "Test Case .*(passed|failed)|error:|overlaps|leaves the screen" /tmp/test_$tag.log | cut -c1-400 >> out/sizes/layout.txt
+            grep -E "Test Case .*(passed|failed)|error:|overlaps|leaves the screen|whole print" /tmp/test_$tag.log | cut -c1-400 >> out/sizes/layout.txt
             xcrun simctl shutdown "$U"
           done
           cat out/sizes/layout.txt; ls out/sizes
