@@ -204,6 +204,47 @@ struct MoodBase: View {
                 var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * CGFloat(cos(a)), y: c.y + l * CGFloat(sin(a))))
                 ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.9)), style: StrokeStyle(lineWidth: g.s(0.009), lineCap: .round))
             }
+        case .eid:
+            // little gold crescents and soft white dots over the emerald body
+            for _ in 0..<18 {
+                let c = pt(), R = g.s(r.range(0.014, 0.024))
+                ctx.fill(Crescent().path(in: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2)), with: .color(t.color(.buttons).opacity(r.range(0.3, 0.5))))
+            }
+            for _ in 0..<70 {
+                let c = pt(), d = g.s(r.range(0.004, 0.008))
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)), with: .color(Color.white.opacity(0.35)))
+            }
+        case .wedding:
+            // a quiet lace of blossoms and seed pearls on the ivory body
+            for _ in 0..<20 {
+                let c = pt(), R = g.s(r.range(0.018, 0.03))
+                ctx.stroke(Blossom().path(in: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2)),
+                           with: .color(t.color(.trim).opacity(r.range(0.3, 0.45))), lineWidth: max(0.6, g.s(0.003)))
+            }
+            for _ in 0..<46 {
+                let c = pt(), d = g.s(r.range(0.006, 0.011))
+                let e = Path(ellipseIn: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d))
+                ctx.fill(e, with: .color(Color.white.opacity(0.95)))
+                ctx.stroke(e, with: .color(t.color(.trim).opacity(0.35)), lineWidth: 0.5)
+            }
+        case .newyear:
+            // gold and silver confetti with a few small firework bursts
+            let cols: [Color] = [Color(red: 0.95, green: 0.76, blue: 0.31), Color(red: 0.85, green: 0.86, blue: 0.9), Color(red: 0.55, green: 0.7, blue: 1)]
+            for k in 0..<60 {
+                let c = pt(), a = r.range(0, .pi), l = g.s(r.range(0.012, 0.022))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.7)), style: StrokeStyle(lineWidth: g.s(0.008), lineCap: .round))
+            }
+            for _ in 0..<6 {
+                let c = pt(), R = g.s(r.range(0.035, 0.05))
+                var p = Path()
+                for k in 0..<12 {
+                    let a = Double(k) * .pi / 6
+                    p.move(to: CGPoint(x: c.x + R * 0.35 * cos(a), y: c.y + R * 0.35 * sin(a)))
+                    p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a)))
+                }
+                ctx.stroke(p, with: .color(cols[0].opacity(0.45)), style: StrokeStyle(lineWidth: max(0.7, g.s(0.0035)), lineCap: .round))
+            }
         case .halloween:
             // pumpkin ribs: soft darker bands running down the body
             for k in 0..<9 {
@@ -359,6 +400,26 @@ struct MoodTop: View {
             Bunting(w: g.s(0.42), h: g.s(0.04)).position(x: g.p(0.36, 0).x, y: top + g.s(0.02))
             Balloon(d: g.s(0.05), color: Color(red: 1, green: 0.36, blue: 0.6)).position(g.leftPin)
             Balloon(d: g.s(0.045), color: Color(red: 1, green: 0.82, blue: 0.25)).position(g.rightPin)
+        case .eid:
+            // a garland of stars and crescents over the top band, a moon-and-star on the strap side
+            MoonStar(d: g.s(0.08), color: Color(red: 0.95, green: 0.8, blue: 0.42))
+                .shadow(color: Color(red: 1, green: 0.85, blue: 0.5).opacity(0.6), radius: 3)
+                .position(x: g.p(0.09, 0).x, y: top - g.s(0.035))
+            StarGarland(w: g.s(0.42), h: g.s(0.06), gold: t.color(.buttons)).position(x: g.p(0.36, 0).x, y: top + g.s(0.03))
+            EightStar().fill(t.color(.buttons)).frame(width: g.pinD, height: g.pinD).position(g.leftPin)
+            MoonStar(d: g.pinD, color: t.color(.buttons)).position(g.rightPin)
+        case .wedding:
+            // two gold rings on the strap side, a string of pearls over the top band, blossoms in the gutters
+            WeddingRings(d: g.s(0.095)).position(x: g.p(0.1, 0).x, y: top - g.s(0.035))
+            PearlString(w: g.s(0.42)).position(x: g.p(0.36, 0).x, y: top + g.s(0.03))
+            BlossomPin(d: g.pinD, color: t.color(.trim)).position(g.leftPin)
+            BlossomPin(d: g.pinD * 0.85, color: t.color(.trim)).position(g.rightPin)
+        case .newyear:
+            // a gold firework bursting over the strap side, sparkles in the gutters
+            Firework(d: g.s(0.12), color: Color(red: 0.98, green: 0.8, blue: 0.36)).position(x: g.p(0.1, 0).x, y: top - g.s(0.045))
+            Firework(d: g.s(0.07), color: Color(red: 0.8, green: 0.84, blue: 0.95)).position(x: g.p(0.22, 0).x, y: top - g.s(0.06))
+            StarShape(points: 4, inner: 0.28).fill(Color(red: 0.98, green: 0.82, blue: 0.4)).frame(width: g.pinD, height: g.pinD).position(g.leftPin)
+            StarShape(points: 4, inner: 0.28).fill(Color(red: 0.85, green: 0.87, blue: 0.93)).frame(width: g.pinD * 0.85, height: g.pinD * 0.85).position(g.rightPin)
         case .halloween:
             // a pumpkin stem on top, a spider hanging from its thread, bats in the gutters
             StemShape().fill(LinearGradient(colors: [Color(red: 0.42, green: 0.55, blue: 0.2), Color(red: 0.25, green: 0.34, blue: 0.12)], startPoint: .leading, endPoint: .trailing))
@@ -382,7 +443,7 @@ struct MoodCap: View {
     let cap: CGFloat
     let u: CGFloat
 
-    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny || m == .halloween || m == .christmas || m == .ramadan || m == .birthday }
+    static func has(_ m: Mood?) -> Bool { m == .love || m == .royal || m == .funny || m == .halloween || m == .christmas || m == .ramadan || m == .birthday || m == .eid || m == .wedding || m == .newyear }
 
     var body: some View {
         let c = t.rgb(.shutter)
@@ -441,6 +502,37 @@ struct MoodCap: View {
                         .offset(x: rr * CGFloat(cos(a)), y: rr * CGFloat(sin(a)))
                 }
                 Circle().strokeBorder(c.tone(-0.3).color, lineWidth: 1.5 * u)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .eid:
+            // an ivory cap with a gold moon and star
+            ZStack {
+                Circle().fill(RadialGradient(colors: [c.tone(0.4).color, c.color, c.tone(-0.2).color], center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                MoonStar(d: cap * 0.56, color: Color(red: 0.86, green: 0.68, blue: 0.27))
+                Circle().strokeBorder(Color(red: 0.86, green: 0.68, blue: 0.27), lineWidth: 1.5 * u)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .wedding:
+            // a single pearl
+            ZStack {
+                Circle().fill(RadialGradient(colors: [Color.white, Color(red: 0.97, green: 0.94, blue: 0.92), Color(red: 0.84, green: 0.78, blue: 0.76)], center: UnitPoint(x: 0.36, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                Ellipse().fill(Color.white.opacity(0.9)).frame(width: cap * 0.26, height: cap * 0.16).blur(radius: 1.5 * u).offset(x: -cap * 0.16, y: -cap * 0.2)
+                Circle().strokeBorder(Color(red: 0.85, green: 0.71, blue: 0.54), lineWidth: 2 * u)
+            }
+            .frame(width: cap, height: cap)
+            .clipShape(Circle())
+        case .newyear:
+            // a gold mirror-ball cap
+            ZStack {
+                Circle().fill(RadialGradient(colors: [c.tone(0.45).color, c.color, c.tone(-0.35).color], center: UnitPoint(x: 0.36, y: 0.3), startRadius: 0, endRadius: cap * 0.62))
+                ForEach(0..<6, id: \.self) { k in
+                    Rectangle().fill(Color.black.opacity(0.16)).frame(width: cap, height: max(0.6, 0.8 * u)).offset(y: cap * (CGFloat(k) - 2.5) / 6)
+                    Rectangle().fill(Color.black.opacity(0.16)).frame(width: max(0.6, 0.8 * u), height: cap).offset(x: cap * (CGFloat(k) - 2.5) / 6)
+                }
+                StarShape(points: 4, inner: 0.25).fill(Color.white).frame(width: cap * 0.3, height: cap * 0.3).offset(x: -cap * 0.18, y: -cap * 0.2)
+                Circle().strokeBorder(c.tone(-0.4).color, lineWidth: 1.5 * u)
             }
             .frame(width: cap, height: cap)
             .clipShape(Circle())
@@ -754,6 +846,9 @@ struct MoodGlyph: View {
             case .halloween: JackGlyph(d: d)
             case .ramadan: Crescent().fill(Color(red: 0.89, green: 0.74, blue: 0.4))
             case .birthday: Balloon(d: d * 0.7, color: Color(red: 1, green: 0.36, blue: 0.6))
+            case .eid: MoonStar(d: d * 0.9, color: Color(red: 0.88, green: 0.71, blue: 0.31))
+            case .wedding: WeddingRings(d: d)
+            case .newyear: Firework(d: d, color: Color(red: 0.95, green: 0.76, blue: 0.31))
             }
         }
         .frame(width: d, height: d)
@@ -1015,5 +1110,128 @@ struct Bunting: View {
             }
         }
         .frame(width: w, height: h)
+    }
+}
+
+
+// MARK: - occasion parts (build 21, original drawings)
+
+/// Five round petals.
+struct Blossom: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
+        for i in 0..<5 {
+            let a = Double(i) * 2 * .pi / 5 - .pi / 2
+            let pc = CGPoint(x: c.x + R * 0.5 * CGFloat(cos(a)), y: c.y + R * 0.5 * CGFloat(sin(a)))
+            p.addEllipse(in: CGRect(x: pc.x - R * 0.5, y: pc.y - R * 0.5, width: R, height: R))
+        }
+        return p
+    }
+}
+
+/// A crescent with a small star in its opening.
+struct MoonStar: View {
+    let d: CGFloat
+    let color: Color
+    var body: some View {
+        ZStack {
+            Crescent().fill(color).frame(width: d, height: d)
+            StarShape().fill(color).frame(width: d * 0.32, height: d * 0.32).offset(x: d * 0.24, y: -d * 0.04)
+        }
+        .frame(width: d, height: d)
+    }
+}
+
+/// A string with stars and crescents hanging from it.
+struct StarGarland: View {
+    let w: CGFloat
+    let h: CGFloat
+    let gold: Color
+    var body: some View {
+        ZStack(alignment: .top) {
+            Rectangle().fill(gold.opacity(0.9)).frame(height: 1)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(0..<6, id: \.self) { k in
+                    VStack(spacing: 0) {
+                        Rectangle().fill(gold.opacity(0.8)).frame(width: 0.8, height: h * (k % 2 == 0 ? 0.4 : 0.18))
+                        Group {
+                            if k % 2 == 0 { EightStar().fill(gold) } else { Crescent().fill(gold) }
+                        }
+                        .frame(width: h * 0.42, height: h * 0.42)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .shadow(color: Color(red: 1, green: 0.85, blue: 0.45).opacity(0.5), radius: 2)
+        .frame(width: w, height: h, alignment: .top)
+    }
+}
+
+/// Two interlocked gold rings with a small stone.
+struct WeddingRings: View {
+    let d: CGFloat
+    var body: some View {
+        let gold = LinearGradient(colors: [Color(red: 1, green: 0.93, blue: 0.72), Color(red: 0.8, green: 0.62, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        ZStack {
+            Circle().strokeBorder(gold, lineWidth: d * 0.09).frame(width: d * 0.62, height: d * 0.62).offset(x: -d * 0.17)
+            Circle().strokeBorder(gold, lineWidth: d * 0.09).frame(width: d * 0.62, height: d * 0.62).offset(x: d * 0.17, y: d * 0.04)
+            Diamond().fill(Color.white).overlay(Diamond().stroke(Color(red: 0.7, green: 0.76, blue: 0.88), lineWidth: 0.8))
+                .frame(width: d * 0.16, height: d * 0.18).offset(x: d * 0.17, y: -d * 0.28)
+        }
+        .frame(width: d, height: d)
+        .shadow(color: Color.black.opacity(0.18), radius: 1.5, y: 1)
+    }
+}
+
+struct BlossomPin: View {
+    let d: CGFloat
+    let color: Color
+    var body: some View {
+        ZStack {
+            Blossom().fill(Color.white)
+            Blossom().stroke(color, lineWidth: 0.8)
+            Circle().fill(color).frame(width: d * 0.28, height: d * 0.28)
+        }
+        .frame(width: d, height: d)
+        .shadow(color: Color.black.opacity(0.15), radius: 1, y: 0.8)
+    }
+}
+
+/// A gently sagging string of pearls.
+struct PearlString: View {
+    let w: CGFloat
+    var body: some View {
+        let n = 15
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<n, id: \.self) { k in
+                let t = CGFloat(k) / CGFloat(n - 1)
+                Circle().fill(RadialGradient(colors: [Color.white, Color(red: 0.93, green: 0.89, blue: 0.85)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: w * 0.02))
+                    .frame(width: w * 0.035, height: w * 0.035)
+                    .shadow(color: Color.black.opacity(0.18), radius: 0.8, y: 0.6)
+                    .position(x: w * 0.02 + t * w * 0.96, y: w * 0.02 + 4 * t * (1 - t) * w * 0.08)
+            }
+        }
+        .frame(width: w, height: w * 0.12)
+    }
+}
+
+/// A firework burst.
+struct Firework: View {
+    let d: CGFloat
+    let color: Color
+    var body: some View {
+        ZStack {
+            Circle().fill(color.opacity(0.25)).frame(width: d * 0.7, height: d * 0.7).blur(radius: d * 0.12)
+            ForEach(0..<12, id: \.self) { k in
+                Capsule().fill(LinearGradient(colors: [color.opacity(0.0), color], startPoint: .bottom, endPoint: .top))
+                    .frame(width: max(1, d * 0.05), height: d * 0.3)
+                    .offset(y: -d * 0.28)
+                    .rotationEffect(.degrees(Double(k) * 30))
+            }
+            Circle().fill(Color.white).frame(width: d * 0.1, height: d * 0.1)
+        }
+        .frame(width: d, height: d)
     }
 }

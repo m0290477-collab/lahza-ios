@@ -832,6 +832,9 @@ enum LookTint {
         case "pumpkin_night": return Color(red: 0.96, green: 0.52, blue: 0.14)
         case "lantern_glow": return Color(red: 0.88, green: 0.72, blue: 0.38)
         case "frosting": return Color(red: 1.0, green: 0.62, blue: 0.78)
+        case "eid_morning": return Color(red: 0.35, green: 0.75, blue: 0.58)
+        case "veil": return Color(red: 0.95, green: 0.82, blue: 0.78)
+        case "midnight_spark": return Color(red: 0.95, green: 0.78, blue: 0.3)
         default: return Color(red: 0.80, green: 0.62, blue: 0.85)
         }
     }
@@ -850,6 +853,9 @@ enum LookTint {
         case "pumpkin_night": return "moon.haze"
         case "lantern_glow": return "moon.stars.fill"
         case "frosting": return "birthday.cake"
+        case "eid_morning": return "sun.horizon"
+        case "veil": return "heart"
+        case "midnight_spark": return "sparkles"
         default: return "sparkles"
         }
     }

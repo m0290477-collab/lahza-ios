@@ -227,9 +227,11 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     case christmas, halloween
     /// Build 20: more occasions.
     case ramadan, birthday
+    /// Build 21: more occasions.
+    case eid, wedding, newyear
     var id: String { rawValue }
 
-    static let occasions: [Mood] = [.christmas, .halloween, .ramadan, .birthday]
+    static let occasions: [Mood] = [.christmas, .halloween, .ramadan, .birthday, .eid, .wedding, .newyear]
     static let everyday: [Mood] = allCases.filter { !$0.isOccasion }
     var isOccasion: Bool { Mood.occasions.contains(self) }
 
@@ -245,6 +247,9 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .halloween: return "pumpkin_night"
         case .ramadan: return "lantern_glow"
         case .birthday: return "frosting"
+        case .eid: return "eid_morning"
+        case .wedding: return "veil"
+        case .newyear: return "midnight_spark"
         default: return nil
         }
     }
@@ -253,7 +258,7 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
     var topper: CGFloat { self == .royal ? 0.075 : 0 }
 
     /// Dark backdrop moods get light ink on the screen around the camera.
-    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween, .ramadan].contains(self) }
+    var darkBackdrop: Bool { [.rage, .horror, .party, .mystery, .christmas, .halloween, .ramadan, .newyear].contains(self) }
 
     var backdrop: (top: RGB, bottom: RGB) {
         switch self {
@@ -273,6 +278,9 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .halloween: return (hexRGB(0x2B1838), hexRGB(0x120A18))
         case .ramadan: return (hexRGB(0x17224A), hexRGB(0x0A1026))
         case .birthday: return (hexRGB(0xEAF6FF), hexRGB(0xCDE9FB))
+        case .eid: return (hexRGB(0xEFFAF4), hexRGB(0xCFEDDD))
+        case .wedding: return (hexRGB(0xFFF7F2), hexRGB(0xF3DED6))
+        case .newyear: return (hexRGB(0x141A2E), hexRGB(0x05070F))
         }
     }
 
@@ -300,11 +308,17 @@ enum Mood: String, CaseIterable, Codable, Identifiable {
         case .energy: return t(.block, body: 0xC6F432, trim: 0x111111, bezel: 0x111111, buttons: 0x111111, dial: 0x111111, flash: 0x111111, shutter: 0xFF4D2E, lens: 0x111111)
         // build 19: cranberry body, snow-cream trim, pine bezel, warm gold controls
         case .christmas: return t(.pebble, body: 0xB3232F, trim: 0xF6F0E4, bezel: 0x1E5A3A, buttons: 0xE2B24E, dial: 0xF6F0E4, flash: 0x1E5A3A, shutter: 0xE2B24E, lens: 0xE2B24E)
-        // build 19: pumpkin body, licorice trim, dusk-purple bezel, slime-green buttons
         // build 20: midnight-blue body, lantern-gold trim, deep teal bezel
         case .ramadan: return t(.classic, body: 0x1F2B5E, trim: 0xD9B25F, bezel: 0x0F5B64, buttons: 0xD9B25F, dial: 0xD9B25F, flash: 0x0F5B64, shutter: 0xE9CF8A, lens: 0xD9B25F)
         // build 20: sky-blue body, candle-yellow bezel, frosting-pink buttons
         case .birthday: return t(.pebble, body: 0x5BB8EE, trim: 0xFFFFFF, bezel: 0xFFD23F, buttons: 0xFF5C9A, dial: 0xFFFFFF, flash: 0xFF5C9A, shutter: 0xFFFFFF, lens: 0xFFD23F)
+        // build 21: emerald body, ivory trim and bezel, festive gold controls
+        case .eid: return t(.pebble, body: 0x17866A, trim: 0xFBF5E6, bezel: 0xFBF5E6, buttons: 0xE0B54F, dial: 0xFBF5E6, flash: 0xE0B54F, shutter: 0xFBF5E6, lens: 0xE0B54F)
+        // build 21: pearl-ivory body, champagne-gold trim, blush bezel
+        case .wedding: return t(.classic, body: 0xF6EEE6, trim: 0xD8B48A, bezel: 0xE9C9C4, buttons: 0xD8B48A, dial: 0xFFFFFF, flash: 0xE9C9C4, shutter: 0xFFFFFF, lens: 0xD8B48A)
+        // build 21: midnight body, silver trim, champagne-gold controls
+        case .newyear: return t(.block, body: 0x1B1F33, trim: 0xD9DCE6, bezel: 0x2C3352, buttons: 0xF2C14E, dial: 0xD9DCE6, flash: 0xF2C14E, shutter: 0xF2C14E, lens: 0xD9DCE6)
+        // build 19: pumpkin body, licorice trim, dusk-purple bezel, slime-green buttons
         case .halloween: return t(.block, body: 0xEE7A1E, trim: 0x1C1420, bezel: 0x4A2868, buttons: 0x8FD14F, dial: 0x1C1420, flash: 0x4A2868, shutter: 0xEE7A1E, lens: 0x4A2868)
         }
     }
