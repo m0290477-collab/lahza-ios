@@ -1,0 +1,34 @@
+name: realbody
+on:
+  push:
+    branches: [realbody]
+    paths: [tools/realbody.py, .github/workflows/realbody.yml]
+  workflow_dispatch: {}
+jobs:
+  render:
+    if: github.actor == 'm0290477-collab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [sunny, night]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender
+        run: |
+          curl -sL -o b.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.5-linux-x64.tar.xz
+          tar xf b.tar.xz
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 > /dev/null || true
+      - name: Render
+        run: |
+          set -o pipefail
+          mkdir -p out
+          ./blender-4.2.5-linux-x64/blender -b -P tools/realbody.py -- ${{ matrix.theme }} $PWD/out 96 1050 2>&1 | grep -v "^Fra:\|Sample\|Path Tracing\|Denois\|Updating\|Synchroniz\|Loading" | tail -60
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rb-${{ matrix.theme }}
+          path: out
+          retention-days: 3
