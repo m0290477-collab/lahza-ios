@@ -1206,11 +1206,14 @@ struct PearlString: View {
         let n = 15
         ZStack(alignment: .topLeading) {
             ForEach(0..<n, id: \.self) { k in
-                let t = CGFloat(k) / CGFloat(n - 1)
+                let t: CGFloat = CGFloat(k) / CGFloat(n - 1)
+                let px: CGFloat = w * 0.02 + t * w * 0.96
+                let sag: CGFloat = 4 * t * (1 - t)
+                let py: CGFloat = w * 0.02 + sag * w * 0.08
                 Circle().fill(RadialGradient(colors: [Color.white, Color(red: 0.93, green: 0.89, blue: 0.85)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: w * 0.02))
                     .frame(width: w * 0.035, height: w * 0.035)
                     .shadow(color: Color.black.opacity(0.18), radius: 0.8, y: 0.6)
-                    .position(x: w * 0.02 + t * w * 0.96, y: w * 0.02 + 4 * t * (1 - t) * w * 0.08)
+                    .position(x: px, y: py)
             }
         }
         .frame(width: w, height: w * 0.12)

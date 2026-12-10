@@ -353,7 +353,9 @@ enum BoardArt {
             c.move(to: CGPoint(x: 0, y: 26)); c.addQuadCurve(to: CGPoint(x: w, y: 26), control: CGPoint(x: w / 2, y: 70)); c.strokePath()
             for k in 0..<9 {
                 let t = (CGFloat(k) + 0.5) / 9
-                let x = w * t, y = (1 - t) * (1 - t) * 26 + 2 * (1 - t) * t * 70 + t * t * 26
+                let x: CGFloat = w * t
+                let u1: CGFloat = 1 - t
+                let y: CGFloat = u1 * u1 * 26 + 2 * u1 * t * 70 + t * t * 26
                 let drop: CGFloat = k % 2 == 0 ? 30 : 18
                 c.setStrokeColor(gold.withAlphaComponent(0.7).cgColor); c.setLineWidth(0.7)
                 c.move(to: CGPoint(x: x, y: y)); c.addLine(to: CGPoint(x: x, y: y + drop)); c.strokePath()
@@ -378,7 +380,9 @@ enum BoardArt {
             c.move(to: CGPoint(x: -10, y: 30)); c.addQuadCurve(to: CGPoint(x: w + 10, y: 30), control: CGPoint(x: w / 2, y: 84)); c.strokePath()
             for k in 0..<11 {
                 let t = (CGFloat(k) + 0.5) / 11
-                let x = -10 + (w + 20) * t, y = (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * 84 + t * t * 30
+                let x: CGFloat = -10 + (w + 20) * t
+                let u1: CGFloat = 1 - t
+                let y: CGFloat = u1 * u1 * 30 + 2 * u1 * t * 84 + t * t * 30
                 radial(c, center: CGPoint(x: x, y: y + 4), radius: 30, color: UIColor(red: 1, green: 0.82, blue: 0.5, alpha: 1), alpha: 0.4)
                 c.setFillColor(UIColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).cgColor)
                 c.fillEllipse(in: CGRect(x: x - 3, y: y, width: 6, height: 8))
