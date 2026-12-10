@@ -213,7 +213,10 @@ final class LahzaUITests: XCTestCase {
         for i in 0..<5 { XCTAssertTrue(el("deco.sticker.\(i)").waitForExistence(timeout: 3), "sticker \(i) placed") }
         // move the last one, then pinch + twist the selection
         let s4 = el("deco.sticker.4")
-        if s4.exists { s4.press(forDuration: 0.15, thenDragTo: el("deco.canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.25))) }
+        if s4.exists {
+            s4.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.15, thenDragTo: el("deco.canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.25)))
+        }
         let canvas = el("deco.canvas")
         canvas.pinch(withScale: 1.5, velocity: 1.5)
         canvas.rotate(0.5, withVelocity: 1.0)

@@ -122,13 +122,10 @@ struct StickerArt: View {
                     Ellipse().fill(Color(red: 1.0, green: 0.45, blue: 0.52).opacity(0.65)).frame(width: s * 0.3, height: s * 0.18).blur(radius: s * 0.02)
                 }
             }
-        case "heart", "heartpink":
-            let c = name == "heart" ? Color(red: 0.93, green: 0.26, blue: 0.33) : Color(red: 1.0, green: 0.55, blue: 0.70)
-            ZStack {
-                HeartShape().fill(Color.white).frame(width: s * 0.98, height: s * 0.9)
-                HeartShape().fill(LinearGradient(colors: [c.opacity(0.85), c], startPoint: .top, endPoint: .bottom)).frame(width: s * 0.84, height: s * 0.76)
-                Ellipse().fill(Color.white.opacity(0.6)).frame(width: s * 0.16, height: s * 0.1).rotationEffect(.degrees(-30)).offset(x: -s * 0.2, y: -s * 0.18)
-            }
+        case "heart":
+            heart(Color(red: 0.93, green: 0.26, blue: 0.33))
+        case "heartpink":
+            heart(Color(red: 1.0, green: 0.55, blue: 0.70))
         case "hearts3":
             ZStack {
                 HeartShape().fill(Color(red: 0.93, green: 0.26, blue: 0.33)).frame(width: s * 0.5, height: s * 0.46).offset(x: -s * 0.14, y: s * 0.1)
@@ -144,6 +141,14 @@ struct StickerArt: View {
             } else {
                 Color.clear
             }
+        }
+    }
+
+    private func heart(_ c: Color) -> some View {
+        ZStack {
+            HeartShape().fill(Color.white).frame(width: s * 0.98, height: s * 0.9)
+            HeartShape().fill(LinearGradient(colors: [c.opacity(0.85), c], startPoint: .top, endPoint: .bottom)).frame(width: s * 0.84, height: s * 0.76)
+            Ellipse().fill(Color.white.opacity(0.6)).frame(width: s * 0.16, height: s * 0.1).rotationEffect(.degrees(-30)).offset(x: -s * 0.2, y: -s * 0.18)
         }
     }
 
