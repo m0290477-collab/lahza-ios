@@ -1,0 +1,86 @@
+# Lahza - UI tests + simulator screenshots (Debug simulator build, no signing, no secrets,
+# no App Store Connect). Uploads the test summary and PNG screenshots as a 1-day artifact.
+# Manual only; delete each run after downloading.
+name: quickshots
+on:
+  push:
+    branches: ["qs-*"]
+permissions:
+  contents: read
+concurrency:
+  group: lahza-qs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    if: github.actor == 'm0290477-collab'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode + XcodeGen
+        run: |
+          X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+          curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
+          XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          "$XG" generate --spec app/project.yml
+      - name: Simulator
+        run: |
+          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];p=[x['identifier'] for x in d if x['name']=='iPhone 17 Pro'];print((p or c)[-1])")
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          UDID=$(xcrun simctl create lahza "$DT" "$RT")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          echo "sim $DT $RT"
+      - name: Build for testing
+        id: build
+        run: |
+          mkdir -p out
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UDID" \
+            -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 || {
+            echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -150; grep -E "error:" -A3 /tmp/build.log | head -400 > out/build_errors.txt; tail -40 /tmp/build.log | cut -c1-300; exit 1; }
+          echo "build ok"; grep -c "warning:" /tmp/build.log || true
+          mkdir -p out; grep -E "warning:" /tmp/build.log | sort -u | head -80 > out/warnings.txt || true
+      - name: Screenshots
+        run: |
+          APP=$(find build/dd/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "Lahza.app" | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          BID=com.irqus.lahza
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          mkdir -p out/shots
+          shoot() { # name lang scene wait extra...
+            local name=$1 lang=$2 scene=$3 wait=$4; shift 4
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            sleep 1
+            LOC=en_US; [ "$lang" = ar ] && LOC=ar_IQ
+            xcrun simctl launch "$UDID" "$BID" --ui-testing --demo --reset -AppleLanguages "($lang)" -AppleLocale "$LOC" -scene "$scene" "$@"
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+            # a cold simulator can still show the blank launch placeholder: retake while the PNG is tiny
+            for k in 1 2 3; do
+              sz=$(stat -f%z "out/shots/${name}_${lang}.png" 2>/dev/null || echo 0)
+              [ "$sz" -gt 300000 ] && break
+              echo "retake ${name}_${lang} ($sz bytes)"; sleep 5
+              xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
+            done
+          }
+          for m in christmas halloween ramadan birthday eid wedding newyear; do shoot "mood_$m" en none 7 --onboarded -theme $m; done
+          for m in ramadan birthday eid wedding newyear christmas horror sunny; do shoot "album_$m" en roll 22 --onboarded -theme $m; done
+          shoot print_ramadan en print 9 --onboarded --hold-print -theme ramadan
+          shoot print_birthday en print 9 --onboarded --hold-print -theme birthday
+          shoot print_eid en print 9 --onboarded --hold-print -theme eid
+          shoot print_wedding en print 9 --onboarded --hold-print -theme wedding
+          shoot print_newyear en print 9 --onboarded --hold-print -theme newyear
+          shoot customize_occ en customize 9 --onboarded -theme halloween
+          shoot styles_occ en styles 9 --onboarded -theme christmas
+          shoot settings en settings 8 --onboarded
+          shoot decorate en decorate 30 --onboarded --demo-stickers
+          ls out/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qs
+          path: out
+          retention-days: 1
