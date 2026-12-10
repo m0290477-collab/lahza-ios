@@ -1,0 +1,164 @@
+[
+ {
+  "id": "funny",
+  "code": "01",
+  "emoji": "😂",
+  "en": "Funny",
+  "ar": "مضحك",
+  "frame": "#FFF3B0",
+  "stickers": "funny"
+ },
+ {
+  "id": "love",
+  "code": "02",
+  "emoji": "💖",
+  "en": "Love",
+  "ar": "حب",
+  "frame": "#FFE1EA",
+  "stickers": "love"
+ },
+ {
+  "id": "hate",
+  "code": "03",
+  "emoji": "💢",
+  "en": "Hate",
+  "ar": "كره",
+  "frame": "#2A1414",
+  "stickers": "rage"
+ },
+ {
+  "id": "luxury",
+  "code": "04",
+  "emoji": "👑",
+  "en": "Luxury",
+  "ar": "فخامة",
+  "frame": "#F3E6C4",
+  "stickers": "luxury"
+ },
+ {
+  "id": "sad",
+  "code": "05",
+  "emoji": "🌧️",
+  "en": "Sad",
+  "ar": "حزين",
+  "frame": "#DCE4EE",
+  "stickers": "rain"
+ },
+ {
+  "id": "calm",
+  "code": "06",
+  "emoji": "🍃",
+  "en": "Calm",
+  "ar": "هادئ",
+  "frame": "#E8F1EA",
+  "stickers": "nature"
+ },
+ {
+  "id": "dreamy",
+  "code": "07",
+  "emoji": "☁️",
+  "en": "Dreamy",
+  "ar": "حالم",
+  "frame": "#EFE6FA",
+  "stickers": "sky"
+ },
+ {
+  "id": "nostalgia",
+  "code": "08",
+  "emoji": "📼",
+  "en": "Nostalgia",
+  "ar": "حنين",
+  "frame": "#F2E7D3",
+  "stickers": "retro"
+ },
+ {
+  "id": "party",
+  "code": "09",
+  "emoji": "🎉",
+  "en": "Party",
+  "ar": "حفلة",
+  "frame": "#F9E0FF",
+  "stickers": "party"
+ },
+ {
+  "id": "mystery",
+  "code": "10",
+  "emoji": "🕵️",
+  "en": "Mystery",
+  "ar": "غموض",
+  "frame": "#D9DEE0",
+  "stickers": "mystery"
+ },
+ {
+  "id": "angry",
+  "code": "11",
+  "emoji": "😡",
+  "en": "Angry",
+  "ar": "عصبي",
+  "frame": "#FFD9CC",
+  "stickers": "rage"
+ },
+ {
+  "id": "romantic_night",
+  "code": "12",
+  "emoji": "🌙",
+  "en": "Romantic night",
+  "ar": "ليلة رومانسية",
+  "frame": "#E9DCF2",
+  "stickers": "love"
+ },
+ {
+  "id": "royal",
+  "code": "13",
+  "emoji": "🏰",
+  "en": "Royal",
+  "ar": "ملكي",
+  "frame": "#E4DDF7",
+  "stickers": "luxury"
+ },
+ {
+  "id": "chill",
+  "code": "14",
+  "emoji": "😎",
+  "en": "Chill",
+  "ar": "رايق",
+  "frame": "#DDF3F0",
+  "stickers": "summer"
+ },
+ {
+  "id": "energy",
+  "code": "15",
+  "emoji": "⚡",
+  "en": "Energy",
+  "ar": "طاقة",
+  "frame": "#FFF0C9",
+  "stickers": "sport"
+ },
+ {
+  "id": "horror",
+  "code": "16",
+  "emoji": "👻",
+  "en": "Horror",
+  "ar": "رعب",
+  "frame": "#CFD6CC",
+  "stickers": "spooky"
+ },
+ {
+  "id": "sunny",
+  "code": "17",
+  "emoji": "☀️",
+  "en": "Sunny",
+  "ar": "مشمس",
+  "frame": "#FFF1D6",
+  "stickers": "summer"
+ },
+ {
+  "id": "classic",
+  "code": "18",
+  "emoji": "🎞️",
+  "en": "Classic B&W",
+  "ar": "أبيض وأسود",
+  "frame": "#FFFFFF",
+  "stickers": "retro"
+ }
+]

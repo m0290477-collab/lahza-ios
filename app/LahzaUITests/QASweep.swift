@@ -237,8 +237,8 @@ final class QASweep: XCTestCase {
         press("ctl.test")
         hubBack()
         press("hub.styles", shotName: "styles")
-        press("look.eye.baghdad_dusk"); press("look.eye.baghdad_dusk")
-        press("style.desert_gold")
+        press("look.eye.funny"); press("look.eye.funny")
+        press("style.luxury")
         press("style.use")
         sleep(1)
         if el("styles.import").waitForExistence(timeout: 2) {

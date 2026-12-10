@@ -350,7 +350,7 @@ struct StyleRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(current ? Clay.accent : Color.white, lineWidth: current ? 3 : 1.5))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(verbatim: look.code).font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft).monospacedDigit()
+                        Text(verbatim: "\(look.emoji) \(look.code)").font(Clay.font(12, .heavy)).foregroundStyle(Clay.inkSoft).monospacedDigit()
                         Text(verbatim: look.name).font(Clay.font(17, .heavy)).foregroundStyle(Clay.ink).lineLimit(1)
                     }
                     Text(verbatim: look.note).font(.system(size: 12)).foregroundStyle(Clay.inkSoft).lineLimit(2)
@@ -400,7 +400,7 @@ struct StyleDetailView: View {
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white, lineWidth: 4))
                 .shadow(color: Clay.shadow.opacity(0.25), radius: 10, y: 6)
                 HStack {
-                    Text(verbatim: look.code).font(Clay.font(14, .heavy)).foregroundStyle(Clay.inkSoft)
+                    Text(verbatim: "\(look.emoji) \(look.code)").font(Clay.font(14, .heavy)).foregroundStyle(Clay.inkSoft)
                     Text(verbatim: look.name).font(Clay.font(26, .heavy))
                 }
                 Text(verbatim: look.note).font(.system(size: 15)).foregroundStyle(Clay.ink)

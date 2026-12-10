@@ -754,6 +754,12 @@ struct LookDial: View {
             Circle().fill(t.rgb(.dial).tone(-0.28).color).frame(width: d, height: d).offset(y: 4.5 * u)
             DialFace(rotor: model.lookRotor, count: model.visibleLooks.count, d: d, u: u, base: t.rgb(.dial), marks: model.visibleLooks.map { LookTint.mark($0.id) })
                 .frame(width: d, height: d)
+            // the chosen mood's emoji sits still in the centre (many moods: one tick each around the rim)
+            Text(verbatim: model.look.emoji)
+                .font(.system(size: d * 0.3))
+                .shadow(color: Color.black.opacity(0.18), radius: 1, y: 1)
+                .id(model.look.id)
+                .transition(.scale.combined(with: .opacity))
             // pointer above, and a small one on the side like the mockup
             Triangle().fill(t.rgb(.trim).tone(0.4).color).frame(width: 9 * u, height: 7 * u)
                 .shadow(color: Clay.shadow.opacity(0.3), radius: 1, y: 1)
@@ -786,32 +792,13 @@ struct LookDial: View {
 /// A representative colour and mark for each look.
 enum LookTint {
     static func color(_ id: String) -> Color {
-        switch id {
-        case "baghdad_dusk": return Color(red: 0.86, green: 0.47, blue: 0.47)
-        case "desert_gold": return Color(red: 0.92, green: 0.72, blue: 0.36)
-        case "tigris_night": return Color(red: 0.25, green: 0.42, blue: 0.66)
-        case "silver60": return Color(white: 0.55)
-        case "souq_brass": return Color(red: 0.74, green: 0.50, blue: 0.24)
-        case "palm_grove": return Color(red: 0.42, green: 0.65, blue: 0.40)
-        case "basra_haze": return Color(red: 0.72, green: 0.70, blue: 0.86)
-        case "natural": return Color(red: 0.94, green: 0.90, blue: 0.80)
-        default: return Color(red: 0.80, green: 0.62, blue: 0.85)
-        }
+        let h = Look.frameHex(id).dropFirst()
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return Color(red: 0.94, green: 0.90, blue: 0.80) }
+        return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 
-    static func mark(_ id: String) -> String {
-        switch id {
-        case "natural": return "sun.max"
-        case "baghdad_dusk": return "sunset"
-        case "desert_gold": return "sun.haze"
-        case "tigris_night": return "moon.stars"
-        case "silver60": return "circle.lefthalf.filled"
-        case "souq_brass": return "flame"
-        case "palm_grove": return "leaf"
-        case "basra_haze": return "cloud.sun"
-        default: return "sparkles"
-        }
-    }
+    /// The mood's emoji (the dial shows the chosen one in its centre).
+    static func mark(_ id: String) -> String { Look.emoji(id) }
 }
 
 struct DialFace: View {
@@ -825,6 +812,7 @@ struct DialFace: View {
     var body: some View {
         let n = max(1, count)
         let step = 360.0 / Double(max(n, 8))
+        let _ = marks
         ZStack {
             // knurled rim
             Circle().fill(base.tone(-0.12).color)
@@ -839,15 +827,14 @@ struct DialFace: View {
                 .padding(d * 0.075)
             Circle().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.8), Color.black.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2 * u)
                 .padding(d * 0.075)
+            // one tick per mood around the face (the chosen mood's emoji is drawn in the centre, not turning)
             ForEach(0..<n, id: \.self) { k in
-                Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
-                    .font(.system(size: d * 0.13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.8))
-                    .offset(y: -d * 0.28)
+                Circle()
+                    .fill(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(k == 0 ? 0.85 : 0.45))
+                    .frame(width: (k == 0 ? 2.6 : 1.8) * u * 1.6, height: (k == 0 ? 2.6 : 1.8) * u * 1.6)
+                    .offset(y: -d * 0.34)
                     .rotationEffect(.degrees(-Double(k) * step))
             }
-            Circle().fill(base.tone(-0.08).color).frame(width: d * 0.16, height: d * 0.16)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
         }
         .rotationEffect(.degrees(rotor.position * step))
     }

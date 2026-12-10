@@ -536,7 +536,7 @@ final class AppModel: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             var list: [CapturedMedia] = []
             if let src = DemoSource(), let jpeg = src.stillJPEG(context: proc.stillContext) {
-                for id in ["souq_brass", "natural", "tigris_night", "baghdad_dusk", "desert_gold", "silver60", "palm_grove", "basra_haze", "natural"] {
+                for id in ["luxury", "natural", "love", "funny", "party", "classic", "calm", "dreamy", "sunny"] {
                     let data = proc.renderStill(data: jpeg, lookID: id, heif: false) ?? jpeg
                     list.append(CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                               lookID: id, thumbnail: FrameProcessor.thumbnail(from: data)))
