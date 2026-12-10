@@ -232,7 +232,7 @@ struct MoodBase: View {
             let cols: [Color] = [Color(red: 0.95, green: 0.76, blue: 0.31), Color(red: 0.85, green: 0.86, blue: 0.9), Color(red: 0.55, green: 0.7, blue: 1)]
             for k in 0..<60 {
                 let c = pt(), a = r.range(0, .pi), l = g.s(r.range(0.012, 0.022))
-                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * cos(a), y: c.y + l * sin(a)))
+                var p = Path(); p.move(to: c); p.addLine(to: CGPoint(x: c.x + l * CGFloat(cos(a)), y: c.y + l * CGFloat(sin(a))))
                 ctx.stroke(p, with: .color(cols[k % cols.count].opacity(0.7)), style: StrokeStyle(lineWidth: g.s(0.008), lineCap: .round))
             }
             for _ in 0..<6 {
@@ -240,8 +240,8 @@ struct MoodBase: View {
                 var p = Path()
                 for k in 0..<12 {
                     let a = Double(k) * .pi / 6
-                    p.move(to: CGPoint(x: c.x + R * 0.35 * cos(a), y: c.y + R * 0.35 * sin(a)))
-                    p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a)))
+                    p.move(to: CGPoint(x: c.x + R * 0.35 * CGFloat(cos(a)), y: c.y + R * 0.35 * CGFloat(sin(a))))
+                    p.addLine(to: CGPoint(x: c.x + R * CGFloat(cos(a)), y: c.y + R * CGFloat(sin(a))))
                 }
                 ctx.stroke(p, with: .color(cols[0].opacity(0.45)), style: StrokeStyle(lineWidth: max(0.7, g.s(0.0035)), lineCap: .round))
             }
