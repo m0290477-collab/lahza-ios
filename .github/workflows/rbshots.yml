@@ -1,5 +1,8 @@
 name: rbshots
 on:
+  push:
+    branches: [realbody]
+    paths: [app/**, .github/workflows/rbshots.yml]
   workflow_dispatch:
     inputs:
       runner:
