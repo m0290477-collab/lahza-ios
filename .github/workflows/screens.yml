@@ -22,7 +22,7 @@ jobs:
   screens:
     if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 170
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,7 +74,7 @@ jobs:
               xcrun simctl io "$UDID" screenshot "out/shots/${name}_${lang}.png" > /dev/null 2>&1
             done
           }
-          for lang in en ar; do
+          for lang in en; do
             shoot camera "$lang" none 8 --onboarded
             shoot drawer "$lang" drawer 9 --onboarded -look baghdad_dusk
             shoot manual "$lang" manual 9 --onboarded -look silver60
@@ -96,7 +96,12 @@ jobs:
           done
           # build 14: every mood camera body (English), a few in Arabic
           for m in funny love rage luxury royal horror party nostalgia chill mystery sad energy; do shoot "mood_$m" en none 7 --onboarded -theme $m; done
-          for m in royal horror energy; do shoot "mood_$m" ar none 7 --onboarded -theme $m; done
+          # build 19: the occasion cameras; build 18: the album board + print frame per camera
+          for m in christmas halloween; do shoot "mood_$m" en none 7 --onboarded -theme $m; done
+          for m in christmas halloween horror love luxury sunny; do shoot "album_$m" en roll 25 --onboarded -theme $m; done
+          shoot print_christmas en print 9 --onboarded --hold-print -theme christmas
+          shoot customize_occ en customize 9 --onboarded -theme halloween
+          shoot styles_occ en styles 9 --onboarded -theme christmas
           shoot album_party en roll 25 --onboarded -theme party
           # build 9: the saved file itself (whole print + stickers on the frame) and its photo-only cut
           shoot decorate_export en decorate 44 --onboarded --demo-stickers --demo-export
@@ -153,6 +158,13 @@ jobs:
               print(k, "pacing", pc)
           PYX
           ls -la out/intro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lahza-shots
+          path: out/shots
+          retention-days: 1
       - name: UI tests
         if: inputs.tests != 'no'
         continue-on-error: true
@@ -169,6 +181,14 @@ jobs:
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
           ls out/test_shots | head -40
           rm -rf out/tests.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lahza-tests
+          path: |
+            out/test_summary.txt
+            out/test_exit.txt
+          retention-days: 1
       - name: Other sizes (SE, Pro Max)
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
@@ -221,6 +241,13 @@ jobs:
             xcrun simctl shutdown "$U"
           done
           cat out/sizes/layout.txt; ls out/sizes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lahza-sizes
+          path: out/sizes
+          retention-days: 1
       - name: QA sweep (every control, SE + Pro Max, English + Arabic)
         if: always() && steps.build.outcome == 'success' && inputs.tests != 'no'
         continue-on-error: true
