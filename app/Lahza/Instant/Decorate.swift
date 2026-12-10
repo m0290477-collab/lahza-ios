@@ -354,12 +354,12 @@ struct DecorateView: View {
                 Label(L("deco.saved"), systemImage: "checkmark.circle.fill")
                     .font(Clay.font(17, .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 18).frame(height: 48)
-                    .background(Capsule().fill(Clay.ink.opacity(0.9)))
+                    .background(Capsule().fill(Color.black.opacity(0.85)))
                     .transition(.scale.combined(with: .opacity))
                     .accessibilityIdentifier("deco.saved")
             }
         }
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, .dark)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityIdentifier("deco.view")
         .onAppear {
@@ -403,7 +403,7 @@ struct DecorateView: View {
                     Image(systemName: "square.and.arrow.down.fill")
                     Text(verbatim: L("deco.save"))
                 }
-                .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                .font(Clay.font(15, .heavy)).foregroundStyle(Clay.onAccent)
                 .padding(.horizontal, 14).frame(height: 44)
                 .background(Capsule().fill(Clay.accent))
                 .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
@@ -476,7 +476,7 @@ struct DecorateView: View {
                     } label: {
                         Image(systemName: "xmark").font(.system(size: 11 / max(0.3, sc), weight: .heavy)).foregroundStyle(.white)
                             .frame(width: 24 / max(0.3, sc), height: 24 / max(0.3, sc))
-                            .background(Circle().fill(Clay.ink))
+                            .background(Circle().fill(Color.black.opacity(0.8)))
                     }
                     .buttonStyle(.plain)
                     .offset(x: 14 / max(0.3, sc), y: -14 / max(0.3, sc))
@@ -525,9 +525,9 @@ struct DecorateView: View {
                         } label: {
                             Label(p.title, systemImage: p.icon)
                                 .font(Clay.font(14, .heavy))
-                                .foregroundStyle(pack == p.id ? Color.white : Clay.ink)
+                                .foregroundStyle(pack == p.id ? Clay.onAccent : Clay.ink)
                                 .padding(.horizontal, 12).frame(height: 34)
-                                .background(Capsule().fill(pack == p.id ? Clay.ink : Color.white.opacity(0.8)))
+                                .background(Capsule().fill(pack == p.id ? Clay.accent : Clay.creamDeep))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("deco.tab.\(p.id)")

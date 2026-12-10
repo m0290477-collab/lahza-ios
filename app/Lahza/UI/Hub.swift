@@ -59,7 +59,7 @@ struct SettingsHub: View {
         }
         .foregroundStyle(Clay.ink)
         .tint(Clay.accent)
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, .dark)
         .fullScreenCover(isPresented: $customize) {
             CustomizeView()
                 .environmentObject(model)
@@ -279,7 +279,7 @@ struct ControlsSettingsView: View {
                         tested = true
                     } label: {
                         Label(L("ctl.test"), systemImage: "waveform")
-                            .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                            .font(Clay.font(15, .heavy)).foregroundStyle(Clay.onAccent)
                             .padding(.horizontal, 16).frame(height: 44)
                             .background(Capsule().fill(Clay.accent))
                     }
@@ -416,7 +416,7 @@ struct StyleDetailView: View {
                     model.selectLook(id: look.id, animated: true, sound: true)
                     dismiss()
                 } label: {
-                    Text(verbatim: L("styles.use")).font(Clay.font(17, .heavy)).foregroundStyle(.white)
+                    Text(verbatim: L("styles.use")).font(Clay.font(17, .heavy)).foregroundStyle(Clay.onAccent)
                         .frame(maxWidth: .infinity).frame(height: 52)
                         .background(Capsule().fill(Clay.accent))
                 }
@@ -592,9 +592,9 @@ struct GuideView: View {
                     GeometryReader { g in
                         ForEach(Array(callouts.enumerated()), id: \.offset) { i, c in
                             Text(verbatim: "\(i + 1)")
-                                .font(Clay.font(13, .heavy)).foregroundStyle(.white)
+                                .font(Clay.font(13, .heavy)).foregroundStyle(Clay.onAccent)
                                 .frame(width: 24, height: 24)
-                                .background(Circle().fill(Clay.ink))
+                                .background(Circle().fill(Clay.accent))
                                 .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
                                 .position(x: g.size.width * c.1.x, y: g.size.height * c.1.y)
                         }
@@ -607,8 +607,8 @@ struct GuideView: View {
                 CreamPanel {
                     ForEach(Array(callouts.enumerated()), id: \.offset) { i, c in
                         HStack(alignment: .top, spacing: 10) {
-                            Text(verbatim: "\(i + 1)").font(Clay.font(13, .heavy)).foregroundStyle(.white)
-                                .frame(width: 24, height: 24).background(Circle().fill(Clay.ink))
+                            Text(verbatim: "\(i + 1)").font(Clay.font(13, .heavy)).foregroundStyle(Clay.onAccent)
+                                .frame(width: 24, height: 24).background(Circle().fill(Clay.accent))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: L(c.0)).font(Clay.font(15, .heavy))
                                 Text(verbatim: L(c.0 + ".s")).font(.system(size: 13)).foregroundStyle(Clay.inkSoft).fixedSize(horizontal: false, vertical: true)
@@ -698,7 +698,7 @@ struct CustomizeView: View {
                                 Text(verbatim: p.title).font(Clay.font(15, .heavy))
                                     .foregroundStyle(part == p ? Clay.ink : Clay.inkSoft)
                                     .padding(.horizontal, 12).frame(height: 34)
-                                    .background(Capsule().fill(part == p ? Color.white : Color.clear))
+                                    .background(Capsule().fill(part == p ? Clay.creamDeep : Color.clear))
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("customize.tab.\(p.rawValue)")
@@ -730,9 +730,9 @@ struct CustomizeView: View {
                             apply(t, sweep: false)
                         } label: {
                             Text(verbatim: s.title).font(Clay.font(13, .heavy))
-                                .foregroundStyle(working.shape == s ? Color.white : Clay.ink)
+                                .foregroundStyle(working.shape == s ? Clay.onAccent : Clay.ink)
                                 .padding(.horizontal, 10).frame(height: 30)
-                                .background(Capsule().fill(working.shape == s ? Clay.ink : Clay.creamDeep.opacity(0.5)))
+                                .background(Capsule().fill(working.shape == s ? Clay.accent : Clay.creamDeep.opacity(0.5)))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("customize.shape.\(s.rawValue)")
@@ -760,8 +760,8 @@ struct CustomizeView: View {
                         model.showCustomize = false
                         dismissSelf()
                     } label: {
-                        Text(verbatim: L("customize.done")).font(Clay.font(18, .heavy)).foregroundStyle(.white)
-                            .frame(width: 160, height: 52).background(Capsule().fill(Clay.ink))
+                        Text(verbatim: L("customize.done")).font(Clay.font(18, .heavy)).foregroundStyle(Clay.onAccent)
+                            .frame(width: 160, height: 52).background(Capsule().fill(Clay.accent))
                     }
                     .buttonStyle(PressStyle(depth: 3))
                     .accessibilityIdentifier("customize.done")
@@ -782,8 +782,8 @@ struct CustomizeView: View {
                     .ignoresSafeArea(edges: .bottom)
             )
         }
-        .background(Color(red: 0.975, green: 0.94, blue: 0.89).ignoresSafeArea())
-        .environment(\.colorScheme, .light)
+        .background(Clay.backdrop.ignoresSafeArea())
+        .environment(\.colorScheme, .dark)
         .foregroundStyle(Clay.ink)
         .accessibilityIdentifier("customize.view")
         .onAppear {

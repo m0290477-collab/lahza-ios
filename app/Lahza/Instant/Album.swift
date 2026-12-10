@@ -46,7 +46,7 @@ struct AlbumView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: selected?.id)
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, .dark)
         .onAppear {
             // screenshot deep link: open the first print straight into the sticker editor
             if model.albumRoute == "decorate", let first = items.first { selected = first }

@@ -52,7 +52,7 @@ struct WelcomeCard: View {
             .scaleEffect(appear ? 1 : 0.85)
             .opacity(appear ? 1 : 0)
         }
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, .dark)
         .onAppear {
             Feedback.shared.prepare()
             Feedback.shared.play(.pop)

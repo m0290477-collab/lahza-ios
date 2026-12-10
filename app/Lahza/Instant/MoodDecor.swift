@@ -35,11 +35,11 @@ private struct Scatter {
 struct CameraBackdrop: View {
     @EnvironmentObject var themeStore: ThemeStore
     var body: some View {
-        if let m = themeStore.theme.mood {
-            let c = m.backdrop
-            LinearGradient(colors: [c.top.color, c.bottom.color], startPoint: .top, endPoint: .bottom)
-        } else {
-            Clay.backdrop
+        // build 15: near-black everywhere; the camera's accent glows softly behind it
+        let acc = AppPalette.for(themeStore.theme.mood).accent
+        ZStack {
+            LinearGradient(colors: [Color(white: 0.06), Color(white: 0.015)], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [acc.opacity(0.30), acc.opacity(0.0)], center: UnitPoint(x: 0.5, y: 0.52), startRadius: 0, endRadius: 420)
         }
     }
 }

@@ -166,6 +166,12 @@ final class Feedback {
         if soundsOn && !muted { sound(f, volume: 0.35 + 0.65 * intensity) }
     }
 
+    /// Build 15: haptic only (the intro video carries its own sounds).
+    func hapticOnly(_ f: Feel, intensity: Float = 1) {
+        onPlay?(f)
+        if hapticsOn { haptic(f, intensity: intensity) }
+    }
+
     // MARK: haptics
 
     private func setupHaptics() {

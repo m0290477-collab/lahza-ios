@@ -13,9 +13,8 @@ struct CameraScreen: View {
     var body: some View {
         GeometryReader { geo in
             InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current, shape: theme.theme.shape, topper: theme.theme.topper))
-                .id(theme.revision)
-                // the live camera swaps at once (two copies of the live preview must never overlap)
-                .transaction { $0.animation = nil }
+                // build 15: no rebuild on a camera change (every part observes the theme and redraws in place), so the
+                // live preview never flashes, freezes or goes grey while switching
                 .onAppear { model.engine.setPreviewAngle(90) }
         }
         .overlay(alignment: .topLeading) {
@@ -374,7 +373,7 @@ struct BackdropGlow: View {
     let lay: BodyLayout
     var body: some View {
         let b = lay.body
-        let dark = themeStore.theme.mood?.darkBackdrop ?? false
+        let dark = true // build 15: the backdrop is always near-black
         ZStack(alignment: .topLeading) {
             RadialGradient(colors: [Color.white.opacity(dark ? 0.10 : 0.8), .clear], center: .center, startRadius: 0, endRadius: max(b.width, b.height) * 0.7)
                 .frame(width: b.width * 1.8, height: b.height * 1.3)
@@ -751,7 +750,7 @@ struct SelfieSwitch: View {
                     GlossPlastic(shape: Circle(), base: t.rgb(.trim), sheen: 0.9, edge: 1.5)
                     Image(systemName: on ? "person.fill" : "camera.fill")
                         .font(.system(size: h * 0.34, weight: .bold))
-                        .foregroundStyle(Clay.ink.opacity(0.85))
+                        .foregroundStyle(Clay.bodyInk.opacity(0.85))
                         .rotationEffect(.degrees(model.iconAngle))
                 }
                 .frame(width: h - 6, height: h - 6)
@@ -949,10 +948,10 @@ struct DrawerHandle: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                     // grip ridges
                     VStack(spacing: 2 * u) {
-                        ForEach(0..<3, id: \.self) { _ in Capsule().fill(Clay.ink.opacity(0.25)).frame(width: 10 * u, height: 1.6 * u) }
+                        ForEach(0..<3, id: \.self) { _ in Capsule().fill(Clay.bodyInk.opacity(0.25)).frame(width: 10 * u, height: 1.6 * u) }
                     }
                 }
-                .foregroundStyle(Clay.ink.opacity(0.85))
+                .foregroundStyle(Clay.bodyInk.opacity(0.85))
                 .padding(.horizontal, 8 * u)
             }
         }

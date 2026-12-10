@@ -504,12 +504,33 @@ final class AppModel: ObservableObject {
 
     /// The intro chose the colourway; only now (after "Ready!") does the camera ask for access and start.
     /// Photos is asked at the first save, Location only when geotagging is turned on in Settings.
+    /// Build 15: swipe the viewfinder left / right for the next / previous camera body. One step per swipe,
+    /// debounced (no double skips), haptic tick, the name shows on the glass. The live preview is not rebuilt.
+    private var lastCameraSwitch: CFTimeInterval = 0
+    func switchCamera(_ delta: Int) {
+        let now = CACurrentMediaTime()
+        guard now - lastCameraSwitch > 0.28 else { return }
+        lastCameraSwitch = now
+        let list = CameraTheme.presets
+        let cur = ThemeStore.shared.theme
+        let i = list.firstIndex(where: { $0.id == cur.id }) ?? list.firstIndex(where: { $0.mood != nil && $0.mood == cur.mood }) ?? 0
+        let next = list[(i + delta + list.count) % list.count]
+        feel.play(.theme, intensity: 0.8)
+        ThemeStore.shared.commit(next)
+        let name = next.number + " " + next.name
+        lookToast = name
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+            if self?.lookToast == name { self?.lookToast = nil }
+        }
+    }
+
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)
         withAnimation(.easeInOut(duration: 0.45)) { showIntro = false }
         if !settings.onboarded { settings.onboarded = true }
         feel.play(.chime, intensity: 0.6)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+        // build 15: start at once (the camera asks for access and configures while the intro fades)
+        DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if !self.engine.running { self.engine.start() }
             if self.settings.embedLocation { self.location.start() }

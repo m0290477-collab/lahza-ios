@@ -165,9 +165,9 @@ struct FrameChoice: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .bold))
                 Text(verbatim: L(key)).font(Clay.font(compact ? 12 : 13, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(withFrame == v ? Color.white : Clay.ink)
+            .foregroundStyle(withFrame == v ? Clay.onAccent : Clay.ink)
             .padding(.horizontal, compact ? 9 : 12).frame(height: compact ? 28 : 32)
-            .background(Capsule().fill(withFrame == v ? Clay.ink : Color.clear))
+            .background(Capsule().fill(withFrame == v ? Clay.accent : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(v ? "export.frame" : "export.photo")

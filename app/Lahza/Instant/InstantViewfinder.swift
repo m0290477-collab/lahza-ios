@@ -124,12 +124,14 @@ struct ViewfinderView: View {
                 if !showcase { PreviewSurface(renderer: engine.renderer) }
                 if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
                     // neutral glass until the first live frame (owner saw a solid dark red at launch)
+                    // build 15: dark glass with a soft reflection (no picture / icon placeholder)
                     ZStack {
-                        LinearGradient(colors: [Color(white: 0.22), Color(white: 0.14)], startPoint: .top, endPoint: .bottom)
-                        Image(systemName: "camera.aperture")
-                            .font(.system(size: 30 * u, weight: .light))
-                            .foregroundStyle(Color.white.opacity(0.28))
+                        LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.05)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 40 * u).rotationEffect(.degrees(28)).offset(x: -40 * u)
+                        Rectangle().fill(Color.white.opacity(0.05)).frame(width: 12 * u).rotationEffect(.degrees(28)).offset(x: -4 * u)
                     }
+                    .clipped()
                     .transition(.opacity)
                     .allowsHitTesting(false)
                 }
@@ -150,21 +152,26 @@ struct ViewfinderView: View {
             })
             .simultaneousGesture(DragGesture(minimumDistance: 14)
                 .onChanged { v in
-                    // up/down = exposure, left/right = focus (switches to manual focus)
+                    // up/down = exposure; left/right = a swipe to the next / previous camera (build 15)
                     if dragAxis == 0 {
                         dragAxis = abs(v.translation.height) >= abs(v.translation.width) ? 1 : 2
                         lastSteps = 0
-                        model.scrub = dragAxis == 1 ? .ev : .focus
+                        if dragAxis == 1 { model.scrub = .ev }
                     }
+                    guard dragAxis == 1 else { return }
                     let px: CGFloat = 16 * u
-                    let steps: Int = dragAxis == 1 ? Int((-v.translation.height / px).rounded(.towardZero)) : Int((v.translation.width / px).rounded(.towardZero))
+                    let steps: Int = Int((-v.translation.height / px).rounded(.towardZero))
                     let delta = steps - lastSteps
                     if delta != 0 {
-                        model.rotor(dragAxis == 1 ? .ev : .focus).step(delta)
+                        model.rotor(.ev).step(delta)
                         lastSteps = steps
                     }
                 }
-                .onEnded { _ in
+                .onEnded { v in
+                    if dragAxis == 2 {
+                        let dx = abs(v.predictedEndTranslation.width) > abs(v.translation.width) ? v.predictedEndTranslation.width : v.translation.width
+                        if abs(dx) > 50 * u { model.switchCamera(dx < 0 ? 1 : -1) }
+                    }
                     dragAxis = 0
                     lastSteps = 0
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { model.scrub = nil }
@@ -310,7 +317,7 @@ struct LensChips: View {
                         .rotationEffect(.degrees(model.iconAngle))
                         .frame(width: light ? 38 * u : 27 * u, height: light ? 38 * u : 27 * u)
                         .background(Circle().fill(chipFill(on)))
-                        .overlay(Circle().strokeBorder(light ? Clay.creamDeep : Color.white.opacity(0.25), lineWidth: light ? 1.5 : 1))
+                        .overlay(Circle().strokeBorder(light ? Clay.bodyCreamDeep : Color.white.opacity(0.25), lineWidth: light ? 1.5 : 1))
                         .shadow(color: light ? Clay.shadow.opacity(0.25) : .clear, radius: 2, y: 2)
                 }
                 .buttonStyle(SquishStyle())
@@ -324,11 +331,11 @@ struct LensChips: View {
     }
 
     private func chipFill(_ on: Bool) -> Color {
-        light ? (on ? Clay.sky : Clay.creamLight) : (on ? Clay.creamLight : Color.black.opacity(0.35))
+        light ? (on ? Clay.sky : Clay.bodyCreamLight) : (on ? Clay.bodyCreamLight : Color.black.opacity(0.35))
     }
 
     private func chipText(_ on: Bool) -> Color {
-        light ? (on ? Color.white : Clay.ink) : (on ? Clay.ink : Color.white)
+        light ? (on ? Color.white : Clay.bodyInk) : (on ? Clay.bodyInk : Color.white)
     }
 }
 
@@ -398,7 +405,7 @@ struct HistogramView: View {
             }
             path.addLine(to: CGPoint(x: size.width, y: size.height))
             path.closeSubpath()
-            ctx.fill(path, with: .color(Clay.creamLight.opacity(0.85)))
+            ctx.fill(path, with: .color(Clay.bodyCreamLight.opacity(0.85)))
         }
         .frame(width: 60 * u, height: 24 * u)
         .padding(5)

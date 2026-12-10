@@ -43,7 +43,7 @@ struct PanelTitle: View {
         Text(verbatim: isArabicUI ? L(key) : L(key).uppercased())
             .font(Clay.font(11, .heavy))
             .latinTracking(1.1)
-            .foregroundStyle(Clay.coralDeep)
+            .foregroundStyle(Clay.accent)
     }
 }
 

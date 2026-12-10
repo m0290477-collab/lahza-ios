@@ -76,6 +76,8 @@ final class IntroRenderer {
     private var extras: [SCNNode] = []
     private var fx: [SCNNode] = []   // sparks / hearts / glints (pure functions of t)
     private var plate = SCNNode()
+    private var beam = SCNNode()
+    private var confetti: [SCNNode] = []
 
     /// One flying part: its node, rest transform, when it arrives, how long it takes.
     private struct Part {
@@ -108,6 +110,11 @@ final class IntroRenderer {
         c.zNear = 0.1
         c.zFar = 100
         c.wantsHDR = false
+        // cinematic depth of field (soft bokeh on the near effects for Love / Luxury)
+        c.wantsDepthOfField = true
+        c.fStop = (variant == .love || variant == .luxury) ? 1.6 : 4.0
+        c.apertureBladeCount = 6
+        c.focalBlurSampleCount = 12
         camNode.camera = c
         scene.rootNode.addChildNode(camNode)
         scene.rootNode.addChildNode(cam.root)
@@ -121,9 +128,13 @@ final class IntroRenderer {
         if variant == .rage {
             cam.setFinish(.body, metal: 0.4, rough: 0.5)
         }
+        // the viewfinder is dark glass with a reflection (no picture placeholder)
+        cam.glassMat?.diffuse.contents = Self.darkGlass()
+        cam.glassMat?.emission.contents = UIColor.black
         buildPlate()
         buildExtras()
         buildFX()
+        buildBeamAndConfetti()
         // the parts, in the order of the six steps
         let d: Double = {
             switch variant.style {
@@ -329,6 +340,7 @@ final class IntroRenderer {
         }
         // effects at landings
         poseFX(t)
+        poseBeamAndConfetti(t)
         // test shot: the shutter dome sinks, the flash fires
         let sh = IntroTimeline.shot
         let press = max(0, 1 - abs(t - (sh - 0.1)) / 0.18)
@@ -393,38 +405,132 @@ final class IntroRenderer {
         }
     }
 
-    /// 3/4 view that drifts; turns round for the lens; faces you for the shot; dollies out for the print.
+    /// Each variant has its own camera move: Luxury a slow high orbit, Funny a playful wobble and a full spin,
+    /// Rage a low dramatic angle with shakes, Love a gentle dolly-in. All turn round for the lens and face you
+    /// for the test shot, then dolly out so the whole print fits.
     private func poseRig(_ t: Double) {
         let s1 = IntroTimeline.steps[1].2
+        let ff = IntroTimeline.faceFront
+        // base yaw path (shared turn for the lens)
         var yaw: Double
-        if t < s1 {
-            yaw = mix(-0.62, -0.42, t / s1)
-        } else if t < s1 + 1.8 {
-            yaw = mix(-0.42, 2.55, easeInOut((t - s1) / 0.55)) + 0.12 * clamp01((t - s1 - 0.55) / 1.25)
-        } else if t < s1 + 2.45 {
-            yaw = mix(2.67, -0.5, easeInOut((t - s1 - 1.8) / 0.65))
-        } else if t < IntroTimeline.faceFront {
-            yaw = mix(-0.5, 0.42, (t - s1 - 2.45) / (IntroTimeline.faceFront - s1 - 2.45))
-        } else {
-            yaw = mix(0.42, 0, easeInOut((t - IntroTimeline.faceFront) / 0.8))
+        let a0: Double, a1: Double
+        switch variant {
+        case .luxury: a0 = -0.95; a1 = 0.85
+        case .funny: a0 = -0.55; a1 = 0.45
+        case .rage: a0 = -0.38; a1 = 0.3
+        case .love: a0 = -0.5; a1 = 0.35
         }
-        let out = easeInOut((t - IntroTimeline.faceFront) / 1.0)
-        let dist = mix(15.0, 18.5, out)
-        let ty = mix(0.7, -0.5, out)
-        let pitch = mix(0.10, 0.04, out)
+        if t < s1 {
+            yaw = mix(a0, a0 + 0.2, t / s1)
+        } else if t < s1 + 1.8 {
+            yaw = mix(a0 + 0.2, 2.55, easeInOut((t - s1) / 0.55)) + 0.12 * clamp01((t - s1 - 0.55) / 1.25)
+        } else if t < s1 + 2.45 {
+            yaw = mix(2.67, a0 + 0.25, easeInOut((t - s1 - 1.8) / 0.65))
+        } else if t < ff {
+            yaw = mix(a0 + 0.25, a1, (t - s1 - 2.45) / (ff - s1 - 2.45))
+        } else {
+            yaw = mix(a1, 0, easeInOut((t - ff) / 0.8))
+        }
+        if variant == .funny && t < ff { yaw += sin(t * 2.2) * 0.08 }
+        let out = easeInOut((t - ff) / 1.0)
+        var dist: Double, pitch: Double, ty: Double
+        switch variant {
+        case .luxury: dist = 15.6; pitch = 0.24; ty = 0.62
+        case .funny: dist = 15.0; pitch = 0.1; ty = 0.7
+        case .rage: dist = 14.4; pitch = -0.14; ty = 0.82
+        case .love: dist = mix(17.6, 15.0, smooth(t / ff)); pitch = 0.06; ty = 0.7
+        }
+        dist = mix(dist, 18.5, out)
+        pitch = mix(pitch, 0.04, out)
+        ty = mix(ty, -0.5, out)
         // Rage: a short shake on each slam
         var shake = 0.0
         if variant == .rage {
             for p in parts where t >= p.start + p.dur && t < p.start + p.dur + 0.25 {
                 let a = (t - p.start - p.dur) / 0.25
-                shake += sin(a * 60) * (1 - a) * 0.035
+                shake += sin(a * 60) * (1 - a) * 0.045
             }
         }
+        // Funny: the whole camera spins once when it is finished
+        let spinK = variant == .funny ? easeInOut((t - 11.6) / 0.8) : 0
+        cam.root.eulerAngles.y = Float(spinK * 2 * .pi)
         let target = SCNVector3(Float(shake), Float(ty + shake * 0.6), 0)
         camNode.position = SCNVector3(target.x + Float(sin(yaw) * cos(pitch) * dist),
                                       target.y + Float(sin(pitch) * dist),
                                       Float(cos(yaw) * cos(pitch) * dist))
         camNode.look(at: target)
+        camNode.camera?.focusDistance = CGFloat(dist)
+    }
+
+    /// Luxury: a light beam lowers each part; Funny: confetti when the camera is done.
+    private func buildBeamAndConfetti() {
+        let cone = SCNCone(topRadius: 0.04, bottomRadius: 0.75, height: 6)
+        let m = SCNMaterial()
+        m.lightingModel = .constant
+        m.diffuse.contents = UIColor(red: 1, green: 0.9, blue: 0.62, alpha: 1)
+        m.blendMode = .add
+        m.writesToDepthBuffer = false
+        m.isDoubleSided = true
+        cone.materials = [m]
+        beam = SCNNode(geometry: cone)
+        beam.castsShadow = false
+        beam.isHidden = true
+        scene.rootNode.addChildNode(beam)
+        if variant == .funny {
+            let cols: [UIColor] = [UIColor(red: 1, green: 0.3, blue: 0.55, alpha: 1), UIColor(red: 0.24, green: 0.76, blue: 0.95, alpha: 1),
+                                   UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), UIColor(red: 0.45, green: 0.9, blue: 0.45, alpha: 1)]
+            for k in 0..<44 {
+                let b = SCNNode(geometry: SCNBox(width: 0.09, height: 0.05, length: 0.005, chamferRadius: 0))
+                let mm = SCNMaterial(); mm.lightingModel = .constant; mm.diffuse.contents = cols[k % cols.count]; mm.isDoubleSided = true
+                b.geometry?.materials = [mm]
+                b.isHidden = true
+                b.castsShadow = false
+                scene.rootNode.addChildNode(b)
+                confetti.append(b)
+            }
+        }
+    }
+
+    private func poseBeamAndConfetti(_ t: Double) {
+        beam.isHidden = true
+        if variant == .luxury, let p = parts.first(where: { t > $0.start && t < $0.start + $0.dur + 0.2 && !$0.lens }) {
+            let k = clamp01((t - p.start) / (p.dur + 0.2))
+            let wp = p.node.parent?.convertPosition(p.node.position, to: nil) ?? p.node.position
+            beam.isHidden = false
+            beam.position = SCNVector3(wp.x, wp.y + 2.9, wp.z)
+            beam.opacity = CGFloat(sin(k * .pi) * 0.22)
+        }
+        for (k, b) in confetti.enumerated() {
+            let t0 = 11.55 + Double(k % 11) * 0.03
+            let age = t - t0
+            if age < 0 || age > 2.2 { b.isHidden = true; continue }
+            b.isHidden = false
+            let x0 = (Double((k * 37) % 100) / 100 - 0.5) * 3.6
+            let vy = 2.2 + Double((k * 13) % 10) / 10 * 1.5
+            b.position = SCNVector3(Float(x0 + sin(age * 3 + Double(k)) * 0.15), Float(1.2 + vy * age - 2.4 * age * age), Float(0.9 + Double(k % 5) * 0.12))
+            b.eulerAngles = SCNVector3(Float(age * 7 + Double(k)), Float(age * 5), Float(age * 3 + Double(k)))
+            b.opacity = CGFloat(1 - smooth((age - 1.6) / 0.6))
+        }
+    }
+
+    static func darkGlass() -> UIImage {
+        let size = CGSize(width: 256, height: 340)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            let cg = ctx.cgContext
+            let cols = [UIColor(red: 0.10, green: 0.12, blue: 0.16, alpha: 1).cgColor, UIColor(red: 0.02, green: 0.03, blue: 0.05, alpha: 1).cgColor] as CFArray
+            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 1]) {
+                cg.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            // a soft diagonal reflection band
+            cg.saveGState()
+            cg.translateBy(x: size.width * 0.3, y: 0)
+            cg.rotate(by: 0.5)
+            UIColor(white: 1, alpha: 0.10).setFill()
+            cg.fill(CGRect(x: 0, y: -40, width: 46, height: size.height * 1.6))
+            UIColor(white: 1, alpha: 0.06).setFill()
+            cg.fill(CGRect(x: 60, y: -40, width: 16, height: size.height * 1.6))
+            cg.restoreGState()
+        }
     }
 
     // MARK: output

@@ -148,6 +148,29 @@ final class LahzaUITests: XCTestCase {
         }
     }
 
+    /// Build 15: swiping the viewfinder switches camera bodies one step at a time, quickly, and the camera shown
+    /// always matches the expected one (12 swipes forward, 2 back).
+    func testSwipeCameras() {
+        let order = ["funny", "love", "rage", "luxury", "royal", "horror", "party", "nostalgia", "chill", "mystery", "sad", "energy", "coral"]
+        launch(["-theme", "funny"])
+        let vf = el("vf.preview")
+        XCTAssertTrue(vf.waitForExistence(timeout: 6))
+        XCTAssertEqual(value("camera.theme"), "funny")
+        for k in 1...12 {
+            vf.swipeLeft(velocity: .fast)
+            usleep(450_000)
+            XCTAssertEqual(value("camera.theme"), order[k], "swipe \(k) shows \(order[k])")
+        }
+        shot("33_swiped_12")
+        vf.swipeRight(velocity: .fast)
+        usleep(450_000)
+        vf.swipeRight(velocity: .fast)
+        usleep(450_000)
+        XCTAssertEqual(value("camera.theme"), order[10], "two swipes back")
+        XCTAssertTrue(el("btn.shutter").exists)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     /// Build 14: Styles lists the mood cameras; one tap picks it (selected) and the camera follows.
     func testStylesMoodPick() {
         launch()

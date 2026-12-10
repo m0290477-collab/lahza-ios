@@ -147,7 +147,7 @@ jobs:
               fin = next((e["t"] for e in ev if e.get("event") == "finished"), None)
               if st is None or fin is None:
                   print(k, "incomplete", st, fin); continue
-              dur = fin - st + 0.5
+              dur = fin - st
               print(k, "intro %.2f s" % dur, "OK" if abs(dur - 20) <= 1.2 else "OUT OF RANGE")
               pc = next((e for e in ev if e.get("event") == "pacing"), None)
               print(k, "pacing", pc)

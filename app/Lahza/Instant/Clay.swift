@@ -20,26 +20,32 @@ enum Clay {
     static let cream = Color(red: 0.973, green: 0.933, blue: 0.863)
     static var creamLight: Color { pal.surfaceLight }
     static var creamDeep: Color { pal.surfaceDeep }
-    static let ink = Color(red: 0.31, green: 0.24, blue: 0.22)
-    static let inkSoft = Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.62)
+    /// Build 15 (owner 01:00): the app chrome is dark (near-black, charcoal cards, white titles, grey subtitles);
+    /// the selected camera only tints the accent. Text on the chrome:
+    static let ink = Color.white
+    static let inkSoft = Color(red: 0.63, green: 0.63, blue: 0.66)
+    /// The camera body and its drawer keep their own light, moulded-plastic palette.
+    static let bodyInk = Color(red: 0.31, green: 0.24, blue: 0.22)
+    static let bodyInkSoft = Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.62)
+    static let bodyCreamUI = Color(red: 0.973, green: 0.945, blue: 0.895)
+    static let bodyCreamLight = Color(red: 0.995, green: 0.978, blue: 0.945)
+    static let bodyCreamDeep = Color(red: 0.890, green: 0.820, blue: 0.710)
+    /// Text / icons on an accent fill (dark on the bright accents such as lime, gold, yellow).
+    static var onAccent: Color { pal.accentLuma > 0.62 ? Color.black : Color.white }
     static let glass = Color(red: 0.13, green: 0.15, blue: 0.20)
     static let rec = Color(red: 0.93, green: 0.22, blue: 0.20)
     static let shadow = Color(red: 0.45, green: 0.28, blue: 0.22)
 
     /// Soft studio backdrop: warm cream at the top melting into pale sky blue (or the mood's own backdrop).
     static var backdrop: LinearGradient {
-        if let m = ThemeStore.shared.theme.mood {
-            let c = m.backdrop
-            return LinearGradient(colors: [c.top.color, c.bottom.color], startPoint: .top, endPoint: .bottom)
-        }
-        return LinearGradient(stops: [
-            .init(color: Color(red: 0.985, green: 0.952, blue: 0.900), location: 0),
-            .init(color: Color(red: 0.965, green: 0.930, blue: 0.880), location: 0.45),
-            .init(color: Color(red: 0.860, green: 0.910, blue: 0.965), location: 1),
+        // near-black with a faint tint of the camera's accent at the bottom
+        LinearGradient(stops: [
+            .init(color: Color(white: 0.05), location: 0),
+            .init(color: Color(white: 0.02), location: 0.6),
+            .init(color: pal.accent.opacity(0.16), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
-    /// Text drawn straight on the backdrop (not on a panel): light on the dark mood backdrops.
-    static var onBackdrop: Color { (ThemeStore.shared.theme.mood?.darkBackdrop ?? false) ? Color.white.opacity(0.85) : inkSoft }
+    static var onBackdrop: Color { Color.white.opacity(0.8) }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
         .system(size: size, weight: weight, design: .rounded)
@@ -72,7 +78,7 @@ struct ClayFill<S: InsettableShape>: View {
 extension ClayFill {
     static func coral(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.coralLight, base: Clay.coral, deep: Clay.coralDeep) }
     static func sky(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.skyLight, base: Clay.sky, deep: Clay.skyDeep) }
-    static func cream(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.creamLight, base: Clay.cream, deep: Clay.creamDeep, highlight: 0.8) }
+    static func cream(_ s: S) -> ClayFill { ClayFill(shape: s, light: Color(white: 0.26), base: Color(white: 0.18), deep: Color(white: 0.11), highlight: 0.3) }
 }
 
 /// Round plastic push button (sky by default) that sinks when pressed, with its own sound + haptic.
@@ -200,38 +206,36 @@ enum Insets {
 }
 
 
-/// The app's palette for a camera (build 14). Sheets are light tints of the mood; accents are deep enough to
-/// read on them and to carry white text.
+/// The app's palette for a camera (build 15: dark chrome, the camera's colour as the accent only).
 struct AppPalette {
     let surface: Color
     let surfaceLight: Color
     let surfaceDeep: Color
     let accent: Color
     let accentSky: Color
+    let accentLuma: Double
 
-    private static func make(_ s: UInt32, _ l: UInt32, _ d: UInt32, _ a: UInt32, _ k: UInt32) -> AppPalette {
-        AppPalette(surface: hexRGB(s).color, surfaceLight: hexRGB(l).color, surfaceDeep: hexRGB(d).color, accent: hexRGB(a).color, accentSky: hexRGB(k).color)
+    private static func make(_ a: UInt32, _ k: UInt32) -> AppPalette {
+        let c = hexRGB(a)
+        return AppPalette(surface: Color(red: 0.07, green: 0.07, blue: 0.075), surfaceLight: Color(red: 0.11, green: 0.11, blue: 0.118),
+                          surfaceDeep: Color(red: 0.2, green: 0.2, blue: 0.215), accent: c.color, accentSky: hexRGB(k).color, accentLuma: c.luma)
     }
 
-    static let classic = AppPalette(surface: Color(red: 0.973, green: 0.945, blue: 0.895), surfaceLight: Color(red: 0.995, green: 0.978, blue: 0.945),
-                                    surfaceDeep: Color(red: 0.890, green: 0.820, blue: 0.710), accent: Color(red: 0.835, green: 0.400, blue: 0.345),
-                                    accentSky: Color(red: 0.384, green: 0.565, blue: 0.788))
-
     static func `for`(_ m: Mood?) -> AppPalette {
-        guard let m else { return classic }
+        guard let m else { return make(0xEF8676, 0x8DB8E6) }
         switch m {
-        case .funny: return make(0xFFF4CF, 0xFFFBEA, 0xF1D98A, 0xC9700F, 0x2C9CCB)
-        case .love: return make(0xFFE9F0, 0xFFF6F9, 0xF3BFD0, 0xD63A66, 0xC85B85)
-        case .rage: return make(0xF2E4E4, 0xFBF3F3, 0xD9B5B6, 0xB01E23, 0x5E5559)
-        case .luxury: return make(0xF3ECDD, 0xFBF7EE, 0xDCC9A0, 0x8E6E22, 0x3A3632)
-        case .royal: return make(0xEEE5F7, 0xF8F3FC, 0xCDB8E6, 0x6A3A99, 0x9C7A22)
-        case .horror: return make(0xE7ECDD, 0xF4F6EE, 0xC4CFAE, 0x4F6A2E, 0x6E7F50)
-        case .party: return make(0xEFE6FF, 0xF8F3FF, 0xCDB6F7, 0xC21F7A, 0x1690AA)
-        case .nostalgia: return make(0xF6EEDC, 0xFCF8EE, 0xE0CFA8, 0xB85E22, 0x4E8F5E)
-        case .chill: return make(0xE3F6F1, 0xF3FCF9, 0xB4E3D7, 0x257F8C, 0xC9761E)
-        case .mystery: return make(0xE9E5F5, 0xF5F3FB, 0xC7BEE6, 0x5B4C9A, 0x7A6CB8)
-        case .sad: return make(0xE6ECF2, 0xF4F7FA, 0xC3CFDC, 0x4E6378, 0x6D839A)
-        case .energy: return make(0xF1FBD6, 0xFAFEEE, 0xD6EE8F, 0x3E5A00, 0x222222)
+        case .funny: return make(0xFFC21A, 0x3EC1F3)
+        case .love: return make(0xFF6F9C, 0xFFC2D4)
+        case .rage: return make(0xE5383B, 0x9A9396)
+        case .luxury: return make(0xD4AF55, 0xE9D7A4)
+        case .royal: return make(0xB57BE8, 0xE7C25A)
+        case .horror: return make(0x8DBA3F, 0xE6E2CF)
+        case .party: return make(0xFF2E9A, 0x22E1FF)
+        case .nostalgia: return make(0xE8914A, 0x5BA56E)
+        case .chill: return make(0x4FD1C0, 0xFFB45C)
+        case .mystery: return make(0xA795FF, 0x6E5FA8)
+        case .sad: return make(0x8FB3D9, 0xC7D3DF)
+        case .energy: return make(0xC6F432, 0xFFFFFF)
         }
     }
 }

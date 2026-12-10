@@ -15,7 +15,7 @@ import UIKit
 /// 3. "Ready!" (5 s + 0.5 s fade): a test shot (shutter, flash), the print slides out of the slot, lifts to the
 ///    middle of the screen, develops, and "lahza · لحظة" is written on it.
 /// No system permission prompt is shown during the intro.
-struct IntroView: View {
+struct IntroViewLive: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var director = MoodIntroDirector()
 

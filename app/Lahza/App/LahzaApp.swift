@@ -31,7 +31,8 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            CameraScreen()
+            // build 15: the camera is not even mounted while the intro plays (full-screen, opaque, nothing heavy)
+            if !model.showIntro { CameraScreen() } else { Color.black.ignoresSafeArea() }
             if model.showWelcome {
                 WelcomeCard()
                     .transition(.opacity)
