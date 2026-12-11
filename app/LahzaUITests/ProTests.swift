@@ -34,6 +34,13 @@ final class ProTests: XCTestCase {
         shot(app, "pro_02_sheet")
         el(app, "pro.restore").tap()
         sleep(4)
+        // Restore runs AppStore.sync(), which asks the simulator's (signed-out) Apple Account to sign in: cancel it
+        let springboardR = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            var hit = false
+            for q in [springboardR, app] { let c = q.buttons["Cancel"]; if c.exists && c.isHittable { c.tap(); hit = true; sleep(1); break } }
+            if !hit { break }
+        }
         shot(app, "pro_03_restore")
         print("IAP_RESTORE_MSG \(el(app, "pro.message").exists ? el(app, "pro.message").label : "-")")
         el(app, "pro.close").tap()
@@ -52,7 +59,7 @@ final class ProTests: XCTestCase {
         var confirmed = false
         for _ in 0..<20 where !confirmed {
             for q in [app, springboard] {
-                for name in ["Purchase", "Buy", "Confirm", "OK"] {
+                for name in ["Purchase", "Buy", "Confirm", "Subscribe"] { // never "OK": that is the Apple Account sign-in
                     let b = q.buttons[name]
                     if b.exists && b.isHittable { b.tap(); confirmed = true; break }
                 }
