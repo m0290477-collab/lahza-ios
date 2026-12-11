@@ -30,7 +30,8 @@ struct AlbumView: View {
                         selected = it
                     }
                 } else {
-                    PinBoard(items: items) { it in
+                    // health audit: video prints stop looping while a print is open on top of the board
+                    PinBoard(items: items, live: selected == nil) { it in
                         model.feel.play(.printSlide)
                         selected = it
                     }
@@ -130,6 +131,7 @@ struct AlbumEmpty: View {
 
 struct PinBoard: View {
     let items: [RollItem]
+    var live = true
     let open: (RollItem) -> Void
 
     var body: some View {
@@ -140,7 +142,7 @@ struct PinBoard: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: spacing), count: cols), spacing: 16) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                        PinnedPrint(item: it, index: i, width: w)
+                        PinnedPrint(item: it, index: i, width: w, live: live)
                             .onTapGesture { open(it) }
                             .accessibilityElement(children: .ignore)
                             .accessibilityIdentifier("roll.item.\(i)")
@@ -161,6 +163,7 @@ struct PinnedPrint: View {
     let item: RollItem
     let index: Int
     let width: CGFloat
+    var live = true
     @EnvironmentObject var roll: RollStore
 
     var body: some View {
@@ -169,7 +172,7 @@ struct PinnedPrint: View {
         ZStack(alignment: .top) {
             RollPrint(item: item, image: roll.thumbnail(item), width: width)
                 // build 42: a video print plays silently in a loop as the card
-                .overlay { if item.isVideo { LivePrintLayer(item: item, width: width) } }
+                .overlay { if item.isVideo && live { LivePrintLayer(item: item, width: width) } }
                 // build 18: a contact shadow plus a soft lifted shadow (the print curls off the board a little)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.4), radius: 1, x: 0, y: 1)
