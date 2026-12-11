@@ -168,6 +168,8 @@ final class ThemeStore: ObservableObject {
         if let id = LaunchArgs.value("-theme"), let p = CameraTheme.presets.first(where: { $0.id == id }) { t = p }
         // build 14 renumbered the colourways (the 12 moods come first): keep a saved preset's number current
         if let p = CameraTheme.presets.first(where: { $0.id == t.id }) { t.number = p.number }
+        // launch build: a saved camera that is now part of Lahza Pro opens as the free Coral until unlocked
+        if Pro.shared.isLocked(t.id) { t = CameraTheme.coral }
         theme = t
         saved = t
         Self.applyPack(t)
@@ -193,6 +195,14 @@ final class ThemeStore: ObservableObject {
     }
 
     func commit(_ t: CameraTheme? = nil) {
+        // launch build: a camera locked behind Lahza Pro is never saved; the unlock sheet opens instead and the
+        // camera is applied right after a purchase / restore
+        if self === ThemeStore.shared, Pro.shared.isLocked((t ?? theme).id) {
+            let want = t ?? theme
+            preview(saved)
+            UnlockPresenter.shared.show(camera: want.id) { [weak self] ok in if ok { self?.commit(want) } }
+            return
+        }
         let before = saved.mood
         if let t { preview(t) }
         // always redraw the camera on commit (the intro's pick must show on the camera screen)

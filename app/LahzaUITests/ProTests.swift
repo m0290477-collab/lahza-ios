@@ -1,0 +1,73 @@
+import XCTest
+
+/// Launch build: Lahza Pro (one non-consumable). Six cameras free, the rest locked with a badge; tapping a locked
+/// camera opens the unlock sheet (Unlock / Restore / Not now) and never switches to it; StoreKit config purchase.
+final class ProTests: XCTestCase {
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    func testLockUnlockRestore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--locked", "-scene", "styles",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let luxury = el(app, "styles.body.luxury")
+        XCTAssertTrue(luxury.waitForExistence(timeout: 10), "Styles grid")
+        XCTAssertTrue(el(app, "lock.luxury").exists, "luxury carries a lock")
+        for free in ["coral", "sunny", "night", "funny", "love", "nostalgia"] {
+            XCTAssertFalse(el(app, "lock.\(free)").exists, "\(free) is free")
+        }
+        let locks = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'lock.'")).count
+        print("IAP_LOCKS \(locks)")
+        shot(app, "pro_01_styles_locked")
+        luxury.tap()
+        let sheet = el(app, "pro.sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "unlock sheet opens on a locked camera")
+        XCTAssertTrue(el(app, "pro.buy").exists, "Unlock button")
+        XCTAssertTrue(el(app, "pro.restore").exists, "Restore Purchases")
+        sleep(2)
+        print("IAP_BUY_LABEL \(el(app, "pro.buy").label)")
+        shot(app, "pro_02_sheet")
+        el(app, "pro.restore").tap()
+        sleep(4)
+        shot(app, "pro_03_restore")
+        print("IAP_RESTORE_MSG \(el(app, "pro.message").exists ? el(app, "pro.message").label : "-")")
+        el(app, "pro.close").tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: sheet); waitForExpectations(timeout: 5)
+        XCTAssertNotEqual((el(app, "camera.theme").value as? String) ?? "", "luxury", "locked camera not applied")
+        // a free camera applies at once
+        el(app, "styles.body.sunny").tap()
+        sleep(1)
+        XCTAssertFalse(sheet.exists, "no sheet for a free camera")
+        // buy (StoreKit configuration in the simulator)
+        luxury.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        el(app, "pro.buy").tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var confirmed = false
+        for _ in 0..<20 where !confirmed {
+            for q in [app, springboard] {
+                for name in ["Purchase", "Buy", "Confirm", "OK"] {
+                    let b = q.buttons[name]
+                    if b.exists && b.isHittable { b.tap(); confirmed = true; break }
+                }
+                if confirmed { break }
+            }
+            if !confirmed { usleep(500_000) }
+        }
+        print("IAP_STOREKIT_UI \(confirmed)")
+        if confirmed {
+            sleep(3)
+            for name in ["OK", "Done"] { let b = app.alerts.buttons[name]; if b.exists { b.tap() } }
+            let lockGone = NSPredicate(format: "exists == false")
+            expectation(for: lockGone, evaluatedWith: el(app, "lock.luxury")); waitForExpectations(timeout: 15)
+            print("IAP_UNLOCKED true")
+            shot(app, "pro_04_unlocked")
+        }
+    }
+}
