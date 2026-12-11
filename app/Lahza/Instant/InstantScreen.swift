@@ -78,6 +78,9 @@ struct BodyLayout {
     let albumD: CGFloat
     let flipCenter: CGPoint
     let flipSize: CGSize
+    /// Build 55 (owner): the photo / video switch sits on the body, between the album and the selfie switch.
+    let modeCenter: CGPoint
+    let modeSize: CGSize
     let shutterCenter: CGPoint
     let shutterD: CGFloat
     let dialCenter: CGPoint
@@ -143,6 +146,11 @@ struct BodyLayout {
             albumCenter = CGPoint(x: b.minX + 0.155 * W, y: rowY)
             flipSize = CGSize(width: 0.19 * W, height: 0.095 * W)
             flipCenter = CGPoint(x: b.maxX - 0.17 * W, y: rowY)
+            // same size as the selfie switch (same rendered track), centred in the gap between the album and the
+            // selfie switch, a little higher so its 44 pt hit area stays clear of the shutter
+            modeSize = CGSize(width: 0.19 * W, height: 0.095 * W)
+            let gapL: CGFloat = albumCenter.x + albumD / 2, gapR: CGFloat = flipCenter.x - flipSize.width / 2
+            modeCenter = CGPoint(x: (gapL + gapR) / 2, y: rowY - 0.02 * W)
             shutterD = 0.29 * W
             let sy: CGFloat = rowY + 0.2 * W
             shutterCenter = CGPoint(x: b.midX - 0.02 * W, y: sy)
@@ -193,6 +201,10 @@ struct BodyLayout {
             albumCenter = CGPoint(x: colX + 0.1 * H, y: y0 + pad + 0.08 * H)
             flipSize = CGSize(width: 0.19 * H, height: 0.105 * H)
             flipCenter = CGPoint(x: b.maxX - pad - 0.1 * H, y: albumCenter.y)
+            let gapL: CGFloat = albumCenter.x + albumD / 2, gapR: CGFloat = flipCenter.x - flipSize.width / 2
+            let mw: CGFloat = min(0.19 * H, max(40, gapR - gapL - 0.04 * H))
+            modeSize = CGSize(width: mw, height: mw * 0.5)
+            modeCenter = CGPoint(x: (gapL + gapR) / 2, y: albumCenter.y)
             shutterD = 0.36 * H
             let sy: CGFloat = y0 + 0.47 * H
             shutterCenter = CGPoint(x: colX + shutterD / 2 + 0.01 * H, y: sy)
@@ -286,6 +298,9 @@ struct InstantCamera: View {
                 .flattened(pad: 10 * lay.u)
                 .introPart(4)
                 .position(lay.flipCenter)
+            BodyModeSwitch(size: lay.modeSize)
+                .introPart(4)
+                .position(lay.modeCenter)
             ShutterButton(d: lay.shutterD, u: lay.u)
                 .flattened(pad: 16 * lay.u)
                 .introPart(5)
@@ -864,6 +879,81 @@ struct SelfieSwitch: View {
         .accessibilityIdentifier("toggle.flip")
         .accessibilityLabel(L("a11y.flip"))
         .accessibilityValue(on ? L("flip.selfie") : L("flip.back"))
+    }
+}
+
+/// Build 55 (owner): photo / video on the body, a two-position slide switch built from the same parts as the
+/// selfie switch (the camera's own rendered track and knob on real bodies, gloss plastic in the body's colours on
+/// drawn ones). Camera glyph on the left, video glyph on the right; the knob carries the live mode (a red dot in
+/// video). Tapping it goes through AppModel.setMode (feel + the non-blocking engine switch). Locked while recording.
+struct BodyModeSwitch: View {
+    @EnvironmentObject var themeStore: ThemeStore
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var engine: CameraEngine
+    @Environment(\.lahzaShowcase) private var showcase
+    let size: CGSize
+
+    var body: some View {
+        let t = themeStore.theme
+        let video = engine.mode == .video
+        let h = size.height
+        let real = RealSkin.on(t)
+        ZStack {
+            if real {
+                RealPart(t: t, name: "fliptrack", size: CGSize(width: size.width * 0.30 / 0.19, height: h * 0.20 / 0.095))
+            } else {
+                Capsule().fill(t.darker(.body).opacity(0.6)).frame(width: size.width + 4, height: h + 4).blur(radius: 1.5)
+                GlossPlastic(shape: Capsule(), base: t.rgb(.buttons), sheen: 0.7, edge: 2)
+                    .overlay(Capsule().inset(by: 2).stroke(Color.black.opacity(0.12), lineWidth: 2).blur(radius: 1.5).offset(y: 1).clipShape(Capsule()))
+            }
+            // the free end shows the other mode, engraved into the track
+            Image(systemName: video ? "camera.fill" : "video.fill")
+                .font(.system(size: h * 0.30, weight: real ? .medium : .heavy))
+                .foregroundStyle(real ? Color.white.opacity(0.55) : t.ink(on: .buttons).opacity(0.7))
+                .rotationEffect(.degrees(model.iconAngle))
+                .frame(width: size.width - h, height: h)
+                .frame(width: size.width, alignment: video ? .leading : .trailing)
+            ZStack {
+                if real {
+                    RealPart(t: t, name: "flipknob", size: CGSize(width: h * 0.14 / 0.095, height: h * 0.14 / 0.095))
+                } else {
+                    GlossPlastic(shape: Circle(), base: t.rgb(.trim), sheen: 0.9, edge: 1.5)
+                        .padding(3)
+                        .shadow(color: Clay.shadow.opacity(0.35), radius: 2, y: 2)
+                }
+                Image(systemName: video ? "video.fill" : "camera.fill")
+                    .font(.system(size: h * 0.27, weight: .bold))
+                    .foregroundStyle(real ? Color.black.opacity(0.6) : Clay.bodyInk.opacity(0.85))
+                    .rotationEffect(.degrees(model.iconAngle))
+                if video {
+                    Circle().fill(Color(red: 0.93, green: 0.16, blue: 0.14))
+                        .frame(width: h * 0.16, height: h * 0.16)
+                        .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 0.8))
+                        .offset(x: h * 0.24, y: -h * 0.24)
+                }
+            }
+            .frame(width: h, height: h)
+            .frame(width: size.width, alignment: video ? .trailing : .leading)
+        }
+        .frame(width: size.width, height: h)
+        .animation(.spring(response: 0.24, dampingFraction: 0.68), value: video)
+        .opacity(engine.isRecording ? 0.55 : 1)
+        // 44 pt hit target round the drawn switch
+        .frame(width: max(44, size.width), height: max(44, h))
+        .contentShape(Rectangle())
+        .onTapGesture { toggle() }
+        .allowsHitTesting(!showcase)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("switch.capture")
+        .accessibilityLabel(video ? L("mode.video") : L("mode.photo"))
+        .accessibilityValue(video ? L("mode.video") : L("mode.photo"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { toggle() }
+    }
+
+    private func toggle() {
+        guard !engine.isRecording else { model.feel.play(.endStop); return }
+        model.setMode(engine.mode == .video ? .photo : .video)
     }
 }
 

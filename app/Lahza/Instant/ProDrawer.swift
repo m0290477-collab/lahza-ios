@@ -41,9 +41,8 @@ struct DrawerTray: View {
                 ModeSegment(u: u)
                     .fixedSize()
                     .layoutPriority(2)
-                Spacer(minLength: 2 * u)
-                CaptureSwitch(u: u)
-                Spacer(minLength: 2 * u)
+                // build 55 (owner): photo / video moved onto the camera body (BodyModeSwitch)
+                Spacer(minLength: 8 * u)
                 Button { model.feel.play(.pop); model.showCustomize = true } label: { Image(systemName: "paintpalette.fill") }
                     .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .coral, feel: nil))
                     .accessibilityIdentifier("btn.customize")

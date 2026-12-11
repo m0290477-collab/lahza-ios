@@ -101,6 +101,15 @@ jobs:
               for th in ${{ inputs.themes }}; do shoot "ink_$th" ink 12 -theme $th; done
               continue
             fi
+            if [ "${{ inputs.ui }}" = modeswitch ]; then
+              # build 55: photo / video switch on the body, drawer closed, photo and video, real + drawn body
+              for th in ${{ inputs.themes }}; do
+                shoot "photo_$th" none 7 -theme $th; shoot "video_$th" video 8 -theme $th
+              done
+              T1=$(echo ${{ inputs.themes }} | cut -d' ' -f1)
+              shoot "photo_${T1}_drawn" none 7 -theme $T1 --drawnBody; shoot "video_${T1}_drawn" video 8 -theme $T1 --drawnBody
+              continue
+            fi
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
             for th in $(echo ${{ inputs.themes }} | cut -d' ' -f1-3); do shoot "${th}_drawn" none 7 -theme $th --drawnBody; done
             if [ "${{ inputs.ui }}" = yes ]; then
