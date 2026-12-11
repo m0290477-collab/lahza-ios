@@ -107,6 +107,17 @@ struct MiniCamera: View {
     let w: CGFloat
     var body: some View {
         let h: CGFloat = w * 1.9
+        if let img = RealSkin.thumb(theme) {
+            // build 24+: the rendered camera itself
+            Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                .frame(width: w + 8, height: h + w * 0.4)
+                .shadow(color: Color.black.opacity(0.45), radius: 5, y: 4)
+        } else {
+            drawn(h)
+        }
+    }
+
+    private func drawn(_ h: CGFloat) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: w * theme.shape.corner + 3, style: .continuous).fill(theme.color(.trim))
                 .frame(width: w + 4, height: h + 3).offset(x: -2, y: 1)

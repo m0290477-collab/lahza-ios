@@ -304,10 +304,14 @@ struct InstantCamera: View {
                     .drawingGroup()
                     .introPart(8)
             }
-            // build 14: the mood's toppers and pins (static, flattened, never take taps)
-            MoodTop(lay: lay)
-                .drawingGroup()
-                .introPart(10)
+            // build 14: the mood's toppers and pins (static, flattened, never take taps); build 25: modelled + rendered
+            if real {
+                if themeStore.theme.mood != nil { RealTop(t: themeStore.theme, lay: lay).introPart(10) }
+            } else {
+                MoodTop(lay: lay)
+                    .drawingGroup()
+                    .introPart(10)
+            }
             ProDrawer(lay: lay)
             DrawerHandle(u: lay.u)
                 .frame(width: lay.handle.width, height: lay.handle.height)
@@ -496,7 +500,7 @@ struct FlashBlock: View {
             if RealSkin.on(t) {
                 ZStack(alignment: .top) {
                     // rendered housing (the part above the body's top edge), lamp glow when on
-                    RealPart(t: t, name: "flash", size: CGSize(width: 0.29 * lay.body.width, height: 0.24 * lay.body.width))
+                    RealPart(t: t, name: "flash", size: CGSize(width: 0.29 * lay.body.width, height: RealSkin.flashH(t) * lay.body.width))
                         .offset(y: -0.045 * lay.body.width)
                     if on {
                         RoundedRectangle(cornerRadius: 2 * u).fill(Color(red: 1, green: 0.96, blue: 0.85).opacity(0.85))
@@ -802,8 +806,7 @@ struct SelfieSwitch: View {
                         .foregroundStyle(Color.white.opacity(0.55))
                         .rotationEffect(.degrees(model.iconAngle))
                         .frame(width: size.width - h, height: h)
-                        .frame(maxWidth: .infinity, alignment: on ? .leading : .trailing)
-                        .padding(.horizontal, 2)
+                        .frame(width: size.width, alignment: on ? .leading : .trailing)
                     ZStack {
                         RealPart(t: t, name: "flipknob", size: CGSize(width: h * 0.14 / 0.095, height: h * 0.14 / 0.095))
                         Image(systemName: on ? "person.fill" : "camera.fill")
@@ -812,7 +815,7 @@ struct SelfieSwitch: View {
                             .rotationEffect(.degrees(model.iconAngle))
                     }
                     .frame(width: h, height: h)
-                    .frame(maxWidth: .infinity, alignment: on ? .trailing : .leading)
+                    .frame(width: size.width, alignment: on ? .trailing : .leading)
                 }
                 .frame(width: size.width, height: h)
                 .animation(.spring(response: 0.22, dampingFraction: 0.7), value: on)

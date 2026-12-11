@@ -9,19 +9,35 @@ import UIKit
 // the plate is cut into bands that follow BodyLayout's stretch, so every part lines up with the live controls.
 
 enum RealSkin {
-    static let themes: Set<String> = ["sunny", "night"]
-
-    /// The real body is used for an unedited Sunny / Night preset (part-by-part edits fall back to the drawn body).
+    /// Build 23+: every unedited preset whose renders ship in the app uses the real body (part-by-part edits in
+    /// Customize fall back to the drawn body). Sunny / Night since build 22, then the classics, moods, occasions.
+    private static var onCache: [String: Bool] = [:]
     static func on(_ t: CameraTheme) -> Bool {
-        guard t.mood == nil, t.shape == .block, themes.contains(t.id), !LaunchArgs.has("--drawnBody"),
-              let p = CameraTheme.classics.first(where: { $0.id == t.id }), p.colors == t.colors else { return false }
-        return image(t, "plate") != nil
+        guard !LaunchArgs.has("--drawnBody"),
+              let p = CameraTheme.presets.first(where: { $0.id == t.id }), p.colors == t.colors, p.shape == t.shape else { return false }
+        if let c = onCache[t.id] { return c }
+        let ok = image(t, "plate") != nil
+        onCache[t.id] = ok
+        return ok
+    }
+
+    /// Height of the rendered flash housing (its lift above the body + the collar), in body widths.
+    static func flashH(_ t: CameraTheme) -> CGFloat { 0.14 * t.shape.flashLift + 0.065 }
+    /// Room the rendered toppers take above the flash / body (the top pass spans this much above the body).
+    static func topAbove(_ t: CameraTheme) -> CGFloat { 0.14 * t.shape.flashLift + 0.13 }
+
+    /// A small rendered picture of the whole camera (picker cards, Customize, Settings hero).
+    static func thumb(_ t: CameraTheme) -> UIImage? {
+        guard on(t) else { return nil }
+        return Art.image("rb_\(t.id)_thumb.png")
     }
 
     static func image(_ t: CameraTheme, _ part: String) -> UIImage? { Art.image("rb_\(t.id)_\(part).png") }
 
     /// Ink for printed labels on the body (engraved look).
-    static func ink(_ t: CameraTheme) -> Color { t.id == "night" ? Color(white: 0.86) : Color(red: 0.16, green: 0.14, blue: 0.11) }
+    static func ink(_ t: CameraTheme) -> Color {
+        t.rgb(.body).muted.luma < 0.45 ? Color(white: 0.86) : Color(red: 0.16, green: 0.14, blue: 0.11)
+    }
 
     /// Plate bands (in mockup body widths) and how much of the stretch each gap takes (BodyLayout.ky).
     static let plateTop: CGFloat = -0.02
@@ -308,5 +324,29 @@ struct RealStrap: View {
         .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Modelled mood / occasion decorations that stand above or hang onto the body (rendered "top" pass).
+struct RealTop: View {
+    let t: CameraTheme
+    let lay: BodyLayout
+    var body: some View {
+        let W = lay.body.width, above = RealSkin.topAbove(t)
+        ZStack(alignment: .topLeading) {
+            if let i = RealSkin.image(t, "top") {
+                Image(uiImage: i).resizable()
+                    .frame(width: 1.24 * W, height: (above + 0.25) * W)
+                    .offset(x: lay.body.minX - 0.12 * W, y: lay.body.minY - above * W)
+            }
+            // the mood stays visible to UI tests exactly as with the drawn decorations
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("camera.mood")
+                .accessibilityLabel("mood")
+                .accessibilityValue(t.mood?.rawValue ?? "")
+        }
+        .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 }
