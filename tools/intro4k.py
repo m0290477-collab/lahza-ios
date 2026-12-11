@@ -42,7 +42,7 @@ srgb = G["srgb"]
 
 # film-only body tweaks: under the film's brighter key light some velvet faces wash out (Christmas read salmon, not the
 # app's deep red 0xB3232F), so deepen the base colour and cut the sheen/specular haze for those cameras only
-FILM_FACE = {"christmas": ((0.36, 0.004, 0.009), 0.0, 0.2)}
+FILM_FACE = {"christmas": ((0.245, 0.003, 0.006), 0.0, 0.2)}   # test frame 600 at 0.36 read (213,49,61); target 0xB3232F
 if THEME in FILM_FACE:
     _col, _sheen, _spec = FILM_FACE[THEME]
     for _m in bpy.data.materials:
