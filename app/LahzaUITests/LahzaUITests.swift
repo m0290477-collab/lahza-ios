@@ -703,6 +703,24 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Health audit screenshots: Settings at a large accessibility text size (Settings caps it at 1.6x) and the
+    /// album with a print open in the viewer.
+    func testHealthShots() {
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL", "-scene", "settings"])
+        sleep(3)
+        shot("health_settings_large")
+        app.swipeUp()
+        sleep(1)
+        shot("health_settings_large_2")
+        app.terminate()
+        launch(["-scene", "roll"])
+        sleep(4)
+        tap("roll.item.0")
+        sleep(3)
+        shot("health_album_print_open")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testArabicAndOnboarding() {
         launch(["--skip-intro"], lang: "ar", onboarded: false)
         sleep(1)
