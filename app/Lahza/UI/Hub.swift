@@ -20,21 +20,31 @@ struct SettingsHub: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    SheetHeader(title: L("hub.title"), closeID: "settings.close") { model.showSettings = false }
-                    // build 15 (owner): nothing that is in the PRO panel is repeated here (camera / colours / looks)
-                    VStack(spacing: 10) {
-                        HubRow(icon: "camera.aperture", tint: Clay.accent, title: "hub.capture", sub: "hub.capture.s", id: "hub.capture") { go(.capture) }
-                        HubRow(icon: "slider.horizontal.3", tint: Color(red: 0.95, green: 0.68, blue: 0.25), title: "hub.controls", sub: "hub.controls.s", id: "hub.controls") { go(.controls) }
-                        HubRow(icon: "book.fill", tint: Color(red: 0.42, green: 0.65, blue: 0.40), title: "hub.guide", sub: "hub.guide.s", id: "hub.guide") { go(.guide) }
+                VStack(alignment: .leading, spacing: 22) {
+                    SheetHeader(title: "Settings", closeID: "settings.close") { model.showSettings = false }
+                        .padding(.bottom, -8)
+                    // build 40 (owner 05:12): the current camera, then grouped cards with an icon on every row.
+                    // build 15 (owner): nothing that is in the PRO panel is repeated here (look, timer, aids, RAW...)
+                    SettingsCameraHeader()
+                    SCard(title: "Camera") {
+                        SNavRow(icon: "camera.aperture", tint: STint.accent, title: L("hub.capture"), sub: "HDR, resolution, format, location, selfies", id: "hub.capture") { go(.capture) }
+                        SNavRow(icon: "hand.tap.fill", tint: STint.orange, title: L("hub.controls"), sub: "Sounds and vibration", id: "hub.controls") { go(.controls) }
+                        SNavRow(icon: "book.fill", tint: STint.green, title: L("hub.guide"), sub: L("hub.guide.s"), id: "hub.guide") { go(.guide) }
                     }
-                    IntroPanel()
+                    SLaunchCard()
+                    SSavingCard()
+                    SPrintsCard()
+                    SFunCard()
                     StatsPanel { go(.stats) }
                     AchievementsPanel { go(.achievements) }
-                    LockPanel()
-                    AboutPanel()
+                    SShortcutsCard()
+                    SStorageCard()
+                    SAboutCard()
+                    SResetCard()
                 }
-                .padding(18)
+                .padding(.horizontal, 18)
+                .padding(.top, 18)
+                .padding(.bottom, 30)
             }
             .background(Warm.surface.ignoresSafeArea())
             .navigationBarHidden(true)
@@ -230,23 +240,8 @@ struct CaptureSettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("picker.format")
-                    if engine.rawSupported {
-                        SettingToggle(key: "settings.raw", isOn: $settings.raw, id: "toggle.raw.settings")
-                    }
                 }
-                CreamPanel {
-                    PanelTitle(key: "cap.frame")
-                    SettingToggle(key: "cap.frame.t", isOn: $settings.printFrame, id: "toggle.frame")
-                    // build 18: prints take the selected camera's own frame (off: the plain white frame)
-                    SettingToggle(key: "cap.frame.theme", isOn: $settings.themedFrames, id: "toggle.themedFrames")
-                    Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
-                }
-                CreamPanel {
-                    // photo fun (owner-approved set): English-only strings
-                    PanelTitle(key: "Prints")
-                    SettingToggle(key: "Shake to develop", isOn: $settings.shakeDevelop, id: "toggle.shake")
-                    Text(verbatim: "Shake your phone while a fresh print develops to bring it up faster.").font(.footnote).foregroundStyle(Warm.inkSoft)
-                }
+                // build 40: Shake to develop moved to Settings > Film fun
                 CreamPanel {
                     PanelTitle(key: "cap.data")
                     SettingToggle(key: "cap.location", isOn: Binding(get: { settings.embedLocation }, set: { v in
@@ -302,13 +297,6 @@ struct ControlsSettingsView: View {
                     if tested {
                         Text(verbatim: L("ctl.test.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                     }
-                }
-                CreamPanel {
-                    PanelTitle(key: "ctl.overlays")
-                    SettingToggle(key: "settings.grid", isOn: $settings.grid, id: "toggle.grid")
-                    SettingToggle(key: "settings.histogram", isOn: $settings.histogram, id: "toggle.histogram")
-                    SettingToggle(key: "settings.zebra", isOn: $settings.zebra, id: "toggle.zebra")
-                    SettingToggle(key: "settings.peaking", isOn: $settings.peaking, id: "toggle.peaking")
                 }
             }
             .padding(18)
@@ -463,13 +451,18 @@ struct StatsPanel: View {
     @EnvironmentObject var stats: StatsStore
     let open: () -> Void
     var body: some View {
-        CreamPanel {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
-                PanelTitle(key: "stats.title")
+                Text(verbatim: "YOUR STATS").font(.system(size: 12, weight: .semibold)).tracking(1.0).foregroundStyle(Warm.inkSoft)
                 Spacer()
-                Button(L("stats.more"), action: open).font(Clay.font(13, .heavy)).accessibilityIdentifier("hub.stats")
+                Button(L("stats.more"), action: open).font(.system(size: 14, weight: .semibold)).foregroundStyle(Warm.accentText)
+                    .accessibilityIdentifier("hub.stats")
             }
+            .padding(.horizontal, 6)
             StatsGrid()
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Warm.card))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.75))
         }
     }
 }
@@ -526,15 +519,20 @@ struct AchievementsPanel: View {
     @EnvironmentObject var stats: StatsStore
     let open: () -> Void
     var body: some View {
-        CreamPanel {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
-                PanelTitle(key: "ach.title")
+                Text(verbatim: "ACHIEVEMENTS").font(.system(size: 12, weight: .semibold)).tracking(1.0).foregroundStyle(Warm.inkSoft)
                 Spacer()
-                Button(L("ach.all"), action: open).font(Clay.font(13, .heavy)).accessibilityIdentifier("hub.achievements")
+                Button(L("ach.all"), action: open).font(.system(size: 14, weight: .semibold)).foregroundStyle(Warm.accentText)
+                    .accessibilityIdentifier("hub.achievements")
             }
-            HStack(spacing: 10) {
-                ForEach(stats.badges.prefix(4)) { b in BadgeView(badge: b, size: 62) }
+            .padding(.horizontal, 6)
+            HStack(spacing: 0) {
+                ForEach(stats.badges.prefix(4)) { b in BadgeView(badge: b, size: 58).frame(maxWidth: .infinity) }
             }
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Warm.card))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06), lineWidth: 0.75))
         }
     }
 }

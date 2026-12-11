@@ -53,15 +53,15 @@ struct BodyDetails: View {
                     .position(g.at(0.83, y: lowY))
                 // the colourway's name, engraved like a model label (not a second counter)
                 HStack(spacing: g.s(0.012)) {
-                    Image(systemName: "paintpalette.fill").font(.system(size: g.s(0.03), weight: .bold))
+                    Image(systemName: "paintpalette.fill").font(.system(size: g.s(0.036), weight: .bold))
                     Text(verbatim: (t.isPreset ? t.name : "Lahza").uppercased())
-                        .font(.system(size: g.s(0.03), weight: .heavy, design: .rounded))
+                        .font(.system(size: g.s(0.038), weight: .heavy, design: .rounded))
                         .tracking(g.s(0.004))
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .foregroundStyle(ink.opacity(0.5))
+                .foregroundStyle(ink.opacity(0.82))
                 .shadow(color: Color.white.opacity(0.5), radius: 0, y: 0.8)
-                .frame(width: g.s(0.25), height: g.s(0.05))
+                .frame(width: g.s(0.29), height: g.s(0.06))
                 .position(g.at(0.155, y: lowY))
             }
         }
@@ -82,8 +82,8 @@ private struct Nameplate: View {
     var body: some View {
         let plate = t.rgb(.trim)
         Text(verbatim: "lahza")
-            .font(.system(size: h * 0.52, weight: .heavy, design: .rounded))
-            .foregroundStyle(t.ink(on: .trim).opacity(0.72))
+            .font(.system(size: h * 0.7, weight: .heavy, design: .rounded))
+            .foregroundStyle(t.ink(on: .trim).opacity(0.9))
             // embossed: a light edge under the letters
             .shadow(color: Color.white.opacity(0.7), radius: 0, x: 0, y: 0.8)
             .lineLimit(1).minimumScaleFactor(0.6)

@@ -109,6 +109,11 @@ final class AppModel: ObservableObject {
         // (no film, no chooser in front of it). The "intro at every launch" toggle no longer gates launches.
         if LaunchArgs.has("--intro-demo") { showIntro = true }
         if LaunchArgs.has("--intro-demo") { showIntro = true }
+        // build 40 (Settings > Start with): open on a chosen camera instead of the last one used
+        if !s.launchCamera.isEmpty, s.onboarded, LaunchArgs.value("-theme") == nil,
+           let t = CameraTheme.presets.first(where: { $0.id == s.launchCamera }), ThemeStore.shared.theme.id != t.id {
+            ThemeStore.shared.commit(t)
+        }
         wire()
         applySettings()
         refreshKnobs()
@@ -622,13 +627,21 @@ final class AppModel: ObservableObject {
             printOut = PrintOut(image: m.thumbnail, isVideo: true)
         }
         guard let item else { return }
+        // build 40: Settings > Saving > Save to Photos off: the shot stays in the Lahza album only
+        if !settings.autoSave {
+            if let raw = m.rawURL { try? FileManager.default.removeItem(at: raw) }
+            if let v = m.fileURL { try? FileManager.default.removeItem(at: v) }
+            return
+        }
+        let stamp: Date? = settings.dateStamp && m.kind == .photo && m.rawURL == nil && !strip ? item.date : nil
+        let keepOriginal = settings.saveOriginal
         // exactly one Photos add per shot (PhotoSaver skips the library itself in demo runs)
         // Photos gets the whole print with its white frame (Settings > Capture > Print frame, default on).
         // RAW shots keep the original so the RAW pair stays intact.
         if settings.printFrame, m.kind == .photo, m.rawURL == nil, !strip {
             let loc = settings.embedLocation ? location.last : nil
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                var out = PrintExport.framedMedia(m, frame: frame) ?? m
+                var out = PrintExport.framedMedia(m, frame: frame, stamp: stamp) ?? m
                 if let loc, let d = out.data, let tagged = GeoTag.add(loc, to: d) {
                     out = CapturedMedia(kind: out.kind, data: tagged, fileURL: nil, rawURL: nil, fileExtension: out.fileExtension,
                                         lookID: out.lookID, thumbnail: out.thumbnail)
@@ -636,14 +649,28 @@ final class AppModel: ObservableObject {
                 PhotoSaver.save(out) { asset in
                     DispatchQueue.main.async { self?.roll.setAsset(item.id, asset) }
                 }
+                // build 40: Settings > Saving > Keep the original too
+                if keepOriginal { PhotoSaver.save(m) { _ in } }
             }
             return
         }
-        PhotoSaver.save(m) { [weak self] asset in
-            DispatchQueue.main.async {
-                self?.roll.setAsset(item.id, asset)
-                if let raw = m.rawURL { try? FileManager.default.removeItem(at: raw) }
-                if let v = m.fileURL { try? FileManager.default.removeItem(at: v) }
+        let plainLoc = settings.embedLocation ? location.last : nil
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var plain = m
+            // build 40: Settings > Prints > Date stamp, burned into the saved photo (off the main thread)
+            if let stamp, var st = DateStamp.stampedMedia(m, date: stamp) {
+                if let plainLoc, let d = st.data, let tagged = GeoTag.add(plainLoc, to: d) {
+                    st = CapturedMedia(kind: .photo, data: tagged, fileURL: nil, rawURL: nil, fileExtension: st.fileExtension,
+                                       lookID: st.lookID, thumbnail: st.thumbnail)
+                }
+                plain = st
+            }
+            PhotoSaver.save(plain) { asset in
+                DispatchQueue.main.async {
+                    self?.roll.setAsset(item.id, asset)
+                    if let raw = m.rawURL { try? FileManager.default.removeItem(at: raw) }
+                    if let v = m.fileURL { try? FileManager.default.removeItem(at: v) }
+                }
             }
         }
     }
@@ -710,6 +737,13 @@ final class AppModel: ObservableObject {
             if !self.engine.running { self.engine.start() }
             if self.settings.embedLocation { self.location.start() }
         }
+    }
+
+    /// Build 40 (Settings > Change camera): the camera chooser on its own, as at launch.
+    func openChooser() {
+        introReturning = true; introPickerOnly = true
+        showSettings = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true }
     }
 
     func replayIntro() {

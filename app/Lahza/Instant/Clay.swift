@@ -270,6 +270,8 @@ enum Art {
 
     /// Already decoded and cached (no work).
     static func cached(_ name: String) -> UIImage? { cache.object(forKey: name as NSString) }
+    /// Build 40 (Settings > Clear cache): drop every decoded image (they decode again when next drawn).
+    static func purge() { cache.removeAllObjects() }
 
     static func store(_ img: UIImage, _ name: String) {
         cache.setObject(img, forKey: name as NSString, cost: cost(img))

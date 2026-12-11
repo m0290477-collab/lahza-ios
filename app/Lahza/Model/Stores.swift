@@ -30,16 +30,31 @@ final class AppSettings: ObservableObject {
     @Published var themedFrames: Bool { didSet { d.set(themedFrames, forKey: "themedFrames") } }
     /// Photo fun: shaking the phone speeds up a developing print (light haptics while you shake).
     @Published var shakeDevelop: Bool { didSet { d.set(shakeDevelop, forKey: "shakeDevelop") } }
+    /// Build 40 (Settings): every shot goes to Photos (off: it stays in the Lahza album only).
+    @Published var autoSave: Bool { didSet { d.set(autoSave, forKey: "autoSave") } }
+    /// Build 40: with the print frame on, the unframed original is saved to Photos too.
+    @Published var saveOriginal: Bool { didSet { d.set(saveOriginal, forKey: "saveOriginal") } }
+    /// Build 40: saved shots also go into a "Lahza" album in Photos (needs full library access).
+    @Published var photosAlbum: Bool { didSet { d.set(photosAlbum, forKey: "photosAlbum") } }
+    /// Build 40: a film-style date stamp on saved / shared prints and in the album.
+    @Published var dateStamp: Bool { didSet { d.set(dateStamp, forKey: "dateStamp") } }
+    @Published var dateStampStyle: Int { didSet { d.set(dateStampStyle, forKey: "dateStampStyle") } }
+    /// Build 40: the camera the app opens with ("" = the last one used).
+    @Published var launchCamera: String { didSet { d.set(launchCamera, forKey: "launchCamera") } }
+
+    /// Default values of every user setting (Reset all settings puts these back).
+    static let defaults: [String: Any] = ["sounds": true, "haptics": true, "histogram": false, "grid": false,
+                              "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true,
+                              "introEveryLaunch": true, "themedFrames": true, "shakeDevelop": true, "autoSave": true, "saveOriginal": false,
+                              "photosAlbum": false, "dateStamp": false, "dateStampStyle": 0, "launchCamera": ""]
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bid)
         }
         let d = UserDefaults.standard
-        d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
-                              "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true, "themedFrames": true,
-                              "shakeDevelop": true])
+        d.register(defaults: Self.defaults)
         // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
         if !d.bool(forKey: "b8.aidsReset") {
             for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
@@ -65,10 +80,31 @@ final class AppSettings: ObservableObject {
         introEveryLaunch = d.bool(forKey: "introEveryLaunch")
         themedFrames = d.bool(forKey: "themedFrames")
         shakeDevelop = d.bool(forKey: "shakeDevelop")
+        autoSave = d.bool(forKey: "autoSave")
+        saveOriginal = d.bool(forKey: "saveOriginal")
+        photosAlbum = d.bool(forKey: "photosAlbum")
+        dateStamp = d.bool(forKey: "dateStamp")
+        dateStampStyle = d.integer(forKey: "dateStampStyle")
+        launchCamera = d.string(forKey: "launchCamera") ?? ""
+        if LaunchArgs.has("--date-stamp") { dateStamp = true }
         if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
         if let t = LaunchArgs.value("-timer"), let v = Int(t) { timer = v }
+    }
+}
+
+extension AppSettings {
+    /// Build 40: every setting back to its default. The camera, the album, stats and onboarding are kept.
+    func resetAll() {
+        for k in Self.defaults.keys { d.removeObject(forKey: k) }
+        let v = Self.defaults
+        timer = 0
+        sounds = v["sounds"] as! Bool; haptics = v["haptics"] as! Bool
+        zebra = false; peaking = false; histogram = false; grid = false
+        heif = true; raw = false; mirrorSelfie = true; hdr = true; maxResolution = true; embedLocation = false
+        printFrame = true; introEveryLaunch = true; themedFrames = true; shakeDevelop = true
+        autoSave = true; saveOriginal = false; photosAlbum = false; dateStamp = false; dateStampStyle = 0; launchCamera = ""
     }
 }
 

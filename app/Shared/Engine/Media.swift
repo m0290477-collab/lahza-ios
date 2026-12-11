@@ -44,6 +44,7 @@ enum PhotoSaver {
                 }
                 placeholder = req.placeholderForCreatedAsset?.localIdentifier
             }, completionHandler: { ok, _ in
+                if ok, let placeholder { LahzaAlbum.add(placeholder) }
                 completion(ok ? placeholder : nil)
             })
         }
@@ -88,7 +89,10 @@ extension PhotoSaver {
                 let req = PHAssetCreationRequest.forAsset()
                 req.addResource(with: .photo, data: d, options: nil)
                 placeholder = req.placeholderForCreatedAsset?.localIdentifier
-            }, completionHandler: { ok, _ in completion(ok ? placeholder : nil) })
+            }, completionHandler: { ok, _ in
+                if ok, let placeholder { LahzaAlbum.add(placeholder) }
+                completion(ok ? placeholder : nil)
+            })
         }
     }
 }

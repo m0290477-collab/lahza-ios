@@ -255,6 +255,10 @@ struct InstantCamera: View {
                     .introPart(1)
                 RealSheen(lay: lay)
                     .introPart(1)
+                // build 40 (owner): crisp, readable "lahza" nameplate and model label drawn over the rendered ones
+                RealBodyLabels(t: themeStore.theme, lay: lay)
+                    .drawingGroup()
+                    .introPart(9)
             } else {
                 CameraShell(lay: lay)
                     .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)

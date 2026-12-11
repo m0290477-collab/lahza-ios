@@ -582,6 +582,19 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Drag the settings list until the element is on screen (a swipe down at the top would close the sheet).
+    private func scrollHub(to id: String) {
+        let e = el(id)
+        for _ in 0..<10 {
+            if e.exists && e.isHittable { return }
+            let win = app.windows.firstMatch
+            let c = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let dy: CGFloat = e.exists ? max(-320, min(320, (win.frame.midY - e.frame.midY) * 0.9)) : -320
+            c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy)))
+            usleep(700_000)
+        }
+    }
+
     func testSheets() {
         launch()
         openDrawer()
@@ -607,7 +620,25 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("guide.diagram").waitForExistence(timeout: 4))
         shot("08d_guide")
         tap("hub.back")
-        app.swipeUp()
+        // build 40: the new Settings (camera header, grouped cards, new rows)
+        XCTAssertTrue(el("hub.changeCamera").waitForExistence(timeout: 4), "Change camera in the header")
+        XCTAssertTrue(el("settings.launchCamera").exists, "Start with camera")
+        scrollHub(to: "toggle.dateStamp")
+        XCTAssertTrue(el("toggle.autoSave").exists, "Save to Photos")
+        shot("08f_settings_mid")
+        scrollHub(to: "settings.reset")
+        XCTAssertTrue(el("hub.shortcuts").exists, "Shortcuts card")
+        XCTAssertTrue(el("about.whatsNew").exists, "What's New")
+        shot("08g_settings_bottom")
+        tap("hub.shortcuts")
+        XCTAssertTrue(el("shortcuts.sheet").waitForExistence(timeout: 4), "Shortcuts sheet")
+        shot("08h_shortcuts")
+        tap("shortcuts.close")
+        tap("about.whatsNew")
+        XCTAssertTrue(el("info.sheet").waitForExistence(timeout: 4), "What's New sheet")
+        shot("08i_whatsnew")
+        tap("info.close")
+        scrollHub(to: "hub.achievements")
         tap("hub.achievements")
         shot("08e_achievements")
         tap("hub.back")

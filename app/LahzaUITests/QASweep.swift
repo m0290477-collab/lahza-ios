@@ -232,7 +232,7 @@ final class QASweep: XCTestCase {
         openDrawer()
         press("btn.settings", shotName: "hub")
         press("hub.capture", shotName: "capture")
-        for t in ["toggle.frame", "toggle.hdr", "toggle.mirror"] { press(t); press(t) }
+        for t in ["toggle.hdr", "toggle.mirror"] { press(t); press(t) }
         let f = el("picker.format")
         if f.waitForExistence(timeout: 2) { f.buttons.element(boundBy: 1).tap(); usleep(300_000); f.buttons.element(boundBy: 0).tap() }
         hubBack()
