@@ -10,8 +10,16 @@ final class LaunchClock: ObservableObject {
     @Published private(set) var frameMs: Int = -1
     private var bag = Set<AnyCancellable>()
 
+    /// Fallback origin when the kernel start time cannot be read: the first moment Swift code ran.
+    static let swiftStart = Date()
+
     /// Milliseconds since this process was created (kernel start time, so it includes dyld and main()).
     static func sinceProcessStart() -> Int {
+        let k = kernelMs()
+        return k > 0 && k < 120_000 ? k : Int(Date().timeIntervalSince(swiftStart) * 1000)
+    }
+
+    private static func kernelMs() -> Int {
         var kinfo = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]

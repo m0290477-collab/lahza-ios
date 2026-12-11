@@ -23,9 +23,12 @@ final class LaunchTests: XCTestCase {
         // a real returning launch: "--intro-every" would have played a film before this build
         app.launchArguments = ["--ui-testing", "--demo", "--onboarded", "--intro-every", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         var samples: [(Int, Int)] = []
+        var outside: [Int] = []
         for run in 0..<3 {
+            let t0 = Date()
             app.launch()
             XCTAssertTrue(el(app, "btn.shutter").waitForExistence(timeout: 10), "shutter on a returning launch (run \(run))")
+            outside.append(Int(Date().timeIntervalSince(t0) * 1000))
             XCTAssertFalse(el(app, "intro.view").exists, "no intro film on a later launch")
             XCTAssertFalse(el(app, "intro.confirm").exists, "no camera chooser on a later launch")
             let p = el(app, "qa.launch")
@@ -36,6 +39,7 @@ final class LaunchTests: XCTestCase {
             app.terminate()
         }
         let line = samples.map { "screen=\($0.0)ms frame=\($0.1)ms" }.joined(separator: " | ")
+            + " | runner launch->shutter " + outside.map { "\($0)ms" }.joined(separator: ",")
         print("LAUNCH_METRICS " + line)
         let a = XCTAttachment(string: line); a.name = "launch_metrics"; a.lifetime = .keepAlways; add(a)
         // warm launches on the CI simulator (software rendering, shared runner): generous bound

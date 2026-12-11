@@ -7,6 +7,7 @@ struct LahzaApp: App {
     @StateObject private var model: AppModel
 
     init() {
+        _ = LaunchClock.swiftStart
         _model = StateObject(wrappedValue: AppModel())
     }
 
