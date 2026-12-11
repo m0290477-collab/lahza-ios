@@ -36,6 +36,9 @@ targets:
       - path: Shared/Resources/intro_berry.mp4
         resourceTags:
           - film_berry
+      - path: Shared/Resources/intro_birthday.mp4
+        resourceTags:
+          - film_birthday
       - path: Shared/Resources/intro_chill.mp4
         resourceTags:
           - film_chill
@@ -45,6 +48,9 @@ targets:
       - path: Shared/Resources/intro_coral.mp4
         resourceTags:
           - film_coral
+      - path: Shared/Resources/intro_eid.mp4
+        resourceTags:
+          - film_eid
       - path: Shared/Resources/intro_funny.mp4
       - path: Shared/Resources/intro_halloween.mp4
         resourceTags:
@@ -85,6 +91,9 @@ targets:
       - path: Shared/Resources/intro_royal.mp4
         resourceTags:
           - film_royal
+      - path: Shared/Resources/intro_sad.mp4
+        resourceTags:
+          - film_sad
       - path: Shared/Resources/intro_sunny.mp4
         resourceTags:
           - film_sunny

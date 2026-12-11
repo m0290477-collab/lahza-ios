@@ -697,8 +697,14 @@ final class AppModel: ObservableObject {
         let cur = ThemeStore.shared.theme
         let i = list.firstIndex(where: { $0.id == cur.id }) ?? list.firstIndex(where: { $0.mood != nil && $0.mood == cur.mood }) ?? 0
         // launch build: stepping through cameras skips the ones locked behind Lahza Pro
-        let open = (1...list.count).map { list[(i + $0 * (delta < 0 ? -1 : 1) + list.count * 2) % list.count] }
-        guard let next = open.first(where: { !Pro.shared.isLocked($0.id) }), next.id != cur.id else { return }
+        let n = list.count
+        let dir = delta < 0 ? -1 : 1
+        var next: CameraTheme?
+        for k in 1...n {
+            let j: Int = ((i + k * dir) % n + n) % n
+            if !Pro.shared.isLocked(list[j].id) { next = list[j]; break }
+        }
+        guard let next, next.id != cur.id else { return }
         feel.play(.theme, intensity: 0.8)
         ThemeStore.shared.commit(next)
         let name = next.number + " " + next.name
