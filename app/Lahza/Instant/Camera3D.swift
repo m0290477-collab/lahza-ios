@@ -16,6 +16,8 @@ final class Camera3D {
     private var faceBox = SCNBox()
     let faceZ: Float = 0.31
     private(set) var printNode = SCNNode()
+    /// Build 27: hides the print inside the slot while it slides out.
+    private(set) var printOccluder: SCNNode?
     private(set) var developMat: SCNMaterial?
     private(set) var flashWindow: SCNMaterial?
     private(set) var glassMat: SCNMaterial?
@@ -408,6 +410,22 @@ final class Camera3D {
         p.position = SCNVector3(0, -1.84, faceZ + 0.1)
         p.scale = SCNVector3(1, 0.001, 1)
         p.isHidden = true
+        // build 27 (owner: the print came out squashed and cut): the print slides out whole at full size; an
+        // invisible depth-only plane over the body above the slot hides the part still inside the camera
+        p.renderingOrder = 20
+        for c in p.childNodes { c.renderingOrder = 20 }
+        let occ = SCNPlane(width: 3.2, height: 4)
+        let om = SCNMaterial()
+        om.colorBufferWriteMask = []
+        om.writesToDepthBuffer = true
+        om.isDoubleSided = true
+        occ.materials = [om]
+        let on = SCNNode(geometry: occ)
+        on.position = SCNVector3(0, -1.84 + 2, faceZ + 0.125)
+        on.renderingOrder = 10
+        on.isHidden = true
+        root.addChildNode(on)
+        printOccluder = on
         root.addChildNode(p)
         printNode = p
     }
