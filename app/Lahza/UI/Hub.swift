@@ -791,6 +791,9 @@ struct CustomizeView: View {
                                     .foregroundStyle(part == p ? Clay.ink : Clay.inkSoft)
                                     .padding(.horizontal, 12).frame(height: 34)
                                     .background(Capsule().fill(part == p ? Clay.creamDeep : Color.clear))
+                                    // launch build: 44 pt tall hit area, same drawn pill
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .id(p)
@@ -883,6 +886,8 @@ struct CustomizeView: View {
         .background(Clay.backdrop.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .foregroundStyle(Clay.ink)
+        // launch build: keep the children's own ids (shape buttons, Done) instead of inheriting this one
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customize.view")
         .onAppear {
             working = store.theme
