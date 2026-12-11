@@ -108,6 +108,7 @@ jobs:
           mkdir -p out/test_shots
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
           rm -rf out/tests.xcresult
+          mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/Lahza* out/crash/ 2>/dev/null || true; ls out/crash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
