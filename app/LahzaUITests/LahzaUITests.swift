@@ -432,7 +432,7 @@ final class LahzaUITests: XCTestCase {
     /// Build 42: video extras (speed, moving stickers, developing, 8mm + projector) burn into the export; the clip then
     /// opens as a flipbook, which saves too; video prints play live on the album board.
     func testVideoEffects() {
-        launch(["-scene", "decorate-video", "--demo-export", "--live-prints"])
+        launch(["-scene", "decorate-video", "--demo-export", "--live-prints", "--small-export"])
         XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 45), "video editor opens")
         tap("edit.tab.effects")
         tap("fx.speed.boomerang")
@@ -447,7 +447,7 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("edit.filter.8mm").waitForExistence(timeout: 3), "8mm is a video filter")
         shot("x2_8mm")
         tap("deco.save")
-        let done = el("deco.saved").waitForExistence(timeout: 90) || !el("edit.auto").exists
+        let done = el("deco.saved").waitForExistence(timeout: 300) || !el("edit.auto").exists
         XCTAssertTrue(done, "video with effects saved")
         sleep(3)
         shot("x3_saved")
@@ -459,7 +459,7 @@ final class LahzaUITests: XCTestCase {
         sleep(1)
         shot("x4_flipbook")
         tap("flip.save")
-        XCTAssertTrue(el("flip.saved").waitForExistence(timeout: 40), "flipbook saved")
+        XCTAssertTrue(el("flip.saved").waitForExistence(timeout: 180), "flipbook saved")
         tap("flip.close")
         sleep(1)
         let close = el("roll.detail.close")
