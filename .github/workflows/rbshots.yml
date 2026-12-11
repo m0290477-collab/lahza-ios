@@ -93,9 +93,9 @@ jobs:
               sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${s}_${name}.png" > /dev/null 2>&1 && echo "shot ${s}_${name}"; }
             if [ "${{ inputs.ui }}" = printpair ]; then
               # build 54: a video print next to a photo print (board, video in the viewer, photo in the viewer)
-              shoot "pair_board" print-pair 28
-              shoot "pair_video" print-pair 28 -detail video
-              shoot "pair_photo" print-pair 28 -detail photo
+              shoot "pair_board" print-pair 90
+              shoot "pair_video" print-pair 90 -detail video
+              shoot "pair_photo" print-pair 90 -detail photo
               continue
             fi
             if [ "${{ inputs.ui }}" = chooser ]; then
