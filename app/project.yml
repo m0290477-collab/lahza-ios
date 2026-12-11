@@ -54,6 +54,9 @@ targets:
       - path: Shared/Resources/intro_energy.mp4
         resourceTags:
           - film_energy
+      - path: Shared/Resources/intro_engagement.mp4
+        resourceTags:
+          - film_engagement
       - path: Shared/Resources/intro_funny.mp4
       - path: Shared/Resources/intro_graduation.mp4
         resourceTags:
