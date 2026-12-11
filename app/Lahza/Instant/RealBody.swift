@@ -29,10 +29,10 @@ enum RealSkin {
     /// A small rendered picture of the whole camera (picker cards, Customize, Settings hero).
     static func thumb(_ t: CameraTheme) -> UIImage? {
         guard on(t) else { return nil }
-        return Art.image("rb_\(t.id)_thumb.png")
+        return Art.image("rb_\(t.id)_thumb.webp")
     }
 
-    static func image(_ t: CameraTheme, _ part: String) -> UIImage? { Art.image("rb_\(t.id)_\(part).png") }
+    static func image(_ t: CameraTheme, _ part: String) -> UIImage? { Art.image("rb_\(t.id)_\(part).webp") }
 
     /// Ink for printed labels on the body (engraved look).
     static func ink(_ t: CameraTheme) -> Color {
@@ -339,14 +339,13 @@ struct RealTop: View {
                     .frame(width: 1.24 * W, height: (above + 0.25) * W)
                     .offset(x: lay.body.minX - 0.12 * W, y: lay.body.minY - above * W)
             }
-            // the mood stays visible to UI tests exactly as with the drawn decorations
-            Color.clear.frame(width: 1, height: 1)
-                .accessibilityElement()
-                .accessibilityIdentifier("camera.mood")
-                .accessibilityLabel("mood")
-                .accessibilityValue(t.mood?.rawValue ?? "")
         }
         .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
         .allowsHitTesting(false)
+        // the mood stays visible to UI tests exactly as with the drawn decorations
+        .accessibilityElement()
+        .accessibilityIdentifier("camera.mood")
+        .accessibilityLabel("mood")
+        .accessibilityValue(t.mood?.rawValue ?? "")
     }
 }

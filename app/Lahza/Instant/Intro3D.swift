@@ -185,13 +185,22 @@ struct ThemeCard: View {
         ZStack(alignment: .bottomLeading) {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(LinearGradient(colors: [theme.light(.body), theme.color(.body), theme.deep(.body)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            // a stripe of the trim + bezel colours
-            HStack(spacing: 0) {
-                theme.color(.bezel).frame(width: 18)
-                theme.color(.trim).frame(width: 10)
+            if let img = RealSkin.thumb(theme) {
+                // build 24+: the rendered camera itself instead of a drawn colour stripe
+                Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 44, height: 72)
+                    .shadow(color: Color.black.opacity(0.35), radius: 3, y: 2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 5)
+            } else {
+                // a stripe of the trim + bezel colours
+                HStack(spacing: 0) {
+                    theme.color(.bezel).frame(width: 18)
+                    theme.color(.trim).frame(width: 10)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             if let m = theme.mood {
                 MoodGlyph(mood: m, d: 22)
                     .padding(8)
@@ -201,6 +210,7 @@ struct ThemeCard: View {
                 Text(verbatim: theme.number).font(Clay.font(22, .heavy)).monospacedDigit()
                 Text(verbatim: theme.name).font(Clay.font(11, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
             }
+            .frame(maxWidth: RealSkin.thumb(theme) == nil ? nil : 56, alignment: .leading)
             .foregroundStyle(theme.ink(on: .body))
             .padding(10)
         }
