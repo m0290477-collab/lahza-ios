@@ -137,7 +137,7 @@ jobs:
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" \
             -derivedDataPath build/dd -resultBundlePath out/tests.xcresult ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO $O test > /tmp/test.log 2>&1
           echo "exit $?" | tee out/test_exit.txt
-          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|PERF_METRICS|PERF_IDLE|measured \\[|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|PERF_METRICS|PERF_IDLE|TOGGLE_TIMING|measured \\[|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
           cat out/test_summary.txt
           mkdir -p out/test_shots
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true

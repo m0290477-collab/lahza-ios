@@ -555,7 +555,7 @@ final class CameraEngine: NSObject, ObservableObject {
         }
 
         session.beginConfiguration()
-        let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
+        let preset: AVCaptureSession.Preset = video ? Self.videoPreset(for: dev) : .photo
         let old = videoInput
         if let old { session.removeInput(old); videoInput = nil }
         if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
@@ -592,7 +592,7 @@ final class CameraEngine: NSObject, ObservableObject {
                 mirrored = c.isVideoMirrored
             }
             if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
-            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
+            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = Self.stabilization(for: dev) }
             let front = pos == .front
             // whatever rotation the connection did not take is done in software
             let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
@@ -658,6 +658,26 @@ final class CameraEngine: NSObject, ObservableObject {
             if let ain = audioInput { session.removeInput(ain); audioInput = nil }
             if session.outputs.contains(audioOutput) { session.removeOutput(audioOutput) }
         }
+    }
+
+    /// Build 55 (owner: quality like Apple's Camera): video records at 4K (3840x2160) on phones with the headroom
+    /// for it (6 GB memory or more: iPhone 13 Pro and later), the camera supports it, Low Power Mode is off and the
+    /// phone is not hot; otherwise 1080p as before. Checked each time the session is configured (mode, lens).
+    static func videoPreset(for dev: AVCaptureDevice) -> AVCaptureSession.Preset {
+        let fourK = AVCaptureSession.Preset.hd4K3840x2160
+        let info = ProcessInfo.processInfo
+        let roomy = info.physicalMemory >= 5_500 * 1_048_576
+        let calm = !info.isLowPowerModeEnabled && info.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+        if roomy, calm, dev.supportsSessionPreset(fourK) { return fourK }
+        return .hd1920x1080
+    }
+
+    /// Build 55: the steadiest stabilization the format offers (cinematic extended, as Apple's Camera), else auto.
+    static func stabilization(for dev: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
+        let f = dev.activeFormat
+        if f.isVideoStabilizationModeSupported(.cinematicExtended) { return .cinematicExtended }
+        if f.isVideoStabilizationModeSupported(.cinematic) { return .cinematic }
+        return .auto
     }
 
     /// Largest supported size, or the one closest to 12 MP.
@@ -903,7 +923,8 @@ final class EngineProbe: ObservableObject {
     static let shared = EngineProbe()
     @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0 surfaces=0 onscreen=0 mem=0 cpu=0"
     func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool, asleep: Bool, fps: Int, surfaces: Int, onScreen: Bool) {
-        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) asleep=\(asleep ? 1 : 0) idlefps=\(fps) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs())"
+        MainLag.shared.start()
+        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) asleep=\(asleep ? 1 : 0) idlefps=\(fps) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs()) \(MainLag.shared.summary())"
         if t != text { text = t }
     }
 }

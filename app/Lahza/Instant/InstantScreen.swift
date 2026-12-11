@@ -640,6 +640,8 @@ struct RecLamp: View {
             .onChange(of: on) { _, v in
                 if v { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } else { withAnimation(.linear(duration: 0)) { pulse = false } }
             }
+            // the lamp is only built while recording, so onChange never saw the start: pulse from the first frame
+            .onAppear { if on { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("led.rec")
             .accessibilityLabel(L("a11y.recLamp"))
@@ -953,6 +955,7 @@ struct BodyModeSwitch: View {
 
     private func toggle() {
         guard !engine.isRecording else { model.feel.play(.endStop); return }
+        MainLag.shared.mark("toggle")
         model.setMode(engine.mode == .video ? .photo : .video)
     }
 }

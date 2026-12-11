@@ -1022,17 +1022,33 @@ final class LahzaUITests: XCTestCase {
         assertLive("launch")
         let sw = el("switch.capture")
         XCTAssertTrue(sw.waitForExistence(timeout: 4))
+        // Build 55: XCUITest's tap() itself waits for the app's animations to settle (2-4 s per tap on the CI
+        // simulator's software renderer), and XCTNSPredicateExpectation polls about once a second, so wall-clock
+        // timing around tap() measured the test harness, not the app. The app now measures its own main thread
+        // (MainLag, 16 ms pings): the worst stall in the second after each toggle is what a person would feel.
+        var tapMs: [Int] = [], flipMs: [Int] = []
         for i in 0..<8 {
             let before = value("switch.capture")
             let feelBefore = value("qa.feel")
             let t0 = Date()
             sw.tap()
-            let flipped = NSPredicate(format: "value != %@", before)
-            let ok = XCTWaiter().wait(for: [expectation(for: flipped, evaluatedWith: sw)], timeout: 1.0) == .completed
-            XCTAssertTrue(ok, "toggle \(i) did not answer within 1 s (main thread blocked?)")
-            XCTAssertLessThan(Date().timeIntervalSince(t0), 1.5, "toggle \(i) slow")
+            tapMs.append(Int(Date().timeIntervalSince(t0) * 1000))
+            var flipped = false
+            for _ in 0..<60 where !flipped { flipped = value("switch.capture") != before; if !flipped { usleep(50_000) } }
+            flipMs.append(Int(Date().timeIntervalSince(t0) * 1000))
+            XCTAssertTrue(flipped, "toggle \(i) never flipped")
+            XCTAssertLessThan(Date().timeIntervalSince(t0), 8, "toggle \(i) slow even for the simulator")
             XCTAssertNotEqual(value("qa.feel"), feelBefore, "toggle \(i) played no sound/haptic")
             if i % 3 == 2 { assertLive("toggle \(i)") } else { usleep(i % 2 == 0 ? 150_000 : 600_000) }
+        }
+        sleep(2) // let the last toggles' 1 s windows close
+        let lag = engineState()["toggle"] ?? ""  // count/median stall/max stall/median busy (ms)
+        print("TOGGLE_TIMING tap_ms=\(tapMs) flip_ms=\(flipMs) main_thread=\(lag) engine=\(value("qa.engine"))")
+        let f = lag.split(separator: "/").compactMap { Int($0) }
+        XCTAssertEqual(f.count, 4, "main-thread probe missing")
+        if f.count == 4 {
+            XCTAssertGreaterThanOrEqual(f[0], 6, "probe saw the toggles")
+            XCTAssertLessThan(f[2], 400, "a toggle blocked the main thread for \(f[2]) ms")
         }
         // end in video, then prove it still works end to end
         if value("switch.capture") != "Video" { sw.tap(); usleep(500_000) }
@@ -1046,7 +1062,7 @@ final class LahzaUITests: XCTestCase {
         assertLive("recording")
         tap("btn.shutter")         // stop
         sleep(3)
-        XCTAssertNotEqual(value("led.rec"), "On", "recording stopped")
+        XCTAssertFalse(el("led.rec").exists && value("led.rec") == "On", "recording stopped") // the lamp is only built while recording
         tap("switch.capture")
         XCTAssertEqual(value("switch.capture"), "Photo")
         assertLive("back to photo")
