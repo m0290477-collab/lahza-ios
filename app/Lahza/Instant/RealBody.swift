@@ -142,9 +142,10 @@ enum RealSkin {
                 if Art.cached(n) == nil, let i = Art.decode(n) { Art.store(i, n) }
             }
         }
-        op.completionBlock = { [weak op] in
+        // strong: Foundation clears completionBlock once it starts, so this is no retain cycle
+        op.completionBlock = {
             DispatchQueue.main.async {
-                guard let op, let p = RealSkin.pending[id], p.op === op else { return }
+                guard let p = RealSkin.pending[id], p.op === op else { return }
                 RealSkin.pending[id] = nil
                 p.done.forEach { $0() }
             }
