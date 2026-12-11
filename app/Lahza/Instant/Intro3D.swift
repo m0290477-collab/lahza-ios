@@ -215,6 +215,8 @@ struct ThemeCard: View {
             .padding(10)
         }
         .frame(width: 104, height: 78)
+        // launch build: locked cameras (Lahza Pro) carry a small lock
+        .overlay(alignment: .bottomTrailing) { ProLockBadge(id: theme.id, size: 22).padding(5) }
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? Clay.ink : Color.white.opacity(0.5), lineWidth: selected ? 3.5 : 1.5))
         .overlay(alignment: .topTrailing) {
             if selected {

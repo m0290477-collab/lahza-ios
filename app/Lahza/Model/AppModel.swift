@@ -171,6 +171,14 @@ final class AppModel: ObservableObject {
         engine.onCaptured = { [weak self] m in self?.captured(m) }
         engine.onShutterFired = { [weak self] in self?.shutterFired() }
         engine.onLookFromControl = { [weak self] i in self?.selectLook(i, animated: true, sound: false) }
+        // launch build: the picked camera's intro film downloads quietly (On-Demand Resources) so a replay from
+        // Settings plays at once and offline; only films of cameras actually used take space
+        ThemeStore.shared.$theme.map(\.id).removeDuplicates()
+            .debounce(for: .seconds(3), scheduler: DispatchQueue.main)
+            .sink { [weak self] id in
+                guard let self, self.settings.onboarded, !self.showIntro else { return }
+                FilmStore.shared.fetch(id, urgent: false)
+            }.store(in: &bag)
         NotificationCenter.default.addObserver(forName: .lahzaOpenCamera, object: nil, queue: .main) { [weak self] _ in
             self?.openToCamera()
         }
@@ -715,7 +723,15 @@ final class AppModel: ObservableObject {
         let list = CameraTheme.presets
         let cur = ThemeStore.shared.theme
         let i = list.firstIndex(where: { $0.id == cur.id }) ?? list.firstIndex(where: { $0.mood != nil && $0.mood == cur.mood }) ?? 0
-        let next = list[(i + delta + list.count) % list.count]
+        // launch build: stepping through cameras skips the ones locked behind Lahza Pro
+        let n = list.count
+        let dir = delta < 0 ? -1 : 1
+        var next: CameraTheme?
+        for k in 1...n {
+            let j: Int = ((i + k * dir) % n + n) % n
+            if !Pro.shared.isLocked(list[j].id) { next = list[j]; break }
+        }
+        guard let next, next.id != cur.id else { return }
         feel.play(.theme, intensity: 0.8)
         ThemeStore.shared.commit(next)
         let name = next.number + " " + next.name

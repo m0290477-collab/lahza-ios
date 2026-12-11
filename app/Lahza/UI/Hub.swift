@@ -122,6 +122,7 @@ struct MiniCamera: View {
             Image(uiImage: img).resizable().interpolation(.high).scaledToFit()
                 .frame(width: w + 8, height: h + w * 0.4)
                 .shadow(color: Color.black.opacity(0.45), radius: 5, y: 4)
+                .overlay(alignment: .bottomTrailing) { ProLockBadge(id: theme.id, size: 20) } // launch build: Lahza Pro
         } else {
             drawn(h)
         }
