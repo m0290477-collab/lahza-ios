@@ -145,7 +145,10 @@ struct ViewfinderView: View {
                     if engine.nativePreview { NativePreview(engine: engine) }
                     if !engine.nativePreview || engine.aidsPreview { PreviewSurface(renderer: engine.renderer) }
                     // the selected look as a light overlay (the full look is baked into every photo and video)
-                    if !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
+                    // (only over Apple's preview: the Core Image surface already draws the full look; UI tests can force
+                    // it over the demo picture with -tintcheck <look> to check the blend)
+                    if engine.nativePreview && !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
+                    if let check = LaunchArgs.value("-tintcheck") { LookTintOverlay(tint: LookOverlayTint.of(check)) }
                 }
                 if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
                     // neutral glass until the first live frame (owner saw a solid dark red at launch)

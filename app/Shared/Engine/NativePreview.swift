@@ -60,21 +60,25 @@ struct LookOverlayTint: Equatable {
 }
 
 /// The look approximation drawn over the native preview (no per-frame work in the app).
+/// Build 55 fix: the layers blend straight onto the preview beneath. (They were wrapped in .compositingGroup(), which
+/// blended them only with each other, so the group was drawn as an opaque grey/tinted sheet over the picture.)
+/// Natural draws nothing.
 struct LookTintOverlay: View {
     let tint: LookOverlayTint
     var body: some View {
-        ZStack {
-            if tint.desaturate > 0 {
-                Color(white: 0.5).blendMode(.saturation).opacity(tint.desaturate)
+        if tint != .none {
+            ZStack {
+                if tint.desaturate > 0 {
+                    Color(white: 0.5).opacity(tint.desaturate).blendMode(.saturation)
+                }
+                tint.mid.blendMode(.softLight)
+                if tint.contrast > 0 {
+                    Color(white: 0.5).opacity(tint.contrast).blendMode(.overlay)
+                }
             }
-            tint.mid.blendMode(.softLight)
-            if tint.contrast > 0 {
-                Color(white: 0.5).blendMode(.overlay).opacity(tint.contrast)
-            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .compositingGroup()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 

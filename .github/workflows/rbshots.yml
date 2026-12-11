@@ -110,6 +110,8 @@ jobs:
               shoot "photo_${T1}_drawn" none 7 -theme $T1 --drawnBody; shoot "video_${T1}_drawn" video 8 -theme $T1 --drawnBody
               # build 55: the native-preview look overlay on three looks
               for lk in desert_gold silver60 tigris_night; do shoot "look_$lk" none 7 -theme $T1 -look $lk; done
+              # build 55: the light look overlay blended over the (natural) demo picture, as it is over Apple's preview
+              for lk in desert_gold silver60; do shoot "tintcheck_$lk" none 7 -theme $T1 -look natural -tintcheck $lk; done
               continue
             fi
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
