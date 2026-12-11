@@ -198,7 +198,13 @@ struct RootView: View {
             case "decorate-video":
                 // build 41: a demo clip (stored on its side, as phones store turned clips) opened in the video editor
                 // build 54: --demo-long uses a full-size 10 s 1080p 60 fps clip (what a phone records) instead
-                let make: (@escaping (URL?) -> Void) -> Void = LaunchArgs.has("--demo-long") ? { done in
+                // build 58: --demo-4k uses a 4K 30 fps 6 s clip (what build 57 records) for the framed-save crash test
+                let make: (@escaping (URL?) -> Void) -> Void = LaunchArgs.has("--demo-4k") ? { done in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let u = ExportBench.makeClip(w: 3840, h: 2160, fps: 30, seconds: 6, audio: true)
+                        DispatchQueue.main.async { done(u) }
+                    }
+                } : LaunchArgs.has("--demo-long") ? { done in
                     DispatchQueue.global(qos: .userInitiated).async {
                         let u = ExportBench.makeClip(w: 1920, h: 1080, fps: 60, seconds: 10, audio: true)
                         DispatchQueue.main.async { done(u) }

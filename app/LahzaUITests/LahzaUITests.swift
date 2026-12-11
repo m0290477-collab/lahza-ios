@@ -452,6 +452,38 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Build 58 (owner crash on build 57: Funny template, With frame, Save died at 14 %): a full-size 4K clip
+    /// (what build 57 records) saved With frame through a template, stickers and effects; the app must still run.
+    func testVideoSaveFramed4K() {
+        launch(["-scene", "decorate-video", "--demo-export", "--demo-4k"])
+        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 900), "video editor opens on the 4K clip")
+        tap("edit.tab.templates")
+        let funny = el("edit.template.funny")
+        if funny.waitForExistence(timeout: 4) { funny.tap() } else {
+            let tpl = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'edit.template.'")).element(boundBy: 1)
+            if tpl.waitForExistence(timeout: 4) { tpl.tap() }
+        }
+        usleep(500_000)
+        tap("edit.tab.stickers")
+        tap("deco.tab.funny")
+        tap("deco.item.a.crown")
+        tap("edit.tab.effects")
+        tap("fx.motion.snow")
+        tap("fx.develop")
+        let withFrame = el("export.frame")
+        if withFrame.waitForExistence(timeout: 4) { withFrame.tap() }
+        sleep(1)
+        shot("f1_framed_4k")
+        tap("deco.save")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        let done = el("deco.saved").waitForExistence(timeout: 1500) || !el("edit.auto").exists
+        XCTAssertFalse(el("video.export.error").exists, "no export error")
+        XCTAssertTrue(done, "framed 4K video saved")
+        XCTAssertEqual(app.state, .runningForeground, "still running after the framed save")
+        sleep(3)
+        shot("f2_saved")
+    }
+
     /// Build 54: full-size exports of the owner's recipe (1080p60 10 s, also through the build 47-53 loop for before /
     /// after), 4K, HLG HDR, every speed x moving sticker x 8mm combo, and the camera's recorder for 90 s, with peak
     /// memory per run (the app's bench: -scene export-bench). Results print as VEXP_ lines.
