@@ -1,0 +1,108 @@
+# Lahza - 3D assembly intro, rendered with Blender Cycles (CPU) on Linux runners, split into frame chunks that run in
+# parallel. No signing, no secrets. Each chunk encodes its frames; "assemble" joins them into one master video.
+name: intro4k
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "funny | luxury | rage | love"
+        required: false
+        default: "funny"
+      res:
+        description: "WxH"
+        required: false
+        default: "2160x3840"
+      samples:
+        required: false
+        default: "40"
+      step:
+        description: "render every Nth frame (preview > 1)"
+        required: false
+        default: "1"
+      chunks:
+        description: "JSON list of chunk indexes"
+        required: false
+        default: "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]"
+      nchunks:
+        required: false
+        default: "20"
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.actor == 'm0290477-collab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(inputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Blender + ffmpeg
+        run: |
+          F=Blender4.2/blender-4.2.5-linux-x64.tar.xz
+          for k in 1 2 3; do for M in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -sfL --retry 2 -o b.tar.xz $M/$F && xz -t b.tar.xz && break 2; done; sleep 15; done
+          tar xf b.tar.xz; rm b.tar.xz
+          sudo apt-get update -qq > /dev/null; sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 > /dev/null || true
+          nproc; free -g | head -2
+      - name: Render
+        run: |
+          set -o pipefail
+          N=${{ inputs.nchunks }}; K=${{ matrix.chunk }}; TOT=690; STEP=${{ inputs.step }}
+          PER=$(( (TOT + N - 1) / N )); S=$(( K * PER + 1 )); E=$(( S + PER - 1 )); [ $E -gt $TOT ] && E=$TOT
+          # align the first frame to the step grid so previews from several chunks interleave cleanly
+          S=$(( ( (S - 1 + STEP - 1) / STEP ) * STEP + 1 ))
+          echo "chunk $K frames $S-$E step $STEP"; echo "$S $E" > range.txt
+          mkdir -p out
+          W=${{ inputs.res }}; H=${W#*x}; W=${W%x*}
+          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ inputs.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP 2>&1 \
+            | grep -E "^(RENDER|FRAME)|Error|error|Traceback|File \"|line [0-9]" | tail -400
+          ls out | wc -l
+      - name: Encode chunk
+        run: |
+          set -e
+          read S E < range.txt
+          K=$(printf "%02d" ${{ matrix.chunk }})
+          mkdir -p art
+          cp out/timing.txt art/timing_$K.txt; cp out/events.json art/events.json
+          if [ "${{ inputs.step }}" = "1" ]; then
+            ffmpeg -loglevel error -y -framerate 30 -start_number $S -i out/%04d.png -c:v libx265 -preset slow -crf 12 -pix_fmt yuv420p10le \
+              -tag:v hvc1 -x265-params "log-level=error:keyint=30:min-keyint=30:no-open-gop=1" art/chunk_$K.mp4
+          else
+            mkdir -p art/frames; cp out/*.png art/frames/
+          fi
+          ls -la art | head
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chunk-${{ inputs.variant }}-${{ matrix.chunk }}
+          path: art
+          retention-days: 2
+  assemble:
+    if: inputs.step == '1'
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-${{ inputs.variant }}-*
+          path: chunks
+          merge-multiple: true
+      - name: Join
+        run: |
+          sudo apt-get update -qq > /dev/null; sudo apt-get install -y -qq ffmpeg > /dev/null
+          ls chunks; mkdir -p master
+          for f in $(ls chunks/chunk_*.mp4 | sort); do echo "file '$PWD/$f'"; done > list.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy master/intro_${{ inputs.variant }}_4k.mp4
+          cat chunks/timing_*.txt | sort -n > master/timing.txt; cp chunks/events.json master/
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration -of compact master/intro_${{ inputs.variant }}_4k.mp4
+          ls -la master
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intro4k-${{ inputs.variant }}
+          path: master
+          retention-days: 3
