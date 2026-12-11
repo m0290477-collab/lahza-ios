@@ -102,10 +102,16 @@ final class VideoIntroDirector: ObservableObject {
 
     /// Build 17: the four intros take turns (Funny, Luxury, Rage, Love), never the same one twice in a row.
     static let rotation = ["funny", "luxury", "rage", "love"]
+    /// Build 29+: variants that ship as the 3D assembly film (23 s, print develops at the end).
+    static let assembly: Set<String> = ["funny"]
     static func nextVariant(_ vids: [String]) -> String? {
         let order = rotation.filter { vids.contains($0) } + vids.filter { !rotation.contains($0) }
         guard !order.isEmpty else { return nil }
         let d = UserDefaults.standard
+        // the first launch after the new film arrives shows it
+        if !d.bool(forKey: "intro.seenAssembly29"), let a = order.first(where: { assembly.contains($0) }) {
+            d.set(true, forKey: "intro.seenAssembly29"); d.set(a, forKey: "intro.lastVariant"); return a
+        }
         let last = d.string(forKey: "intro.lastVariant")
         let i = last.flatMap { order.firstIndex(of: $0) }.map { ($0 + 1) % order.count } ?? 0
         let v = order[i]
@@ -194,9 +200,11 @@ final class VideoIntroDirector: ObservableObject {
         withAnimation(.easeOut(duration: 0.25)) { videoShown = true }
         let o = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
             guard let self else { return }
-            let on = t.seconds >= VideoIntroTiming.endCard
+            let film = Self.assembly.contains(self.variant)
+            let at = film ? VideoIntroTiming.endCard : IntroTimeline.endCard + 0.1
+            let on = t.seconds >= at
             if on != self.endCard { self.endCard = on }
-            let d = min(1, max(0, (t.seconds - VideoIntroTiming.endCard) / VideoIntroTiming.develop))
+            let d = film ? min(1, max(0, (t.seconds - at) / VideoIntroTiming.develop)) : 1
             let k = d * d * (3 - 2 * d)
             if abs(k - self.develop) > 0.001 { self.develop = k }
         }
