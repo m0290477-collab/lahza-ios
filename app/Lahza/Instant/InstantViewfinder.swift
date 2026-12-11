@@ -31,9 +31,7 @@ struct ViewfinderWindow: View {
                     .frame(width: inner.width, height: inner.height)
                     .modifier(SwitchCover(switching: engine.switching, flipping: engine.flipping))
                     .clipShape(clip)
-                if !engine.hot {
-                    RealGlass().frame(width: inner.width, height: inner.height).clipShape(clip)
-                }
+                // build 27: no moving glass reflections over the live picture (owner saw them as a white line)
                 RealPart(t: t, name: "bezel", size: CGSize(width: lay.window.width + 0.14 * W, height: lay.window.height + 0.18 * W))
                     .offset(y: 0.01 * W)
                     .allowsHitTesting(false)
@@ -93,23 +91,8 @@ struct GlassShine: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack {
-                Ellipse()
-                    .stroke(Color.white.opacity(0.32), lineWidth: w * 0.05)
-                    .frame(width: w * 1.25, height: h * 1.1)
-                    .blur(radius: w * 0.02)
-                    .offset(x: w * 0.1, y: h * 0.12)
-                    .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .clear, location: 0.38)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Ellipse().fill(Color.white.opacity(0.16))
-                    .frame(width: w * 0.5, height: h * 0.16)
-                    .rotationEffect(.degrees(-28))
-                    .blur(radius: w * 0.03)
-                    .offset(x: -w * 0.2, y: -h * 0.36)
-                shape.fill(LinearGradient(stops: [
-                    .init(color: Color.white.opacity(0.10), location: 0),
-                    .init(color: Color.white.opacity(0.0), location: 0.3),
-                    .init(color: Color.white.opacity(0.0), location: 0.85),
-                    .init(color: Color.white.opacity(0.07), location: 1),
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                // build 27 (owner: a white line over the photo): no white glare / reflection over the image,
+                // only the dark inner edge where the glass meets the bezel
                 shape.stroke(Color.black.opacity(0.45), lineWidth: 5).blur(radius: 3)
             }
             // Pin the stack to the glass. The oversized reflection ellipse made this ZStack 1.25 x 1.1 the
@@ -160,8 +143,6 @@ struct ViewfinderView: View {
                     ZStack {
                         LinearGradient(colors: [Color(red: 0.10, green: 0.12, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.05)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 40 * u).rotationEffect(.degrees(28)).offset(x: -40 * u)
-                        Rectangle().fill(Color.white.opacity(0.05)).frame(width: 12 * u).rotationEffect(.degrees(28)).offset(x: -4 * u)
                     }
                     .clipped()
                     } }

@@ -71,6 +71,7 @@ jobs:
               xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@" > /dev/null
               sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${s}_${name}.png" > /dev/null 2>&1 && echo "shot ${s}_${name}"; }
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
+            for th in $(echo ${{ inputs.themes }} | cut -d' ' -f1-3); do shoot "${th}_drawn" none 7 -theme $th --drawnBody; done
             if [ "${{ inputs.ui }}" = yes ]; then
               T1=$(echo ${{ inputs.themes }} | cut -d' ' -f1)
               shoot "ui_drawer" drawer 8 -theme $T1 -look baghdad_dusk

@@ -293,14 +293,12 @@ struct RealDialMarks: View {
         let n = max(1, count)
         let step = 360.0 / Double(max(n, 8))
         ZStack {
-            ForEach(0..<n, id: \.self) { k in
-                Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
-                    .font(.system(size: d * 0.095, weight: .medium))
-                    .foregroundStyle(ink.opacity(0.78))
-                    .shadow(color: Color.white.opacity(0.35), radius: 0, y: 0.6)
-                    .offset(y: -d * 0.29)
-                    .rotationEffect(.degrees(-Double(k) * step))
-            }
+            // build 27 (owner: the icon ring looked jumbled): one engraved index line that turns with the wheel,
+            // nothing else on the machined face (the look's name is in the label under the dial)
+            Capsule().fill(ink.opacity(0.75))
+                .frame(width: max(1.4, d * 0.018), height: d * 0.13)
+                .shadow(color: Color.white.opacity(0.35), radius: 0, y: 0.6)
+                .offset(y: -d * 0.28)
         }
         .frame(width: d, height: d)
         .rotationEffect(.degrees(rotor.position * step))

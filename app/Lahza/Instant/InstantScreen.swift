@@ -986,15 +986,22 @@ struct DialFace: View {
                 .padding(d * 0.075)
             Circle().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.8), Color.black.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2 * u)
                 .padding(d * 0.075)
-            ForEach(0..<n, id: \.self) { k in
-                Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
-                    .font(.system(size: d * 0.13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.8))
-                    .offset(y: -d * 0.28)
-                    .rotationEffect(.degrees(-Double(k) * step))
+            // build 27 (owner: the icon ring looked jumbled): a clean knob. Fine concentric turning rings on the
+            // face, one engraved index line that turns with the knob, a plain domed centre cap. The look's name
+            // stays in the label under the dial.
+            ForEach([0.30, 0.40], id: \.self) { r in
+                Circle().stroke(base.tone(-0.18).color.opacity(0.28), lineWidth: 0.6)
+                    .frame(width: d * r * 2 - d * 0.15, height: d * r * 2 - d * 0.15)
             }
-            Circle().fill(base.tone(-0.08).color).frame(width: d * 0.16, height: d * 0.16)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
+            Capsule().fill(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.72))
+                .frame(width: max(1.6, 2.2 * u), height: d * 0.16)
+                .overlay(Capsule().fill(Color.white.opacity(0.45)).frame(width: 0.8).offset(x: 1.1 * u))
+                .offset(y: -d * 0.27)
+            Circle().fill(RadialGradient(colors: [base.tone(0.4).color, base.tone(-0.06).color],
+                                         center: UnitPoint(x: 0.38, y: 0.32), startRadius: 0, endRadius: d * 0.1))
+                .frame(width: d * 0.2, height: d * 0.2)
+                .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.8))
+                .shadow(color: Color.black.opacity(0.18), radius: 1.5 * u, y: 1 * u)
         }
         .rotationEffect(.degrees(rotor.position * step))
     }
