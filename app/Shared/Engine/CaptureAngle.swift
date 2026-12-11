@@ -46,4 +46,14 @@ enum CaptureAngle {
         let a = ((Int(angle.rounded()) % 360) + 360) % 360
         return a == 270 ? .left : .right
     }
+
+    /// Build 60: degrees (clockwise) a live frame still needs to stand upright on the portrait screen, from the
+    /// angle the preview wants, the angle its connection reports and the frame's own shape. nil = a landscape
+    /// frame whose connection claims it was turned (seen with the selfie camera): the caller drops a few such
+    /// frames, then turns them 90.
+    static func frameTurn(preview: CGFloat, connection: CGFloat, width: CGFloat, height: CGFloat) -> Int? {
+        let missing = ((Int((preview - connection).rounded()) % 360) + 360) % 360
+        if missing == 0, Int(preview.rounded()) == 90, width > height { return nil }
+        return missing
+    }
 }

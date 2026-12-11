@@ -43,4 +43,14 @@ final class CaptureAngleTests: XCTestCase {
         XCTAssertEqual(CaptureAngle.uprightTurn(angle: 90), .right)
         XCTAssertEqual(CaptureAngle.uprightTurn(angle: 270), .left)
     }
+
+    /// Build 60: the live frame turn behind the selfie viewfinder (drawn from the checked frames).
+    func testFrameTurn() {
+        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 90, width: 1080, height: 1920), 0)
+        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 0, width: 1920, height: 1080), 90)
+        XCTAssertNil(CaptureAngle.frameTurn(preview: 90, connection: 90, width: 1920, height: 1080)) // claimed, not done
+        XCTAssertEqual(CaptureAngle.frameTurn(preview: 270, connection: 90, width: 1080, height: 1920), 180)
+        XCTAssertEqual(CaptureAngle.frameTurn(preview: 0, connection: 0, width: 1920, height: 1080), 0)
+        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 180, width: 1080, height: 1920), 270)
+    }
 }

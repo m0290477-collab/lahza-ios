@@ -73,6 +73,18 @@ final class CameraEngine: NSObject, ObservableObject {
     /// Live frames are on the glass (false before the first frame after a start): the viewfinder shows a
     /// neutral placeholder until then, never a dark tinted frame.
     @Published var hasFrame = false
+    /// Build 60 (owner, build 59: selfie viewfinder still sideways in video mode with the phone upright): the
+    /// front camera's live picture is drawn from the checked frames (turned upright and mirrored in software,
+    /// the path selfies used before build 57) instead of AVCaptureVideoPreviewLayer, whose selfie connection
+    /// does not reliably take its rotation. The back camera keeps the native layer.
+    @Published private(set) var selfieSoft = false
+    /// Data queue mirror of `selfieSoft`.
+    private var selfieSoftQ = false
+    /// Build 60 (owner: black viewfinder for 1-2 s on every front/back switch): a small copy of the last live
+    /// frame, drawn blurred over the viewfinder until the new camera's first frame is on the glass.
+    @Published private(set) var switchStill: UIImage?
+    private let stillLock = NSLock()
+    private var lastStill: CGImage?
     private var frameFlowing = false
 
     // Settings pushed in from the UI
@@ -490,6 +502,8 @@ final class CameraEngine: NSObject, ObservableObject {
     /// of the new camera arrives (or 1.6 s at most).
     func beginSwitch(flip: Bool) {
         renderer.setFrozen(true)
+        stillLock.lock(); let still = lastStill; stillLock.unlock()
+        if let still { switchStill = UIImage(cgImage: still) }
         switchToken &+= 1
         let tok = switchToken
         withAnimation(.easeIn(duration: 0.16)) {
@@ -505,10 +519,11 @@ final class CameraEngine: NSObject, ObservableObject {
 
     func endSwitch() {
         refreshNativeRotation(force: true) // the new camera's first upright frame: its preview connection is live
-        guard switching else { return }
+        guard switching else { switchStill = nil; return }
         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
             switching = false
             flipping = false
+            switchStill = nil
         }
     }
 
@@ -606,10 +621,13 @@ final class CameraEngine: NSObject, ObservableObject {
             let front = pos == .front
             // whatever rotation the connection did not take is done in software
             let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
+            let soft = front && nativePreview
             dataQueue.sync {
                 self.frontNeedsSoftMirror = front && !mirrored
                 self.softRotation = (missing + 360) % 360
+                self.selfieSoftQ = soft
             }
+            DispatchQueue.main.async { if self.selfieSoft != soft { self.selfieSoft = soft } }
         }
         session.commitConfiguration()
         dataQueue.sync {
@@ -724,17 +742,28 @@ final class CameraEngine: NSObject, ObservableObject {
 
     // MARK: frames
 
+    /// Data queue, every 10th frame: a ~180 px copy of the upright frame for the switch cover.
+    private func keepStill(_ image: CIImage) {
+        let long = max(image.extent.width, image.extent.height)
+        guard long.isFinite, long > 0 else { return }
+        let k = 180 / long
+        let small = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
+        guard let cg = SharedCI.context.createCGImage(small, from: small.extent.integral) else { return }
+        stillLock.lock(); lastStill = cg; stillLock.unlock()
+    }
+
     /// Data queue, every frame: GPU-only work (Core Image recipes rendered by the shared Metal context into the
     /// MTKView). No CGImage / UIImage per frame and no SwiftUI state per frame.
     func handleFrame(_ image: CIImage, time: CMTime) {
         frameCount &+= 1
         if let r = recorder { r.appendVideo(processor.applyLook(image), time: time) } // full size for the file
+        if frameCount % 10 == 0, recorder == nil { keepStill(image) }
         let aids = processor.zebra || processor.peaking
         if aids != aidsOn {
             aidsOn = aids
             DispatchQueue.main.async { self.aidsPreview = aids }
         }
-        if nativePreview && !aids {
+        if nativePreview && !aids && !selfieSoftQ {
             // the picture is on AVCaptureVideoPreviewLayer: no per-frame rendering here; the histogram / meter
             // read a small copy a few times a second
             shownCount &+= 1
@@ -780,9 +809,10 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         // The screen is always portrait. Rotation still missing is read from this frame's own connection (no
         // stale flag from the previous camera). If a connection ignored the rotation (seen with the selfie
         // camera), the buffer is still landscape: turn it upright here.
-        let missing = (Int((previewAngle - connection.videoRotationAngle).rounded()) % 360 + 360) % 360
-        var turn = missing
-        if turn == 0, previewAngle == 90, img.extent.width > img.extent.height {
+        let checked = CaptureAngle.frameTurn(preview: previewAngle, connection: connection.videoRotationAngle,
+                                             width: img.extent.width, height: img.extent.height)
+        var turn = checked ?? 0
+        if checked == nil {
             // a landscape frame right after a switch: drop a few rather than guess its rotation
             wrongShapeRun += 1
             if wrongShapeRun < 8 { return }
@@ -802,7 +832,9 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             // the first upright frame of the new camera: show it and uncover the viewfinder
             awaitingFirstFrame = false
             renderer.setFrozen(false)
-            DispatchQueue.main.async { [weak self] in self?.endSwitch() }
+            // the native layer shows the new camera a moment after the first data frame: keep the still over it
+            let lag = (nativePreview && !selfieSoftQ) ? 0.18 : 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + lag) { [weak self] in self?.endSwitch() }
         }
         handleFrame(img, time: time)
         if !frameFlowing {
@@ -911,7 +943,7 @@ extension CameraEngine {
             EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
                                       recoveries: recoveryCount, mic: Feedback.recordingAudio, asleep: asleep, fps: Int(idleFps ? 24 : 30),
                                       surfaces: renderer.surfaceCount,
-                                      onScreen: nativePreview && !aidsPreview ? nativeOnScreen : renderer.target()?.window != nil)
+                                      onScreen: nativePreview && !aidsPreview && !selfieSoft ? nativeOnScreen : renderer.target()?.window != nil)
         }
         guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
         let now = CACurrentMediaTime()
