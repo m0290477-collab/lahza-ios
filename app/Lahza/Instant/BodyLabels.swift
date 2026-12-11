@@ -54,8 +54,8 @@ struct RealBodyLabels: View {
         ZStack(alignment: .topLeading) {
             BigNameplate(w: 0.368 * W, h: 0.062 * W, ledX: (0.355 - 0.5 + 0.184) * W)
                 .position(x: lay.body.minX + 0.5 * W, y: RealSkin.y(0.055, lay))
-            ModelLabel(t: t, face: RealFace.color(t), w: 0.30 * W, h: 0.078 * W)
-                .position(x: lay.body.minX + 0.175 * W, y: RealSkin.y(1.7025, lay))
+            ModelLabel(t: t, face: RealFace.color(t), w: 0.28 * W, h: 0.078 * W)
+                .position(x: lay.body.minX + 0.185 * W, y: RealSkin.y(1.7025, lay))
                 .accessibilityElement(children: .ignore)
                 .accessibilityIdentifier("body.modelLabel")
                 .accessibilityLabel("N°\(t.number) \(t.name)")
