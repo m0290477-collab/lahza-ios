@@ -30,7 +30,7 @@ struct IntroVideoView: View {
                 // build 27 (owner): the end card's print is a different sample every launch (own photos, each in
                 // another camera's frame with its look and decorations), laid over the print baked in the video
                 GeometryReader { g in
-                    IntroSamplePrint(sample: director.sample, width: g.size.width * 0.70)
+                    IntroSamplePrint(sample: director.sample, width: g.size.width * 0.70, develop: director.develop)
                         .rotationEffect(.radians(-0.05))
                         .position(x: g.size.width / 2, y: g.size.height * 0.47)
                         .opacity(director.endCard ? 1 : 0)
@@ -68,6 +68,8 @@ final class VideoIntroDirector: ObservableObject {
     @Published var bump: CGFloat = 1
     /// Build 27: the end card is on screen (the live sample print covers the baked one).
     @Published var endCard = false
+    /// Build 29: the live sample print develops from blank to the photo, in step with the print in the 3D intro.
+    @Published var develop: Double = 0
     let sample = IntroSample.next()
     let player = AVPlayer()
     let store: ThemeStore
@@ -142,7 +144,7 @@ final class VideoIntroDirector: ObservableObject {
             return
         }
         let item = AVPlayerItem(url: url)
-        item.preferredForwardBufferDuration = 20
+        item.preferredForwardBufferDuration = 24
         player.automaticallyWaitsToMinimizeStalling = false
         player.replaceCurrentItem(with: item)
         // haptics on the video clock
@@ -190,10 +192,13 @@ final class VideoIntroDirector: ObservableObject {
         }
         player.play()
         withAnimation(.easeOut(duration: 0.25)) { videoShown = true }
-        let o = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
+        let o = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
             guard let self else { return }
-            let on = t.seconds >= IntroTimeline.endCard + 0.1
+            let on = t.seconds >= VideoIntroTiming.endCard
             if on != self.endCard { self.endCard = on }
+            let d = min(1, max(0, (t.seconds - VideoIntroTiming.endCard) / VideoIntroTiming.develop))
+            let k = d * d * (3 - 2 * d)
+            if abs(k - self.develop) > 0.001 { self.develop = k }
         }
         observers.append(o)
     }
@@ -512,21 +517,29 @@ struct IntroSample {
     }
 }
 
+/// Build 29: the 3D assembly intro (23 s): the print settles in front of you at 19.9 s and develops over 2.35 s.
+enum VideoIntroTiming {
+    static let endCard: Double = 19.9
+    static let develop: Double = 2.35
+}
+
 /// The sample as a print: a straight, full instant-film card in the camera's frame (no wordmark), its decorations.
 struct IntroSamplePrint: View {
     let sample: IntroSample
     let width: CGFloat
+    var develop: Double = 1
     @State private var img: UIImage?
 
     var body: some View {
         let h = width * PrintGeo.heightK
         ZStack {
-            PrintCard(image: img, develop: 1, width: width, frame: sample.frame)
+            PrintCard(image: img, develop: develop, width: width, frame: sample.frame)
             ForEach(Array(sample.stickers.enumerated()), id: \.offset) { _, st in
                 StickerArt(kind: st.0, s: width * 0.2)
                     .scaleEffect(st.2)
                     .rotationEffect(.degrees(st.3))
                     .position(x: st.1.x * width, y: st.1.y * h)
+                    .opacity(develop)
             }
         }
         .frame(width: width, height: h)
