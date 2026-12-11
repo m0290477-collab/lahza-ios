@@ -193,7 +193,13 @@ final class RealMotion: ObservableObject {
 
     func start() {
         users += 1
-        guard users == 1, !suspended, mm.isDeviceMotionAvailable, !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
+        if users == 1 { run() }
+    }
+
+    /// Starts the motion updates if anyone is watching, nothing holds them and they are not already running.
+    private func run() {
+        guard users > 0, !suspended, !mm.isDeviceMotionActive, mm.isDeviceMotionAvailable,
+              !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
         mm.deviceMotionUpdateInterval = 1.0 / 15
         mm.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
             guard let self, let m else { return }
@@ -220,9 +226,9 @@ final class RealMotion: ObservableObject {
         suspended = s
         if s {
             if mm.isDeviceMotionActive { mm.stopDeviceMotionUpdates() }
-        } else if users > 0 {
-            users -= 1
-            start()
+        } else {
+            // (audit M2: this used to go through start(), which never restarted with two or more users)
+            run()
         }
     }
 }
