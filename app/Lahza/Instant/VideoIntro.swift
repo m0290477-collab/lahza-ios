@@ -70,7 +70,7 @@ final class VideoIntroDirector: ObservableObject {
     @Published var endCard = false
     /// Build 29: the live sample print develops from blank to the photo, in step with the print in the 3D intro.
     @Published var develop: Double = 0
-    let sample = IntroSample.next()
+    @Published var sample = IntroSample.next()
     let player = AVPlayer()
     let store: ThemeStore
     private(set) var variant = "funny"
@@ -97,13 +97,17 @@ final class VideoIntroDirector: ObservableObject {
 
     /// Bundled variants (intro_<mood>.mp4).
     static var available: [String] {
-        IntroVariant.allCases.map(\.rawValue).filter { Bundle.main.url(forResource: "intro_\($0)", withExtension: "mp4") != nil }
+        // build 30: every camera can have its own film (intro_<camera id>.mp4); the four launch moods first
+        let ids = IntroVariant.allCases.map(\.rawValue) + CameraTheme.presets.map(\.id)
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted && Bundle.main.url(forResource: "intro_\($0)", withExtension: "mp4") != nil }
     }
 
     /// Build 17: the four intros take turns (Funny, Luxury, Rage, Love), never the same one twice in a row.
     static let rotation = ["funny", "luxury", "rage", "love"]
     /// Build 29+: variants that ship as the 3D assembly film (23 s, print develops at the end).
-    static let assembly: Set<String> = ["funny"]
+    /// Build 30: Luxury, Rage and Love were re-rendered as assembly films too, so every bundled film is one.
+    static var assembly: Set<String> { Set(available) }
     static func nextVariant(_ vids: [String]) -> String? {
         let order = rotation.filter { vids.contains($0) } + vids.filter { !rotation.contains($0) }
         guard !order.isEmpty else { return nil }
@@ -111,6 +115,10 @@ final class VideoIntroDirector: ObservableObject {
         // the first launch after the new film arrives shows it
         if !d.bool(forKey: "intro.seenAssembly29"), let a = order.first(where: { assembly.contains($0) }) {
             d.set(true, forKey: "intro.seenAssembly29"); d.set(a, forKey: "intro.lastVariant"); return a
+        }
+        // build 30 (owner): the intro matches the selected camera when that camera has its own film
+        if let mine = ThemeStore.shared.savedThemeID, vids.contains(mine), d.bool(forKey: "intro.seenAssembly29") {
+            d.set(mine, forKey: "intro.lastVariant"); return mine
         }
         let last = d.string(forKey: "intro.lastVariant")
         let i = last.flatMap { order.firstIndex(of: $0) }.map { ($0 + 1) % order.count } ?? 0
@@ -138,11 +146,14 @@ final class VideoIntroDirector: ObservableObject {
         // build 27 (owner): every launch ends on the camera chooser, a returning launch with its saved camera preselected
         if returning {
             setChoice(ThemeStore.shared.theme, sound: false)
+        } else if let t = CameraTheme.presets.first(where: { $0.id == variant }) { setChoice(t, sound: false)
         } else if let m = Mood(rawValue: variant) { setChoice(m.theme, sound: false) }
         if pickerOnly {
             phase = .choose
             return
         }
+        // build 30: an assembly film ends on its own camera's print, so the live print is that camera's sample
+        if Self.assembly.contains(variant) { sample = IntroSample.film(variant) }
         log.append(["t": 0, "variant": variant, "feel": Feedback.shared.status])
         guard let url = Bundle.main.url(forResource: "intro_\(variant)", withExtension: "mp4") else {
             // no video in this build: straight to the picker (or the camera on a returning launch)
@@ -500,6 +511,21 @@ struct IntroSample {
         IntroSample(photo: "sample_beach", theme: "chill", look: "palm_grove",
                     stickers: [(.emoji("☀️"), CGPoint(x: 0.82, y: 0.14), 0.7, 0), (.emoji("🌴"), CGPoint(x: 0.2, y: 0.905), 0.6, -8), (.emoji("🌊"), CGPoint(x: 0.8, y: 0.905), 0.6, 8)]),
     ]
+
+    /// Build 30: the sample photo each camera's film ends on (same mapping as tools/intro4k.py).
+    static func filmPhoto(_ id: String) -> String {
+        let fixed = ["funny": "sample_puppy", "luxury": "sample_fireworks", "rage": "sample_lantern", "love": "sample_cafe",
+                     "chill": "sample_beach", "ramadan": "sample_lantern", "birthday": "sample_birthday", "newyear": "sample_fireworks"]
+        return fixed[id] ?? "sample_\(id)"
+    }
+
+    /// The print a camera's film ends on: its own photo in its own frame and look (no stickers: the print in the
+    /// film is plain, so the live one matches it).
+    static func film(_ id: String) -> IntroSample {
+        let theme = CameraTheme.presets.first(where: { $0.id == id })
+        let look = theme?.mood?.occasionLook ?? "natural"
+        return IntroSample(photo: filmPhoto(id), theme: id, look: look, stickers: [])
+    }
 
     /// The next sample: a different one every launch, never the same twice in a row.
     static func next() -> IntroSample {

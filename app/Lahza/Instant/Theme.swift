@@ -179,6 +179,9 @@ final class ThemeStore: ObservableObject {
         Feedback.shared.setPack(t.mood.map(\.rawValue).flatMap { packs.contains($0) ? $0 : nil })
     }
 
+    /// Build 30: the camera the person picked (nil before any pick), for the intro that matches it.
+    var savedThemeID: String? { UserDefaults.standard.data(forKey: key) == nil ? nil : saved.id }
+
     /// Live change (not saved yet).
     func preview(_ t: CameraTheme) {
         guard t != theme else { return }

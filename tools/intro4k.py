@@ -19,8 +19,10 @@ DURATION = 23.0
 NFRAMES = int(DURATION * FPS)
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
-THEME = {"funny": "funny", "luxury": "luxury", "rage": "rage", "love": "love"}.get(VAR, VAR)
-PHOTO = {"funny": "sample_puppy", "luxury": "sample_fireworks", "rage": "sample_lantern", "love": "sample_cafe"}.get(VAR, "sample_beach")
+THEME = VAR
+# every camera ends on its own original sample print (sample_<camera>.jpg), the first four keep their launch photos
+PHOTO = {"funny": "sample_puppy", "luxury": "sample_fireworks", "rage": "sample_lantern", "love": "sample_cafe",
+         "chill": "sample_beach", "ramadan": "sample_lantern", "birthday": "sample_birthday", "newyear": "sample_fireworks"}.get(VAR, "sample_" + VAR)
 PHOTO_PATH = os.path.join(HERE, "..", "app", "Lahza", "Resources", PHOTO + ".jpg")
 
 # ---------------------------------------------------------------- the camera from realbody.py (model + materials only)
