@@ -790,7 +790,7 @@ extension CameraEngine {
             EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
                                       recoveries: recoveryCount, mic: Feedback.recordingAudio)
         }
-        guard watchdog != nil, !isDemo, authorized, !pausedForCover else { return }
+        guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
         let now = CACurrentMediaTime()
         // a stall: no frame for 2.5 s since the last frame or the last (re)start
         guard now - max(lastFrame, lastKick) > 2.5 else { return }
