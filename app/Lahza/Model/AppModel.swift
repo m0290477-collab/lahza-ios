@@ -148,6 +148,7 @@ final class AppModel: ObservableObject {
 
     private var lastActivity = CACurrentMediaTime()
     private var idleTimer: Timer?
+    private var lastTick = CACurrentMediaTime()
     /// Seconds with nothing touched before the camera rests (45 s in Low Power Mode). UI tests can shorten it.
     private var sleepAfter: Double {
         if let v = LaunchArgs.value("-idleSeconds").flatMap(Double.init) { return v }
@@ -173,8 +174,13 @@ final class AppModel: ObservableObject {
 
     private func idleTick() {
         TouchWatch.install { [weak self] in self?.noteActivity() } // the window may not have existed at launch
-        let busy = engine.isRecording || countdown != nil || boothRunning || showIntro || showWelcome
-        if busy { lastActivity = CACurrentMediaTime(); return }
+        let now = CACurrentMediaTime()
+        // a tick that comes late (launch, a main-thread stall, the app suspended) is not time the person left the
+        // camera untouched: start counting again, so the camera never rests the moment it first shows
+        let late = now - lastTick > 8
+        lastTick = now
+        let busy = engine.isRecording || countdown != nil || boothRunning || showIntro || showWelcome || late
+        if busy { lastActivity = now; return }
         let idle = CACurrentMediaTime() - lastActivity
         if idle > min(20, sleepAfter / 2) { engine.setIdleFps(true) }
         if idle > sleepAfter, !engine.asleep, engine.running || engine.isDemo, !engine.pausedForCover {
