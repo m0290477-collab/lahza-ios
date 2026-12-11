@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Photos
+import QuartzCore
 import UIKit
 
 struct CapturedMedia {
@@ -147,13 +148,67 @@ final class Recorder {
         adaptor = ad
     }
 
-    func appendVideo(_ image: CIImage, time: CMTime) {
-        guard !finished else { return }
+    // build 54 (owner): a recorded clip has the print's shape. The print window (and so every photo print) is square,
+    // so every frame is cropped to its centred square here, in the writer, before it is drawn (the capture session is
+    // untouched). A square also means a third fewer pixels to draw and encode.
+    /// Why a recording stopped by itself (shown to the user; the clip so far is kept).
+    enum StopReason: String { case lowDisk, writerFailed }
+    /// Set once the recorder stops taking frames by itself; read by the engine's owner to end the recording.
+    private(set) var stopReason: StopReason?
+    /// Posted on the main queue after a recording ended by itself (userInfo "reason": StopReason raw value).
+    static let autoStopped = Notification.Name("lahza.recording.autoStopped")
+    /// Called once (on the data queue) when the recorder stops by itself.
+    var onAutoStop: ((StopReason, Bool) -> Void)?
+    private var lastSpaceCheck: CFTimeInterval = 0
+    private var frameIndex = 0
+    /// Below this much free storage a recording does not start, and a running one ends cleanly.
+    static let minFreeBytes: Int64 = 300 * 1_048_576
+
+    /// Free storage for new files (what the system would make room for, "important" usage).
+    static func freeBytes() -> Int64 {
+        let url = FileManager.default.temporaryDirectory
+        if let v = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, v > 0 {
+            return v
+        }
+        if let a = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()), let n = a[.systemFreeSize] as? NSNumber {
+            return n.int64Value
+        }
+        return Int64.max
+    }
+
+    /// The centred square of a frame, origin at zero.
+    static func squareCrop(_ image: CIImage) -> CIImage {
+        let e = image.extent
+        let side = (min(e.width, e.height) / 2).rounded(.down) * 2
+        let r = CGRect(x: e.midX - side / 2, y: e.midY - side / 2, width: side, height: side).integral
+        let c = image.cropped(to: r)
+        return c.transformed(by: CGAffineTransform(translationX: -c.extent.minX, y: -c.extent.minY))
+    }
+
+    private func autoStop(_ r: StopReason) {
+        guard stopReason == nil else { return }
+        stopReason = r
+        onAutoStop?(r, started)
+    }
+
+    func appendVideo(_ full: CIImage, time: CMTime) {
+        guard !finished, stopReason == nil else { return }
+        let image = Self.squareCrop(full)
+        frameIndex &+= 1
+        // storage: checked before the first frame and every 2 s (a long clip grows ~10 MB a second)
+        let now = CACurrentMediaTime()
+        if writer == nil || now - lastSpaceCheck > 2 {
+            lastSpaceCheck = now
+            if Self.freeBytes() < Self.minFreeBytes { autoStop(.lowDisk); return }
+        }
+        // very hot: half the frames (15 fps) rather than cooking the phone; the clip keeps going
+        if ProcessInfo.processInfo.thermalState == .critical, frameIndex % 2 == 1, writer != nil { return }
         if writer == nil {
             let ew = image.extent.width, eh = image.extent.height
             guard ew.isFinite, eh.isFinite, ew >= 16, eh >= 16 else { return }
             setup(width: Int(ew) / 2 * 2, height: Int(eh) / 2 * 2)
         }
+        if let w = writer, started, w.status == .failed { autoStop(.writerFailed); return }
         guard let w = writer, let vin = videoIn, let ad = adaptor, w.inputs.contains(vin) else { return }
         if !started {
             guard w.startWriting() else { return }
@@ -182,8 +237,15 @@ final class Recorder {
         videoIn?.markAsFinished()
         audioIn?.markAsFinished()
         let out = url
+        // build 54: a long clip can still be closing when the app goes to the background: finish it anyway
+        // (performExpiringActivity: this file is shared with the Lock Screen extension, which has no UIApplication)
+        let hold = DispatchSemaphore(value: 0)
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "lahza.recording.finish") { expired in
+            if !expired { _ = hold.wait(timeout: .now() + 25) }
+        }
         w.finishWriting {
             done(w.status == .completed ? out : nil)
+            hold.signal()
         }
     }
 

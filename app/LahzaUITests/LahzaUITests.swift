@@ -456,20 +456,27 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// Build 54: full-size exports of the owner's recipe (1080p60 10 s, 4K) and every speed x moving sticker x 8mm combo,
-    /// with peak memory per run (the app's bench: -scene export-bench). Results print as VEXP_ lines.
-    func testVideoExportBench() {
-        launch(["-scene", "export-bench", "-bench", ProcessInfo.processInfo.environment["LZ_BENCH"] ?? "owner,4k,matrix,legacy"])
+    /// Build 54: full-size exports of the owner's recipe (1080p60 10 s, also through the build 47-53 loop for before /
+    /// after), 4K, HLG HDR, every speed x moving sticker x 8mm combo, and the camera's recorder for 90 s, with peak
+    /// memory per run (the app's bench: -scene export-bench). Results print as VEXP_ lines.
+    func testVideoExportBench() { runBench("owner,4k,hdr,matrix,rec") }
+
+    /// Build 54 (owner: "a 1 hour video, will it crash?"): the same exports on a 30 s clip and a 30 min clip (same frame
+    /// count): memory must not grow with length.
+    func testVideoExportLong() { runBench("long") }
+
+    private func runBench(_ set: String) {
+        launch(["-scene", "export-bench", "-bench", set])
         let probe = el("qa.bench")
         XCTAssertTrue(probe.waitForExistence(timeout: 20), "bench probe")
         var v = ""
         let start = Date()
-        while Date().timeIntervalSince(start) < 2400 {
+        while Date().timeIntervalSince(start) < 3600 {
             v = value("qa.bench")
             if v.hasPrefix("done") { break }
             sleep(5)
         }
-        print("VEXP_RESULT \(v)")
+        print("VEXP_RESULT \(set) \(v)")
         XCTAssertTrue(v.hasPrefix("done pass"), "bench finished: \(v)")
         XCTAssertTrue(v.contains("fail 0"), "every full-size export saved: \(v)")
         XCTAssertEqual(app.state, .runningForeground, "still running after every export")

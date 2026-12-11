@@ -2,6 +2,7 @@ import AVFoundation
 import CoreImage
 import ImageIO
 import os
+import VideoToolbox
 import SwiftUI
 import UIKit
 
@@ -248,6 +249,23 @@ struct VideoLayerView: UIViewRepresentable {
 
 // MARK: - export
 
+/// Build 54: whether Lahza is in the background (video exports pause there; the GPU may not be used).
+final class AppPresence: @unchecked Sendable {
+    static let shared = AppPresence()
+    private let lock = NSLock()
+    private var bg = false
+    var inBackground: Bool { lock.lock(); defer { lock.unlock() }; return bg }
+    private var tokens: [NSObjectProtocol] = []
+    private init() {
+        let nc = NotificationCenter.default
+        tokens.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in self?.set(true) })
+        tokens.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in self?.set(false) })
+    }
+    private func set(_ v: Bool) { lock.lock(); bg = v; lock.unlock() }
+    /// Starts listening (call on the main thread before an export).
+    static func start() { _ = shared }
+}
+
 /// Burns a recipe into an MP4: frame, colour edits and stickers, audio kept, upright.
 final class VideoEditExporter: @unchecked Sendable {
     struct Job {
@@ -275,16 +293,20 @@ final class VideoEditExporter: @unchecked Sendable {
     /// UI tests on CI simulators render on the CPU: a small export keeps them short.
     static var testScale: CGFloat { LaunchArgs.has("--small-export") ? 0.35 : 1 }
 
+    /// Build 54 (owner: Camera-app quality): no 1080 cap any more. The print keeps every pixel of the clip's
+    /// square in its window (a 1080 clip gives a 1228 x 1412 print); a 4K clip's print is 2160 x 2484 (its window
+    /// 1900 px: the phone's video encoder is only sure up to about 4K-sized frames).
+    static let maxPrintWidth: CGFloat = 2160
     static func printSize(for video: CGSize) -> CGSize {
         let minSide = min(video.width, video.height)
-        let w = (max(540, min(1080, (minSide / PrintGeo.windowK / 2).rounded() * 2)) * testScale / 2).rounded() * 2
+        let w = (max(540, min(maxPrintWidth, (minSide / PrintGeo.windowK / 2).rounded() * 2)) * testScale / 2).rounded() * 2
         return CGSize(width: w, height: (w * PrintGeo.heightK / 2).rounded() * 2)
     }
 
+    /// "Video only": the clip's own centred square (the print's shape), at the clip's own resolution.
     static func clipSize(for video: CGSize) -> CGSize {
-        let long = max(video.width, video.height)
-        let k = min(1, 1920 / max(1, long)) * testScale
-        return CGSize(width: max(2, (video.width * k / 2).rounded() * 2), height: max(2, (video.height * k / 2).rounded() * 2))
+        let side = (min(video.width, video.height) * testScale / 2).rounded(.down) * 2
+        return CGSize(width: max(2, side), height: max(2, side))
     }
 
     /// The still layers (frame card, stickers), drawn once on the main thread before the frames run.
@@ -341,8 +363,10 @@ final class VideoEditExporter: @unchecked Sendable {
             }
             return Layers(background: bg, overlay: ov, out: out, window: ciWin)
         }
-        // the clip only: stickers that sit on the picture move with it, those on the frame margin stay off
+        // the clip only: stickers that sit on the picture move with it, those on the frame margin stay off.
+        // build 54: the clip is its centred square (the print's shape); compose() aspect-fills it into `out`
         let out = clipSize(for: video)
+        let video = CGSize(width: min(video.width, video.height), height: min(video.width, video.height))
         let area = r.photoRect
         let k = max(area.width / max(1, video.width), area.height / max(1, video.height))
         let ox = area.minX + (area.width - video.width * k) / 2, oy = area.minY + (area.height - video.height * k) / 2
@@ -392,10 +416,13 @@ final class VideoEditExporter: @unchecked Sendable {
     }
 
     /// Why an export stopped without a file (nil while it runs or when it finished).
-    enum Failure: String { case cancelled, unreadable, writer, memory }
+    enum Failure: String { case cancelled, unreadable, writer, memory, disk }
     private var failureReason: Failure?
     var failure: Failure? { lock.lock(); defer { lock.unlock() }; return failureReason }
     private func fail(_ f: Failure) { lock.lock(); if failureReason == nil { failureReason = f }; lock.unlock() }
+
+    /// QA bench only: export with the build 47-53 loop instead (before / after on the same clip). Never set by the app.
+    static var useLegacy = false
 
     /// Headroom the export keeps: below this much free memory it stops cleanly (friendly error) instead of being
     /// killed by the system. 0 on the simulator (no limit reported), so the check is off there.
@@ -410,6 +437,7 @@ final class VideoEditExporter: @unchecked Sendable {
     /// every append (appending to a failed writer raises an exception: a crash) and every failure ends in `done(nil)`
     /// with `failure` set, never a crash.
     func run(_ job: Job, layers: Layers, geom: VideoGeom, progress: @escaping (Double) -> Void, done: @escaping (URL?) -> Void) {
+        if Self.useLegacy { runLegacy(job, layers: layers, geom: geom, progress: progress, done: done); return }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-edit-\(UUID().uuidString).mp4")
         queue.async { [self] in
             let finish: (URL?) -> Void = { [self] u in
@@ -422,12 +450,19 @@ final class VideoEditExporter: @unchecked Sendable {
             let asset = AVURLAsset(url: job.source)
             let sem = DispatchSemaphore(value: 0)
             var vTrack: AVAssetTrack?, aTrack: AVAssetTrack?, duration = CMTime.zero
-            var aFormat: CMFormatDescription?
+            var aFormat: CMFormatDescription?, vFormat: CMFormatDescription?
+            var srcRate: Float = 0, srcFPS: Float = 30, srcSize = CGSize.zero
             Task {
                 vTrack = try? await asset.loadTracks(withMediaType: .video).first
                 aTrack = try? await asset.loadTracks(withMediaType: .audio).first
                 duration = (try? await asset.load(.duration)) ?? .zero
                 if let a = aTrack { aFormat = (try? await a.load(.formatDescriptions))?.first }
+                if let v = vTrack {
+                    vFormat = (try? await v.load(.formatDescriptions))?.first
+                    srcRate = (try? await v.load(.estimatedDataRate)) ?? 0
+                    srcFPS = (try? await v.load(.nominalFrameRate)) ?? 30
+                    srcSize = (try? await v.load(.naturalSize)) ?? .zero
+                }
                 sem.signal()
             }
             sem.wait()
@@ -439,22 +474,59 @@ final class VideoEditExporter: @unchecked Sendable {
                   let wr = try? AVAssetWriter(outputURL: out, fileType: .mp4) else { fail(.unreadable); finish(nil); return }
             reader = rd
             writer = wr
-            let vOut = AVAssetReaderTrackOutput(track: vt, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            // build 54 (owner: Camera-app quality): HDR clips (HLG / PQ) stay HDR: 10-bit frames in, 10-bit HEVC out
+            // with the same colour tags; everything else is HEVC 8-bit. The bit rate follows the source's own.
+            let transfer = vFormat.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
+            let hlg = transfer == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String)
+            let pq = transfer == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String)
+            let hdr = hlg || pq
+            let pixFormat = hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_32BGRA
+            let vOut = AVAssetReaderTrackOutput(track: vt, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: pixFormat])
             vOut.alwaysCopiesSampleData = false
             guard rd.canAdd(vOut) else { fail(.unreadable); finish(nil); return }
             rd.add(vOut)
             let size = layers.out
             guard size.width >= 2, size.height >= 2 else { fail(.unreadable); finish(nil); return }
-            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264,
+            let outPx = Double(size.width * size.height)
+            let fps = Double(srcFPS > 1 ? srcFPS : 30)
+            let srcPx = Double(max(1, srcSize.width * srcSize.height))
+            // the source's bits per pixel carried over (+25 % for a second generation), never below a high floor
+            // (~0.1 bit per pixel per frame, Camera's own HEVC is about that), at most 160 Mbit/s
+            let fromSource = Double(srcRate) * outPx / srcPx * 1.25
+            let bitRate = Int(min(160_000_000, max(8_000_000, fromSource, outPx * fps * 0.1)))
+            var compression: [String: Any] = [AVVideoAverageBitRateKey: bitRate, AVVideoExpectedSourceFrameRateKey: Int(fps.rounded())]
+            var vSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
                 AVVideoWidthKey: Int(size.width),
                 AVVideoHeightKey: Int(size.height),
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(6_000_000, Int(size.width * size.height * 7)),
-                                                  AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
-            ])
+            ]
+            var renderSpace = CGColorSpace(name: CGColorSpace.sRGB)
+            if hdr {
+                compression[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main10_AutoLevel as String
+                vSettings[AVVideoColorPropertiesKey] = [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
+                    AVVideoTransferFunctionKey: hlg ? AVVideoTransferFunction_ITU_R_2100_HLG : AVVideoTransferFunction_SMPTE_ST_2084_PQ,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
+                ]
+                renderSpace = CGColorSpace(name: hlg ? CGColorSpace.itur_2100_HLG : CGColorSpace.itur_2100_PQ)
+            } else {
+                vSettings[AVVideoColorPropertiesKey] = [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+                ]
+            }
+            vSettings[AVVideoCompressionPropertiesKey] = compression
+            // an encoder that cannot take HEVC (some simulators): H.264 High at the same size and rate
+            if !wr.canApply(outputSettings: vSettings, forMediaType: .video) {
+                vSettings[AVVideoCodecKey] = AVVideoCodecType.h264
+                vSettings[AVVideoColorPropertiesKey] = nil
+                vSettings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: bitRate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]
+            }
+            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
             vIn.expectsMediaDataInRealTime = false
             let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vIn, sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferPixelFormatTypeKey as String: pixFormat,
                 kCVPixelBufferWidthKey as String: Int(size.width),
                 kCVPixelBufferHeightKey as String: Int(size.height),
                 kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
@@ -464,25 +536,37 @@ final class VideoEditExporter: @unchecked Sendable {
             let srcDur = max(0.1, duration.seconds.isFinite ? duration.seconds : 0.1)
             let span = min(VideoSpeed.boomerangSpan, srcDur)
             let outDur: Double = speed == .boomerang ? span * 4 : srcDur * speed.stretch
-            // audio: the clip's own sound at normal speed (decoded, AAC again: an MP4 takes AAC), the projector's
-            // clatter mixed in or, when the clip's sound is off (other speeds) or missing, on its own
+            // storage: the file this makes (video + sound) and a margin must fit, else a clear message, not a failed file
+            let need = Int64(Double(bitRate + 256_000) / 8 * outDur * 1.1) + 150 * 1_048_576
+            if Recorder.freeBytes() < need { fail(.disk); finish(nil); return }
+            // audio: the clip's own sound at normal speed, the projector's clatter mixed in or, when the clip's sound is
+            // off (other speeds) or missing, on its own. Build 54: an AAC track with nothing mixed in is copied as it is
+            // (no second encode); otherwise AAC again at the clip's own rate and channels, 128 / 256 kbit/s.
             var aOut: AVAssetReaderTrackOutput?, aIn: AVAssetWriterInput?
             var aRate = 44_100.0, aCh = 1
             let keepSound = speed == .normal && aTrack != nil
             if keepSound, let at = aTrack, let fd = aFormat, let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
                 aCh = max(1, min(2, Int(asbd.mChannelsPerFrame)))
                 aRate = asbd.mSampleRate > 0 ? asbd.mSampleRate : 44_100
-                let o = AVAssetReaderTrackOutput(track: at, outputSettings: [
-                    AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
-                    AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-                    AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
-                ])
-                let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
-                    AVEncoderBitRateKey: aCh == 1 ? 96_000 : 160_000,
-                ])
-                i.expectsMediaDataInRealTime = false
-                if rd.canAdd(o), wr.canAdd(i) { rd.add(o); wr.add(i); aOut = o; aIn = i }
+                if !projector && asbd.mFormatID == kAudioFormatMPEG4AAC {
+                    let o = AVAssetReaderTrackOutput(track: at, outputSettings: nil)
+                    let i = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: fd)
+                    i.expectsMediaDataInRealTime = false
+                    if rd.canAdd(o), wr.canAdd(i) { rd.add(o); wr.add(i); aOut = o; aIn = i }
+                }
+                if aIn == nil {
+                    let o = AVAssetReaderTrackOutput(track: at, outputSettings: [
+                        AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+                        AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+                        AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
+                    ])
+                    let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                        AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
+                        AVEncoderBitRateKey: aCh == 1 ? 128_000 : 256_000,
+                    ])
+                    i.expectsMediaDataInRealTime = false
+                    if rd.canAdd(o), wr.canAdd(i) { rd.add(o); wr.add(i); aOut = o; aIn = i }
+                }
             } else if projector {
                 let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                     AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000,
@@ -493,7 +577,8 @@ final class VideoEditExporter: @unchecked Sendable {
             let projLoop: [Int16] = projector ? ProjectorSound.samples(rate: aRate, seconds: 2) : []
             guard rd.startReading() else { fail(.unreadable); finish(nil); return }
             let ctx = SharedCI.context
-            let cs = CGColorSpace(name: CGColorSpace.sRGB)
+            let cs = renderSpace
+            let jpegSpace = CGColorSpace(name: CGColorSpace.sRGB)
             /// Renders `img` into `pb` and waits for the GPU, so nothing of the frame is still in flight afterwards.
             func render(_ img: CIImage, into pb: CVPixelBuffer) -> Bool {
                 let dest = CIRenderDestination(pixelBuffer: pb)
@@ -522,7 +607,7 @@ final class VideoEditExporter: @unchecked Sendable {
                         var img = geom.upright(raw: CIImage(cvPixelBuffer: px))
                         let k = min(1, maxSide / max(img.extent.width, img.extent.height) * 1.05)
                         if k < 0.999 { img = img.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
-                        if let cs, let d = ctx.jpegRepresentation(of: img, colorSpace: cs,
+                        if let cs = jpegSpace, let d = ctx.jpegRepresentation(of: img, colorSpace: cs,
                                                                    options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.9]) {
                             stored.append(d)
                             times.append(t)
@@ -602,6 +687,9 @@ final class VideoEditExporter: @unchecked Sendable {
                     if isCancelled { endVideo(); return }
                     if wr.status != .writing { fail(.writer); endVideo(); return }
                     if lowMemory() { fail(.memory); endVideo(); return }
+                    // build 54: in the background the GPU is off limits: wait (the file stays open) until Lahza is back
+                    while AppPresence.shared.inBackground && !isCancelled { usleep(200_000) }
+                    if isCancelled { endVideo(); return }
                     // one frame per pool: the decoded frame, its Core Image graph and the output buffer all go here
                     let step: Bool = autoreleasepool {
                         guard let nx = next() else { return false }
@@ -670,6 +758,210 @@ final class VideoEditExporter: @unchecked Sendable {
                 if rd.status == .reading { rd.cancelReading() }
                 wr.finishWriting { [self] in
                     if wr.status != .completed { fail(.writer) }
+                    finish(wr.status == .completed ? out : nil)
+                }
+            }
+        }
+    }
+
+    /// QA bench only (build 54 crash measurement): the build 47-53 export loop, kept to measure before / after.
+    func runLegacy(_ job: Job, layers: Layers, geom: VideoGeom, progress: @escaping (Double) -> Void, done: @escaping (URL?) -> Void) {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-edit-\(UUID().uuidString).mp4")
+        queue.async { [self] in
+            let finish: (URL?) -> Void = { u in DispatchQueue.main.async { done(u) } }
+            let asset = AVURLAsset(url: job.source)
+            let sem = DispatchSemaphore(value: 0)
+            var vTrack: AVAssetTrack?, aTrack: AVAssetTrack?, duration = CMTime.zero
+            var aFormat: CMFormatDescription?
+            Task {
+                vTrack = try? await asset.loadTracks(withMediaType: .video).first
+                aTrack = try? await asset.loadTracks(withMediaType: .audio).first
+                duration = (try? await asset.load(.duration)) ?? .zero
+                if let a = aTrack { aFormat = (try? await a.load(.formatDescriptions))?.first }
+                sem.signal()
+            }
+            sem.wait()
+            let r = job.recipe
+            let speed = r.speedMode
+            let projector = r.isEightMM && r.projector == true
+            guard let vt = vTrack, !isCancelled,
+                  let rd = try? AVAssetReader(asset: asset),
+                  let wr = try? AVAssetWriter(outputURL: out, fileType: .mp4) else { finish(nil); return }
+            reader = rd
+            writer = wr
+            let vOut = AVAssetReaderTrackOutput(track: vt, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            vOut.alwaysCopiesSampleData = false
+            guard rd.canAdd(vOut) else { finish(nil); return }
+            rd.add(vOut)
+            let size = layers.out
+            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: Int(size.width),
+                AVVideoHeightKey: Int(size.height),
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(6_000_000, Int(size.width * size.height * 7)),
+                                                  AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
+            ])
+            vIn.expectsMediaDataInRealTime = false
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vIn, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: Int(size.width),
+                kCVPixelBufferHeightKey as String: Int(size.height),
+            ])
+            guard wr.canAdd(vIn) else { finish(nil); return }
+            wr.add(vIn)
+            let srcDur = max(0.1, duration.seconds)
+            let span = min(VideoSpeed.boomerangSpan, srcDur)
+            let outDur: Double = speed == .boomerang ? span * 4 : srcDur * speed.stretch
+            // audio: the clip's own sound at normal speed (decoded, AAC again: an MP4 takes AAC), the projector's
+            // clatter mixed in or, when the clip's sound is off (other speeds) or missing, on its own
+            var aOut: AVAssetReaderTrackOutput?, aIn: AVAssetWriterInput?
+            var aRate = 44_100.0, aCh = 1
+            let keepSound = speed == .normal && aTrack != nil
+            if keepSound, let at = aTrack, let fd = aFormat, let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
+                aCh = max(1, min(2, Int(asbd.mChannelsPerFrame)))
+                aRate = asbd.mSampleRate > 0 ? asbd.mSampleRate : 44_100
+                let o = AVAssetReaderTrackOutput(track: at, outputSettings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+                    AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+                    AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
+                ])
+                let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: aCh, AVSampleRateKey: aRate,
+                    AVEncoderBitRateKey: aCh == 1 ? 96_000 : 160_000,
+                ])
+                i.expectsMediaDataInRealTime = false
+                if rd.canAdd(o), wr.canAdd(i) { rd.add(o); wr.add(i); aOut = o; aIn = i }
+            } else if projector {
+                let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000,
+                ])
+                i.expectsMediaDataInRealTime = false
+                if wr.canAdd(i) { wr.add(i); aIn = i }
+            }
+            let projLoop: [Int16] = projector ? ProjectorSound.samples(rate: aRate, seconds: 2) : []
+            guard rd.startReading() else { finish(nil); return }
+            // boomerang: the first stretch, upright and scaled to the window, kept as JPEG in memory (small)
+            var stored: [Data] = []
+            var storedStep = 1.0 / 30
+            let ctx = SharedCI.context
+            let cs = CGColorSpace(name: CGColorSpace.sRGB)
+            if speed == .boomerang {
+                var times: [Double] = []
+                let maxSide = max(layers.window.width, layers.window.height)
+                while !isCancelled, let sb = vOut.copyNextSampleBuffer() {
+                    let t = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+                    if t > span { break }
+                    guard let px = CMSampleBufferGetImageBuffer(sb) else { continue }
+                    autoreleasepool {
+                        var img = geom.upright(raw: CIImage(cvPixelBuffer: px))
+                        let k = min(1, maxSide / max(img.extent.width, img.extent.height) * 1.05)
+                        if k < 0.999 { img = img.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+                        if let cs, let d = ctx.jpegRepresentation(of: img, colorSpace: cs,
+                                                                   options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.9]) {
+                            stored.append(d)
+                            times.append(t)
+                        }
+                    }
+                    DispatchQueue.main.async { progress(min(0.25, t / span * 0.25)) }
+                }
+                rd.cancelReading()
+                if times.count > 1 { storedStep = max(1.0 / 60, (times.last! - times.first!) / Double(times.count - 1)) }
+                guard stored.count > 1, !isCancelled else { finish(nil); return }
+            }
+            guard wr.startWriting() else { finish(nil); return }
+            wr.startSession(atSourceTime: .zero)
+            // the frame source: (upright picture, output time) or nil at the end
+            var order: [Int] = []
+            if speed == .boomerang {
+                let n = stored.count
+                let fwd = Array(0..<n), back = Array((1..<(n - 1)).reversed())
+                order = fwd + back + fwd + back + [0]
+            }
+            var cursor = 0
+            var lastOut = -1.0
+            var startPTS: Double?
+            let next: () -> (CIImage, Double)? = { [self] in
+                if speed == .boomerang {
+                    guard cursor < order.count, let img = CIImage(data: stored[order[cursor]]) else { return nil }
+                    let t = Double(cursor) * storedStep
+                    cursor += 1
+                    return (img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY)), t)
+                }
+                while !isCancelled, let sb = vOut.copyNextSampleBuffer() {
+                    guard let px = CMSampleBufferGetImageBuffer(sb) else { continue }
+                    let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+                    // normal speed keeps the clip's own times (so its sound stays in sync); others start at zero
+                    let base = speed == .normal ? 0 : (startPTS ?? pts)
+                    if startPTS == nil { startPTS = pts }
+                    let t = (pts - base) * speed.stretch
+                    if speed == .fast, t < lastOut + 1.0 / 30 - 0.001 { continue }
+                    if t <= lastOut { continue }
+                    lastOut = t
+                    return (geom.upright(raw: CIImage(cvPixelBuffer: px)), t)
+                }
+                return nil
+            }
+            let total = max(0.1, outDur)
+            let base0 = speed == .boomerang ? 0.25 : 0.0
+            let group = DispatchGroup()
+            var lastReport = -1.0
+            group.enter()
+            let vq = DispatchQueue(label: "lahza.video.export.v", qos: .userInitiated)
+            var vDone = false
+            vIn.requestMediaDataWhenReady(on: vq) { [self] in
+                while vIn.isReadyForMoreMediaData && !vDone {
+                    if isCancelled { vDone = true; vIn.markAsFinished(); group.leave(); return }
+                    guard let nx = next() else { vDone = true; vIn.markAsFinished(); group.leave(); return }
+                    let src = nx.0, t = nx.1
+                    autoreleasepool {
+                        let frame = VideoEditExporter.compose(src, recipe: r, layers: layers, t: t)
+                        var ob: CVPixelBuffer?
+                        if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &ob) }
+                        if let ob {
+                            ctx.render(frame, to: ob, bounds: CGRect(origin: .zero, size: size), colorSpace: cs)
+                            adaptor.append(ob, withPresentationTime: CMTime(seconds: t, preferredTimescale: 6000))
+                        }
+                    }
+                    let p = base0 + (1 - base0) * min(1, t / total)
+                    if p - lastReport > 0.02 { lastReport = p; DispatchQueue.main.async { progress(p) } }
+                }
+            }
+            if let aIn {
+                group.enter()
+                let aq = DispatchQueue(label: "lahza.video.export.a", qos: .userInitiated)
+                var aDone = false
+                var genFrame = 0
+                let genTotal = Int(outDur * 44_100)
+                aIn.requestMediaDataWhenReady(on: aq) { [self] in
+                    while aIn.isReadyForMoreMediaData && !aDone {
+                        if isCancelled { aDone = true; aIn.markAsFinished(); group.leave(); return }
+                        if let aOut {
+                            guard let sb = aOut.copyNextSampleBuffer() else { aDone = true; aIn.markAsFinished(); group.leave(); return }
+                            if projector { ProjectorSound.mix(into: sb, loop: projLoop, rate: aRate, channels: aCh) }
+                            aIn.append(sb)
+                        } else {
+                            // the projector on its own, in 4096-frame buffers
+                            guard genFrame < genTotal else { aDone = true; aIn.markAsFinished(); group.leave(); return }
+                            let n = min(4096, genTotal - genFrame)
+                            var chunk = [Int16](repeating: 0, count: n)
+                            for k in 0..<n { chunk[k] = projLoop.isEmpty ? 0 : projLoop[(genFrame + k) % projLoop.count] }
+                            if let sb = ProjectorSound.buffer(chunk, rate: 44_100, at: CMTime(value: CMTimeValue(genFrame), timescale: 44_100)) {
+                                aIn.append(sb)
+                            }
+                            genFrame += n
+                        }
+                    }
+                }
+            }
+            group.notify(queue: queue) { [self] in
+                if isCancelled || (speed != .boomerang && rd.status == .failed) {
+                    wr.cancelWriting()
+                    try? FileManager.default.removeItem(at: out)
+                    finish(nil)
+                    return
+                }
+                if speed != .normal { rd.cancelReading() }
+                wr.finishWriting {
                     finish(wr.status == .completed ? out : nil)
                 }
             }

@@ -31,7 +31,7 @@ jobs:
   shots:
     if: github.actor == 'm0290477-collab'
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 100
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,6 +91,13 @@ jobs:
               xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
               xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@" > /dev/null
               sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${s}_${name}.png" > /dev/null 2>&1 && echo "shot ${s}_${name}"; }
+            if [ "${{ inputs.ui }}" = printpair ]; then
+              # build 54: a video print next to a photo print (board, video in the viewer, photo in the viewer)
+              shoot "pair_board" print-pair 28
+              shoot "pair_video" print-pair 28 -detail video
+              shoot "pair_photo" print-pair 28 -detail photo
+              continue
+            fi
             if [ "${{ inputs.ui }}" = chooser ]; then
               # build 54: Settings > Change camera (drawer left open first), locked build
               for th in ${{ inputs.themes }}; do shoot "chooser_$th" chooser 10 -chooser-pick $th --locked; done

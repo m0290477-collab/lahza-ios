@@ -326,3 +326,91 @@ struct FlipbookView: View {
         return wr.status == .completed ? url : nil
     }
 }
+
+// MARK: - video print in the viewer (build 54)
+
+/// The viewer's player for one clip: loops, starts muted, full resolution.
+final class DetailLoopPlayer: ObservableObject {
+    let player = AVQueuePlayer()
+    private var looper: AVPlayerLooper?
+    @Published var muted = true { didSet { player.isMuted = muted } }
+    @Published var paused = false
+
+    func start(_ url: URL) {
+        stop()
+        player.isMuted = muted
+        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        paused = false
+        player.play()
+    }
+
+    func toggle() {
+        paused.toggle()
+        if paused { player.pause() } else { player.play() }
+    }
+
+    func stop() {
+        player.pause()
+        looper?.disableLooping()
+        looper = nil
+        player.removeAllItems()
+    }
+}
+
+/// Build 54 (owner): a clip opens as a print, the same shape and size as a photo print: inside the print's frame
+/// (with frame) or as the bare square (photo only). A clip recorded before build 54 (tall) fills the square window
+/// (aspect fill, centred); a clip saved with its frame burned in is the whole print already.
+struct DetailVideoPrint: View {
+    let item: RollItem
+    let width: CGFloat
+    let showFrame: Bool
+    @EnvironmentObject var roll: RollStore
+    @StateObject private var live = DetailLoopPlayer()
+
+    var body: some View {
+        let whole = item.framed == true && item.noFrame != true
+        let printed = showFrame || whole
+        let h = printed ? width * PrintGeo.heightK : width
+        let rect: CGRect = whole || !printed ? CGRect(x: 0, y: 0, width: width, height: h) : PrintGeo.window(width)
+        ZStack(alignment: .topLeading) {
+            if printed && !whole {
+                RollPrint(item: item, image: roll.image(item), width: width)
+            }
+            VideoLayerView(player: live.player)
+                .frame(width: rect.width, height: rect.height)
+                .clipShape(RoundedRectangle(cornerRadius: whole ? width * 0.025 : (printed ? 0 : 6), style: .continuous))
+                .offset(x: rect.minX, y: rect.minY)
+                .accessibilityElement()
+                .accessibilityIdentifier("roll.detail.video")
+                .accessibilityValue("\(Int(rect.width))x\(Int(rect.height))")
+        }
+        .frame(width: width, height: h)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                live.muted.toggle()
+            } label: {
+                Image(systemName: live.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Color.black.opacity(0.45)))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .offset(x: -rect.minX * 0.5, y: rect.minY * 0.5)
+            .accessibilityIdentifier("roll.detail.mute")
+            .accessibilityLabel(live.muted ? "Sound on" : "Sound off")
+        }
+        .overlay {
+            if live.paused {
+                Image(systemName: "play.fill").font(.system(size: 34, weight: .bold)).foregroundStyle(.white.opacity(0.9))
+                    .shadow(radius: 6).allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { live.toggle() }
+        .onAppear { live.start(roll.url(item)) }
+        .onDisappear { live.stop() }
+        .onChange(of: item.file) { _, _ in live.start(roll.url(item)) }
+    }
+}

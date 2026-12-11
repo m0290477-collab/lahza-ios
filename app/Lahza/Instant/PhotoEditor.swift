@@ -1383,12 +1383,17 @@ struct DecorateView: View {
         let job = VideoEditExporter.Job(source: src, recipe: r, withFrame: withFrame)
         let layers = VideoEditExporter.layers(job, video: geom.size)
         let ex = VideoEditExporter()
+        AppPresence.start()
         exporter = ex
         exportProgress = 0
+        // build 54: a long export keeps going for a while if Lahza goes to the background (then pauses until back)
+        let bgTask = BackgroundTaskBox()
+        bgTask.begin("lahza.video.export")
         video.pause()
         projector?.stop()
         ex.run(job, layers: layers, geom: geom, progress: { p in exportProgress = p }) { url in
             exporter = nil
+            bgTask.end()
             guard let url else {
                 // cancelled or failed: back to editing (build 54: a failure says so, it never crashes)
                 exportProgress = nil
@@ -1397,8 +1402,11 @@ struct DecorateView: View {
                 syncProjector()
                 if !ex.isCancelled {
                     Feedback.shared.play(.button)
-                    exportError = ex.failure == .memory ? "Not enough free memory to save this video. Close other apps and try again."
-                                                        : "This video couldn't be saved. Please try again."
+                    switch ex.failure {
+                    case .memory: exportError = "Not enough free memory to save this video. Close other apps and try again."
+                    case .disk: exportError = "Not enough free storage to save this video. Free up some space and try again."
+                    default: exportError = "This video couldn't be saved. Please try again."
+                    }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { exportError = nil }
                 }
                 return
@@ -1434,6 +1442,19 @@ struct DecorateView: View {
     }
 }
 
+
+/// Build 54: a background task that is always ended, also when its time runs out (else the system ends the app).
+final class BackgroundTaskBox {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    func begin(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
 
 enum StickerMath {
     static func clamped(_ p: CGPoint, _ st: PlacedSticker) -> CGPoint {

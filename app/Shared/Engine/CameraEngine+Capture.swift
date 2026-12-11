@@ -101,6 +101,15 @@ extension CameraEngine {
         let audio: [String: Any]? = (isDemo || audioInput == nil) ? nil
             : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
         let rec = Recorder(context: processor.context, transform: CGAffineTransform(rotationAngle: rad), audioSettings: audio)
+        // build 54: low storage (before the first frame or while recording) or a failed file ends the recording
+        // cleanly, keeping what was recorded; the app says why
+        rec.onAutoStop = { [weak self] reason, hadFrames in
+            DispatchQueue.main.async {
+                guard let self, self.isRecording else { return }
+                self.toggleRecording()
+                NotificationCenter.default.post(name: Recorder.autoStopped, object: nil, userInfo: ["reason": reason.rawValue, "kept": hadFrames])
+            }
+        }
         dataQueue.async { self.recorder = rec }
         isRecording = true
         recordSeconds = 0

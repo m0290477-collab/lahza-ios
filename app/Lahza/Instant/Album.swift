@@ -51,6 +51,9 @@ struct AlbumView: View {
         .onAppear {
             // screenshot deep link: open the first print straight into the sticker editor
             if model.albumRoute == "decorate" || model.albumRoute == "write", let first = items.first { selected = first }
+            // build 54 screenshots: open the first video / photo print in the viewer
+            if model.albumRoute == "detail-video" { model.albumRoute = nil; selected = items.first(where: { $0.isVideo }) }
+            if model.albumRoute == "detail-photo" { model.albumRoute = nil; selected = items.first(where: { !$0.isVideo }) }
         }
     }
 }
@@ -333,11 +336,16 @@ struct DetailPage: View {
                 if item.isVideo {
                     // the live record: an edited clip has a new file under the same id (build 41)
                     let live = roll.items.first(where: { $0.id == item.id }) ?? item
-                    VideoPlayer(player: AVPlayer(url: roll.url(live)))
+                    // build 54 (owner): a clip is a print, the same shape and size as a photo print
+                    let topBand: CGFloat = 118, bottomBand: CGFloat = 112
+                    let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
+                    DetailVideoPrint(item: live, width: w, showFrame: settings.printFrame)
                         .id(live.file)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .padding(.vertical, 90)
-                        .padding(.horizontal, 16)
+                        .rotationEffect(.degrees(settings.printFrame ? -1.5 : 0))
+                        .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, topBand)
+                        .padding(.bottom, bottomBand)
                 } else {
                     // the live record (a decorated print has new files under the same id)
                     let live = roll.items.first(where: { $0.id == item.id }) ?? item

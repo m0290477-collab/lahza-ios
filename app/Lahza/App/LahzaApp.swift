@@ -30,6 +30,7 @@ struct RootView: View {
     @EnvironmentObject var settings: AppSettings
     @Environment(\.scenePhase) private var phase
     @State private var didLaunch = false
+    @State private var recordNotice: String?
 
     var body: some View {
         ZStack {
@@ -55,6 +56,32 @@ struct RootView: View {
         .overlay(alignment: .topLeading) {
             if LaunchArgs.uiTesting && LaunchArgs.value("-scene") == "export-bench" { ExportBenchProbeView() }
         }
+        .overlay(alignment: .top) {
+            if let msg = recordNotice {
+                Text(verbatim: msg)
+                    .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.black.opacity(0.85)))
+                    .padding(.horizontal, 30).padding(.top, 70)
+                    .transition(.opacity)
+                    .onTapGesture { recordNotice = nil }
+                    .accessibilityIdentifier("rec.notice")
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Recorder.autoStopped)) { n in
+            let r = (n.userInfo?["reason"] as? String).flatMap(Recorder.StopReason.init(rawValue:))
+            let kept = n.userInfo?["kept"] as? Bool ?? false
+            let msg: String
+            switch (r == .lowDisk, kept) {
+            case (true, true): msg = "Storage is almost full, so recording stopped. Your video so far is saved."
+            case (true, false): msg = "Storage is almost full. Free up some space to record a video."
+            case (false, true): msg = "Recording stopped because the video couldn't be written. Your video so far is saved."
+            case (false, false): msg = "The video couldn't be recorded. Please try again."
+            }
+            withAnimation { recordNotice = msg }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { withAnimation { recordNotice = nil } }
+        }
         .statusBarHidden(true)
         .onAppear(perform: launch)
         // launch build: the Lock Screen camera's "open Lahza" and the capture control land on a ready camera
@@ -67,7 +94,11 @@ struct RootView: View {
                 // not while the album / Customize / Settings still covers the camera (heat)
                 if !model.engine.pausedForCover { model.engine.start() }
             }
-            if p == .background { model.engine.stop() }
+            if p == .background {
+                // build 54: a recording in progress is finished and kept (not left open across the background)
+                if model.engine.isRecording { model.engine.toggleRecording() }
+                model.engine.stop()
+            }
         }
     }
 
@@ -144,6 +175,21 @@ struct RootView: View {
                 model.seedDemoRoll {
                     model.albumRoute = "write"
                     model.showRoll = true
+                }
+            case "print-pair":
+                // build 54 screenshots: photo prints + a clip from the recorder (square) + an older tall clip
+                model.seedDemoRoll {
+                    ExportBench.recordedClip(seconds: 3) { rec in
+                        DemoVideo.make { tall in
+                            for u in [tall, rec].compactMap({ $0 }) {
+                                let m = CapturedMedia(kind: .video, data: nil, fileURL: u, rawURL: nil, fileExtension: "mov",
+                                                      lookID: "natural", thumbnail: Recorder.thumbnail(for: u))
+                                model.roll.add(m, frame: PrintFrame.current)
+                            }
+                            if let d = LaunchArgs.value("-detail") { model.albumRoute = "detail-" + d }
+                            model.showRoll = true
+                        }
+                    }
                 }
             case "export-bench":
                 // build 54 (QA): full-size export runs with peak memory
