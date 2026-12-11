@@ -859,4 +859,87 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(value("btn.shotMode"), "single")
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    func testFilmPack() {
+        launch(["--film-pack", "-packLeft", "1"])
+        XCTAssertEqual(value("vf.filmPack"), "1", "one print left in the pack")
+        let start = Int(value("btn.roll")) ?? 0
+        tap("btn.shutter")
+        sleep(7)
+        XCTAssertEqual(value("vf.filmPack"), "0", "the pack is empty")
+        XCTAssertEqual(Int(value("btn.roll")), start + 1)
+        tap("btn.shutter")
+        XCTAssertTrue(el("vf.newPack").waitForExistence(timeout: 2), "a new pack slides in")
+        shot("58_new_pack")
+        sleep(2)
+        XCTAssertEqual(value("vf.filmPack"), "10", "a fresh pack of 10")
+        XCTAssertEqual(Int(value("btn.roll")), start + 1, "loading a pack takes no picture")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testNoFilmPackByDefault() {
+        launch()
+        XCTAssertFalse(el("vf.filmPack").exists, "no pack counter with packs off")
+        let start = Int(value("btn.roll")) ?? 0
+        tap("btn.shutter")
+        sleep(3)
+        XCTAssertEqual(Int(value("btn.roll")), start + 1)
+    }
+
+    func testTimeCapsule() {
+        launch(["--capsule-quick"])
+        tap("btn.shutter")
+        sleep(7)
+        tap("btn.roll")
+        tap("roll.item.0")
+        tap("roll.capsule")
+        tap("capsule.week")
+        shot("59_capsule_sheet")
+        tap("capsule.seal")
+        sleep(1)
+        XCTAssertTrue(el("print.sealed").waitForExistence(timeout: 4), "the print is sealed")
+        XCTAssertTrue(el("roll.sealedNote").exists, "sealed note instead of the actions")
+        XCTAssertFalse(el("roll.write").exists, "no writing on a sealed print")
+        shot("60_capsule_sealed")
+        tap("roll.detail.close")
+        shot("61_capsule_grid")
+        sleep(9)
+        tap("roll.item.0")
+        sleep(1)
+        XCTAssertFalse(el("print.sealed").exists, "the capsule opens on its date")
+        XCTAssertTrue(el("roll.write").exists, "an opened print has its actions back")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testMemoryWall() {
+        launch()
+        tap("btn.shutter")
+        sleep(3)
+        tap("btn.shutter")
+        sleep(7)
+        tap("btn.roll")
+        tap("roll.wallToggle")
+        XCTAssertTrue(el("roll.wall").waitForExistence(timeout: 4), "the memory wall shows")
+        let item = el("wall.item.0")
+        XCTAssertTrue(item.waitForExistence(timeout: 4))
+        let before = item.frame.midX
+        let from = item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let to = from.withOffset(CGVector(dx: before > 200 ? -110 : 110, dy: 60))
+        from.press(forDuration: 0.05, thenDragTo: to)
+        sleep(1)
+        let after = el("wall.item.0").frame.midX
+        XCTAssertGreaterThan(abs(after - before), 60, "the print moved")
+        shot("62_wall_cork")
+        tap("wall.surface")
+        XCTAssertEqual(value("wall.surface"), "fridge")
+        shot("63_wall_fridge")
+        tap("roll.close")
+        tap("btn.roll")
+        XCTAssertTrue(el("roll.wall").waitForExistence(timeout: 4), "the album remembers the wall")
+        let again = el("wall.item.0").frame.midX
+        XCTAssertLessThan(abs(again - after), 6, "the print stays where it was hung")
+        tap("wall.item.0")
+        XCTAssertTrue(el("roll.detail.close").waitForExistence(timeout: 4), "tap opens the print")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
 }

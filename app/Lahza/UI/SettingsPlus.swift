@@ -577,6 +577,15 @@ struct SFunCard: View {
         SCard(title: "Film fun") {
             SToggleRow(icon: "iphone.radiowaves.left.and.right", tint: STint.orange, title: "Shake to develop",
                        sub: "Shake while a fresh print develops to bring it up faster", isOn: $settings.shakeDevelop, id: "toggle.shake")
+            SToggleRow(icon: "waveform", tint: STint.pink, title: "Sound prints",
+                       sub: "Record about 3 seconds of sound with each print. Tap the print in your album to hear it",
+                       isOn: $settings.soundPrints, id: "toggle.soundPrints") { v in
+                // the microphone is asked for only here, when Sound prints is turned on
+                if v { SoundPrints.requestMic { ok in if !ok { settings.soundPrints = false } } }
+            }
+            SToggleRow(icon: "square.stack.3d.up.fill", tint: STint.purple, title: "Film packs",
+                       sub: "Shoot in packs of 10 prints with a counter on the camera. Press the shutter on an empty pack to load a new one",
+                       isOn: $settings.filmPack, id: "toggle.filmPack")
             ForEach(FunFeatures.items) { it in FunToggle(item: it) }
         }
     }

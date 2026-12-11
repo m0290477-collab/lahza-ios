@@ -332,7 +332,7 @@ INFO = {
  "NSLocationWhenInUseUsageDescription": ("Lahza adds where you took a photo to the photo itself, only when you allow it. It never leaves your phone.", "تضيف لحظة مكان التقاط الصورة داخل الصورة نفسها، فقط إذا سمحت. ولا يغادر هاتفك أبداً."),
  "CFBundleDisplayName": ("Lahza", "لحظة"),
  "NSCameraUsageDescription": ("Lahza uses the camera to take photos and videos.", "تستخدم لحظة الكاميرا لالتقاط الصور والفيديو."),
- "NSMicrophoneUsageDescription": ("Lahza records sound only while you record video.", "تسجّل لحظة الصوت فقط أثناء تسجيل الفيديو."),
+ "NSMicrophoneUsageDescription": ("Lahza records sound while you record video, and about 3 seconds with a photo when you turn on Sound prints.", "تسجّل لحظة الصوت فقط أثناء تسجيل الفيديو."),
  "NSPhotoLibraryAddUsageDescription": ("Lahza saves the photos and videos you take to your library.", "تحفظ لحظة ما تلتقطه من صور وفيديو في مكتبتك."),
  "NSPhotoLibraryUsageDescription": ("Lahza updates a photo it saved when you decorate that print, so each shot stays one photo in your library.", "تحدّث لحظة الصورة التي حفظتها عندما تزيّن تلك الصورة، لتبقى كل لقطة صورة واحدة في مكتبتك."),
 }

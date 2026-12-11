@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 import UIKit
@@ -47,7 +48,13 @@ final class AppSettings: ObservableObject {
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
                               "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true,
                               "introEveryLaunch": true, "themedFrames": true, "shakeDevelop": true, "autoSave": true, "saveOriginal": false,
-                              "photosAlbum": false, "dateStamp": false, "dateStampStyle": 0, "launchCamera": ""]
+                              "photosAlbum": false, "dateStamp": false, "dateStampStyle": 0, "launchCamera": "",
+                              "filmPack": false, "soundPrints": false]
+
+    /// Photo fun: film packs of 10 prints with a counter (off by default; off never blocks a shot).
+    @Published var filmPack: Bool { didSet { d.set(filmPack, forKey: "filmPack") } }
+    /// Photo fun: record ~3 s of sound with each print (asks for the microphone when turned on).
+    @Published var soundPrints: Bool { didSet { d.set(soundPrints, forKey: "soundPrints") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -87,6 +94,10 @@ final class AppSettings: ObservableObject {
         dateStampStyle = d.integer(forKey: "dateStampStyle")
         launchCamera = d.string(forKey: "launchCamera") ?? ""
         if LaunchArgs.has("--date-stamp") { dateStamp = true }
+        filmPack = d.bool(forKey: "filmPack")
+        soundPrints = d.bool(forKey: "soundPrints")
+        if LaunchArgs.has("--film-pack") { filmPack = true }
+        if let v = LaunchArgs.value("-packLeft"), let n = Int(v) { UserDefaults.standard.set(n, forKey: "filmPackLeft") }
         if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
@@ -127,6 +138,10 @@ struct RollItem: Codable, Identifiable, Equatable {
     var ink: [InkStroke]? = nil
     /// Photo fun: a photo-booth strip (the file is the whole tall strip, drawn as it is).
     var strip: Bool? = nil
+    /// Photo fun: a few seconds of sound recorded with the shot (file name in the roll folder).
+    var sound: String? = nil
+    /// Photo fun: a time capsule; the print stays sealed until this moment.
+    var unlockAt: Date? = nil
 }
 
 /// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
@@ -146,6 +161,17 @@ final class RollStore: ObservableObject {
            let list = try? JSONDecoder().decode([RollItem].self, from: data) {
             items = list
         }
+        // photo fun: re-draw the album when a time capsule opens
+        capsuleSub = CapsuleClock.shared.$tick.dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+        watchCapsules()
+    }
+
+    private var capsuleSub: AnyCancellable?
+
+    private func watchCapsules() {
+        let dates = items.compactMap { $0.unlockAt }
+        if Thread.isMainThread { CapsuleClock.shared.watch(dates) } else { DispatchQueue.main.async { CapsuleClock.shared.watch(dates) } }
     }
 
     func url(_ item: RollItem) -> URL { dir.appendingPathComponent(item.file) }
@@ -214,6 +240,8 @@ final class RollStore: ObservableObject {
         // photo fun: the handwriting stays with the print when it is decorated / edited
         kept.ink = old.ink
         kept.strip = old.strip
+        kept.sound = old.sound
+        kept.unlockAt = old.unlockAt
         items[i] = kept
         save()
         return kept
@@ -224,6 +252,27 @@ final class RollStore: ObservableObject {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         items[i].ink = strokes.isEmpty ? nil : strokes
         save()
+    }
+
+    /// Photo fun: moves a recorded sound into the roll and ties it to the print.
+    func setSound(_ id: UUID, from url: URL) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { try? FileManager.default.removeItem(at: url); return }
+        let name = "\(id.uuidString)_s.m4a"
+        let dest = dir.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: dest)
+        do { try FileManager.default.moveItem(at: url, to: dest) } catch { return }
+        items[i].sound = name
+        save()
+    }
+
+    func soundURL(_ item: RollItem) -> URL? { item.sound.map { dir.appendingPathComponent($0) } }
+
+    /// Photo fun: seal a print until `date` (nil opens it).
+    func setUnlock(_ id: UUID, _ date: Date?) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].unlockAt = date
+        save()
+        watchCapsules()
     }
 
     func markStrip(_ id: UUID) {
@@ -274,6 +323,8 @@ final class RollStore: ObservableObject {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         let it = items.remove(at: i)
         EditSidecar.remove(self, it.id)
+        if let snd = it.sound { try? FileManager.default.removeItem(at: dir.appendingPathComponent(snd)) }
+        if it.unlockAt != nil { TimeCapsule.cancel(it.id) }
         try? FileManager.default.removeItem(at: url(it))
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(it.thumb))
         thumbs[id] = nil

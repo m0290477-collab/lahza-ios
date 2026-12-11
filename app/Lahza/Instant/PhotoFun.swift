@@ -10,13 +10,20 @@ import UIKit
 
 /// What one press of the shutter makes.
 enum ShotMode: String, CaseIterable {
-    case single, booth, double
+    case single, booth, double, dual
+
+    /// The mode a launch starts in (UI tests can pick one); Dual only where the phone supports it.
+    static var initial: ShotMode {
+        let m = ShotMode(rawValue: LaunchArgs.value("-shotMode") ?? "") ?? .single
+        return m == .dual && !DualCamera.supported ? .single : m
+    }
 
     var title: String {
         switch self {
         case .single: return "Single print"
         case .booth: return "Photo booth"
         case .double: return "Double exposure"
+        case .dual: return "Dual shot"
         }
     }
 
@@ -25,6 +32,7 @@ enum ShotMode: String, CaseIterable {
         case .single: return ""
         case .booth: return "BOOTH"
         case .double: return "DOUBLE"
+        case .dual: return "DUAL"
         }
     }
 
@@ -33,6 +41,7 @@ enum ShotMode: String, CaseIterable {
         case .single: return "rectangle.portrait"
         case .booth: return "rectangle.split.1x2"
         case .double: return "circle.circle"
+        case .dual: return "rectangle.inset.topright.filled"
         }
     }
 
@@ -42,11 +51,12 @@ enum ShotMode: String, CaseIterable {
         case .single: return 1
         case .booth: return 4
         case .double: return 2
+        case .dual: return 1
         }
     }
 
     var next: ShotMode {
-        let all = ShotMode.allCases
+        let all = ShotMode.allCases.filter { $0 != .dual || DualCamera.supported }
         return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
     }
 }
@@ -503,5 +513,103 @@ final class ShakeDeveloper: ObservableObject {
     deinit {
         timer?.invalidate()
         if Self.motion.isDeviceMotionActive { Self.motion.stopDeviceMotionUpdates() }
+    }
+}
+
+// MARK: - film pack
+
+/// Optional film packs (Settings, off by default): 10 prints per pack, a counter on the glass, and a new pack
+/// slides in when the shutter is pressed on an empty one. With packs off nothing changes.
+enum FilmPack {
+    static let size = 10
+    static var left: Int {
+        get { UserDefaults.standard.object(forKey: "filmPackLeft") as? Int ?? size }
+        set { UserDefaults.standard.set(max(0, min(size, newValue)), forKey: "filmPackLeft") }
+    }
+}
+
+/// The pack counter on the glass (top right): a tiny cartridge and the prints left.
+struct FilmPackCounter: View {
+    let u: CGFloat
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let left = model.packLeft
+        HStack(spacing: 4 * u) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 1.5 * u).fill(Color.white.opacity(0.9)).frame(width: 11 * u, height: 13 * u)
+                RoundedRectangle(cornerRadius: 0.8 * u).fill(Color.black.opacity(0.75)).frame(width: 7 * u, height: 6 * u).offset(y: -1.5 * u)
+            }
+            Text(verbatim: left == 0 ? "EMPTY" : "\(left)")
+                .font(Clay.font(11 * u, .heavy)).monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+        }
+        .foregroundStyle(left <= 2 ? Color(red: 1, green: 0.62, blue: 0.5) : Color.white)
+        .padding(.horizontal, 8 * u).frame(height: 22 * u)
+        .background(Capsule().fill(Color.black.opacity(0.45)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.8))
+        .rotationEffect(.degrees(model.iconAngle))
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: left)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("vf.filmPack")
+        .accessibilityLabel("Film pack")
+        .accessibilityValue("\(left)")
+    }
+}
+
+/// A fresh pack slides up into the camera, clicks home and the counter jumps back to 10.
+struct NewPackOverlay: View {
+    let trigger: Int
+    let u: CGFloat
+    @State private var phase = 0 // 0 hidden, 1 sliding in, 2 seated, 3 gone
+
+    var body: some View {
+        ZStack {
+            if phase == 1 || phase == 2 {
+                VStack(spacing: 6 * u) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8 * u, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
+                        RoundedRectangle(cornerRadius: 4 * u, style: .continuous)
+                            .fill(Color.black)
+                            .frame(width: 92 * u, height: 70 * u)
+                            .offset(y: -10 * u)
+                        HStack(spacing: 3 * u) {
+                            ForEach(0..<5, id: \.self) { k in
+                                Capsule().fill([Color(red: 0.95, green: 0.35, blue: 0.35), Color(red: 1, green: 0.62, blue: 0.2), Color(red: 1, green: 0.85, blue: 0.3),
+                                                Color(red: 0.35, green: 0.75, blue: 0.45), Color(red: 0.3, green: 0.55, blue: 0.95)][k])
+                                    .frame(width: 10 * u, height: 3 * u)
+                            }
+                        }
+                        .offset(y: 38 * u)
+                    }
+                    .frame(width: 120 * u, height: 112 * u)
+                    .shadow(color: .black.opacity(0.5), radius: 8 * u, y: 5 * u)
+                    Text(verbatim: "NEW PACK · \(FilmPack.size)")
+                        .font(Clay.font(13 * u, .heavy)).foregroundStyle(Color.white)
+                        .padding(.horizontal, 10 * u).frame(height: 24 * u)
+                        .background(Capsule().fill(Color.black.opacity(0.5)))
+                }
+                .scaleEffect(phase == 2 ? 1 : 0.86)
+                .offset(y: phase == 1 ? 220 * u : 0)
+                .transition(.opacity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("New film pack")
+                .accessibilityIdentifier("vf.newPack")
+            }
+        }
+        .allowsHitTesting(false)
+        .onChange(of: trigger) { _, _ in run() }
+    }
+
+    private func run() {
+        phase = 1
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) { phase = 2 }
+        }
+        // UI tests: stay up a little longer so the (busy, animating) app can be queried while it shows
+        DispatchQueue.main.asyncAfter(deadline: .now() + (LaunchArgs.uiTesting ? 4 : 1.25)) {
+            withAnimation(.easeIn(duration: 0.3)) { phase = 3 }
+        }
     }
 }

@@ -71,14 +71,25 @@ final class AppModel: ObservableObject {
 
     // MARK: photo fun state
     /// What one press of the shutter makes (single print, photo booth, double exposure). Starts as single each launch.
-    @Published var shotMode: ShotMode = ShotMode(rawValue: LaunchArgs.value("-shotMode") ?? "") ?? .single {
-        didSet { if oldValue != shotMode { resetFun() } }
+    @Published var shotMode: ShotMode = ShotMode.initial {
+        didSet { if oldValue != shotMode { resetFun(); dualModeChanged(from: oldValue) } }
     }
+    /// Dual shot: back + selfie cameras at once (multi-cam phones only); owns the cameras while Dual is on.
+    lazy var dual = DualCamera()
+    private var dualBusy = false
     /// Shots taken so far in the current booth / double-exposure sequence.
     @Published var funStep = 0
     /// Double exposure: the first shot, faint over the viewfinder while you line up the second.
     @Published var doubleGhost: UIImage?
     private var funShots: [Data] = []
+    /// Film pack: prints left in the pack (only used with Settings > Prints > Film packs on).
+    @Published var packLeft = FilmPack.left
+    /// Bumps to play the "new pack" animation.
+    @Published var newPackTick = 0
+    private var loadingPack = false
+    /// Sound prints: the sound recorded with the last shot and the print it belongs to (whichever comes first waits).
+    private var pendingSound: URL?
+    private var pendingSoundItem: UUID?
     private var boothRunning = false
 
     let looks = LookLibrary.shared.looks
@@ -235,6 +246,11 @@ final class AppModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] covered in
                 guard let self else { return }
+                if self.shotMode == .dual {
+                    // photo fun: in Dual the multi-cam session owns the cameras (the main session stays paused)
+                    if covered { self.dual.stop() } else { self.dual.start() }
+                    return
+                }
                 if covered {
                     self.engine.pauseForCover()
                 } else {
@@ -388,6 +404,7 @@ final class AppModel: ObservableObject {
     var isFront: Bool { engine.currentLens?.position == .front }
 
     func selectLens(_ i: Int) {
+        if shotMode == .dual { feel.play(.endStop); return }
         guard i != engine.lensIndex || engine.macroOn else { feel.play(.lensPop, intensity: 0.5); return }
         feel.play(.lensPop)
         engine.selectLens(i)
@@ -396,6 +413,7 @@ final class AppModel: ObservableObject {
 
     /// The pill toggle on the body: back camera <-> selfie camera.
     func flipCamera() {
+        if shotMode == .dual { feel.play(.endStop); return }
         guard let f = frontIndex else { feel.play(.endStop); return }
         feel.play(.toggle)
         if isFront {
@@ -415,6 +433,7 @@ final class AppModel: ObservableObject {
 
     func setMode(_ m: CaptureMode) {
         guard m != engine.mode, !engine.isRecording else { return }
+        if m == .video && shotMode != .single { shotMode = .single }
         if engine.mode == .video && engine.flash == .on { engine.cycleFlash() }
         feel.play(.slide)
         engine.setMode(m)
@@ -465,12 +484,72 @@ final class AppModel: ObservableObject {
             if !starting { frameCount += 1 }
             return
         }
+        if settings.filmPack && packLeft == 0 { loadNewPack(); return }
+        if loadingPack { return }
         if shotMode == .booth { startBooth(); return }
         if settings.timer > 0 { startCountdown(settings.timer); return }
-        engine.capturePhoto()
+        shoot()
+    }
+
+    /// One exposure in the current mode (Dual takes both cameras; everything else the main camera).
+    private func shoot() {
+        if shotMode == .dual { captureDual() } else { engine.capturePhoto() }
+    }
+
+    private func dualModeChanged(from old: ShotMode) {
+        if shotMode == .dual {
+            engine.pauseForCover()
+            dual.start()
+        } else if old == .dual {
+            dual.stop()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.engine.resumeAfterCover() }
+        }
+    }
+
+    private func captureDual() {
+        guard !dualBusy else { return }
+        guard dual.running else {
+            feel.play(.endStop)
+            lookToast = "Dual shot is not available right now"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.lookToast = nil }
+            return
+        }
+        dualBusy = true
+        shutterFired()
+        let look = settings.lookID
+        let proc = engine.processor
+        dual.capture { [weak self] back, front in
+            guard let self else { return }
+            guard let back else { self.dualBusy = false; self.printOut = nil; return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let composed = DualCamera.compose(back: back, front: front)
+                let out = composed.flatMap { proc.renderStill(data: $0, lookID: look, heif: false) ?? $0 }
+                DispatchQueue.main.async {
+                    self.dualBusy = false
+                    guard let out else { self.printOut = nil; return }
+                    self.finishCapture(CapturedMedia(kind: .photo, data: out, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                                     lookID: look, thumbnail: FrameProcessor.thumbnail(from: out)))
+                }
+            }
+        }
     }
 
     // MARK: photo fun: booth + double exposure
+
+    /// An empty pack: the shutter loads a fresh one (a little animation), then shooting carries on.
+    func loadNewPack() {
+        guard !loadingPack else { return }
+        loadingPack = true
+        feel.play(.whirr)
+        newPackTick &+= 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            guard let self else { return }
+            self.feel.play(.snap)
+            self.packLeft = FilmPack.size
+            FilmPack.left = FilmPack.size
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in self?.loadingPack = false }
+    }
 
     func cycleShotMode() {
         guard !engine.isRecording else { feel.play(.endStop); return }
@@ -579,7 +658,7 @@ final class AppModel: ObservableObject {
             if c <= 1 {
                 t.invalidate()
                 self.countdown = nil
-                self.engine.capturePhoto()
+                self.shoot()
             } else {
                 self.countdown = c - 1
                 self.feel.play(.timerTick)
@@ -601,6 +680,20 @@ final class AppModel: ObservableObject {
         // photo fun: a booth / double-exposure step makes no print of its own
         if interimShot { return }
         frameCount += 1
+        if settings.filmPack {
+            packLeft = max(0, packLeft - 1)
+            FilmPack.left = packLeft
+        }
+        // photo fun: sound prints record ~3 s from the moment the shutter fires
+        if settings.soundPrints && engine.mode == .photo {
+            pendingSound = nil
+            pendingSoundItem = nil
+            SoundPrints.shared.record { [weak self] url in
+                guard let self, let url else { return }
+                self.pendingSound = url
+                self.attachSound()
+            }
+        }
         // the print starts to come out right away; its picture arrives a moment later
         var p = PrintOut(image: nil, isVideo: false)
         p.strip = shotMode == .booth && boothRunning
@@ -629,6 +722,10 @@ final class AppModel: ObservableObject {
         let frame = frame0 ?? PrintFrame.current
         let item = roll.add(m, framed: strip, frame: frame)
         if strip, let item { roll.markStrip(item.id) }
+        if settings.soundPrints, m.kind == .photo, let item {
+            pendingSoundItem = item.id
+            attachSound()
+        }
         if m.kind == .photo, let d = m.data {
             DispatchQueue.global(qos: .userInitiated).async {
                 let img = Self.downsample(d, maxPixel: strip ? 1800 : 1000) ?? m.thumbnail
@@ -697,6 +794,13 @@ final class AppModel: ObservableObject {
             p.strip = strip
             printOut = p
         }
+    }
+
+    private func attachSound() {
+        guard let url = pendingSound, let id = pendingSoundItem else { return }
+        pendingSound = nil
+        pendingSoundItem = nil
+        roll.setSound(id, from: url)
     }
 
     /// The print flew into the album (or was tapped away).

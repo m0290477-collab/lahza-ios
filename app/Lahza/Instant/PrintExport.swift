@@ -129,10 +129,16 @@ struct RollPrint: View {
     let width: CGFloat
     /// Photo fun: draw the handwriting on the border (off inside the writing editor, which draws its own).
     var showInk = true
+    /// Photo fun: re-draws a sealed time capsule when it opens.
+    @ObservedObject var capsules = CapsuleClock.shared
 
     var body: some View {
-        if item.strip == true {
+        if let d = item.unlockAt, d > Date() {
+            // photo fun: a sealed time capsule shows only its envelope
+            SealedCard(date: d, width: width)
+        } else if item.strip == true {
             StripCard(image: image, width: width)
+                .overlay(alignment: .bottomTrailing) { if item.sound != nil { SoundChip(playing: false, size: max(0.5, min(1.4, width / 170))).padding(width * 0.04) } }
         } else {
             card
                 .overlay(alignment: .topLeading) {
@@ -141,6 +147,14 @@ struct RollPrint: View {
                             .accessibilityElement()
                             .accessibilityIdentifier("print.ink")
                             .accessibilityValue("\(ink.count)")
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    // photo fun: this print has its sound (tap it in the album to hear it)
+                    if item.sound != nil {
+                        SoundChip(playing: false, size: max(0.5, min(1.4, width / 170)))
+                            .padding(width * 0.035)
+                            .accessibilityIdentifier("print.hasSound")
                     }
                 }
         }

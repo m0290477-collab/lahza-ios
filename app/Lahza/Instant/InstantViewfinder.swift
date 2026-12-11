@@ -220,6 +220,12 @@ struct ViewfinderHUD: View {
 
     var body: some View {
         ZStack {
+            // photo fun: Dual shot shows both cameras live (back full, selfie in the corner)
+            if model.shotMode == .dual {
+                DualPreview(dual: model.dual)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("vf.dual")
+            }
             // photo fun: double exposure shows the first shot faintly while you line up the second
             if let g = model.doubleGhost, model.shotMode == .double {
                 GeometryReader { gg in
@@ -250,6 +256,23 @@ struct ViewfinderHUD: View {
                 .padding(.bottom, 8 * u)
             }
             .padding(9 * u)
+            if settings.filmPack && engine.mode == .photo && !engine.isRecording {
+                VStack {
+                    HStack { Spacer(); FilmPackCounter(u: u) }
+                    Spacer()
+                }
+                .padding(.top, 16 * u)
+                .padding(.trailing, 16 * u)
+                .allowsHitTesting(false)
+            }
+            NewPackOverlay(trigger: model.newPackTick, u: u)
+            VStack {
+                HStack { SoundRecBadge(u: u); Spacer() }
+                Spacer()
+            }
+            .padding(.top, 16 * u)
+            .padding(.leading, 16 * u)
+            .allowsHitTesting(false)
             if model.shotMode != .single && engine.mode == .photo && !engine.isRecording {
                 VStack {
                     Spacer()

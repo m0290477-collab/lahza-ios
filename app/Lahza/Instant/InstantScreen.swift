@@ -743,7 +743,7 @@ struct AlbumButton: View {
               }
                 ZStack {
                     RoundedRectangle(cornerRadius: 1.5 * u).fill(t.rgb(.trim).tone(-0.1).color).frame(width: d * 0.36, height: d * 0.42).rotationEffect(.degrees(-12))
-                    MiniPrint(image: roll.items.first.flatMap { roll.thumbnail($0) }, w: d * 0.36).rotationEffect(.degrees(6))
+                    MiniPrint(image: roll.items.first(where: { !TimeCapsule.sealed($0) && $0.strip != true }).flatMap { roll.thumbnail($0) }, w: d * 0.36).rotationEffect(.degrees(6))
                 }
                 .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
                 .rotationEffect(.degrees(model.iconAngle))

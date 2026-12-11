@@ -7,6 +7,8 @@ struct AlbumView: View {
     @EnvironmentObject var roll: RollStore
     @State private var favoritesOnly = false
     @State private var selected: RollItem?
+    /// Photo fun: the memory wall (prints hung on a corkboard / fridge) instead of the grid.
+    @AppStorage("album.wall") private var wall = false
 
     private var items: [RollItem] { favoritesOnly ? roll.items.filter { $0.favorite } : roll.items }
 
@@ -14,7 +16,7 @@ struct AlbumView: View {
         ZStack {
             Clay.backdrop.ignoresSafeArea()
             VStack(spacing: 0) {
-                AlbumHeader(favoritesOnly: $favoritesOnly, items: items) {
+                AlbumHeader(favoritesOnly: $favoritesOnly, wall: $wall, items: items) {
                     model.feel.play(.pop)
                     model.showRoll = false
                 }
@@ -22,6 +24,11 @@ struct AlbumView: View {
                 .padding(.top, 10)
                 if items.isEmpty {
                     AlbumEmpty()
+                } else if wall {
+                    MemoryWall(items: items) { it in
+                        model.feel.play(.printSlide)
+                        selected = it
+                    }
                 } else {
                     PinBoard(items: items) { it in
                         model.feel.play(.printSlide)
@@ -50,6 +57,7 @@ struct AlbumView: View {
 
 struct AlbumHeader: View {
     @Binding var favoritesOnly: Bool
+    @Binding var wall: Bool
     let items: [RollItem]
     let close: () -> Void
     @EnvironmentObject var roll: RollStore
@@ -69,13 +77,20 @@ struct AlbumHeader: View {
                 .accessibilityIdentifier("roll.title")
             Spacer()
             Button {
+                wall.toggle()
+            } label: { Image(systemName: wall ? "square.grid.3x3.fill" : "pin.fill") }
+                .buttonStyle(ClayButtonStyle(size: 40, tone: .cream, lit: wall, feel: .pop))
+                .accessibilityIdentifier("roll.wallToggle")
+                .accessibilityLabel(wall ? "Grid" : "Memory wall")
+                .accessibilityValue(wall ? "wall" : "grid")
+            Button {
                 favoritesOnly.toggle()
             } label: { Image(systemName: favoritesOnly ? "heart.fill" : "heart") }
                 .buttonStyle(ClayButtonStyle(size: 40, tone: .cream, lit: favoritesOnly, feel: .pop))
                 .accessibilityIdentifier("roll.filter")
                 .accessibilityLabel(favoritesOnly ? L("roll.favorites") : L("roll.all"))
             if !items.isEmpty {
-                ShareLink(items: items.prefix(20).filter { !$0.isVideo }.map { roll.shared($0, frame: settings.printFrame) },
+                ShareLink(items: items.filter { !$0.isVideo && !TimeCapsule.sealed($0) }.prefix(20).map { roll.shared($0, frame: settings.printFrame) },
                           preview: { _ in SharePreview(Text(verbatim: L("roll.share"))) }) {
                     ZStack {
                         ClayFill.sky(Capsule())
@@ -187,6 +202,7 @@ struct PrintDetail: View {
     @State private var decorating = false
     @State private var writing = false
     @State private var flipping = false
+    @State private var sealing = false
 
     var body: some View {
         ZStack {
@@ -212,7 +228,7 @@ struct PrintDetail: View {
                             .shadow(color: Clay.shadow.opacity(0.2), radius: 2, y: 2)
                     }
                 }
-                if let it = currentItem, !it.isVideo {
+                if let it = currentItem, !it.isVideo, !TimeCapsule.sealed(it), it.strip != true {
                     // what save / share hands out: the whole print (default) or the photo only
                     FrameChoice(withFrame: $settings.printFrame, compact: true)
                         .padding(.top, 4)
@@ -221,7 +237,7 @@ struct PrintDetail: View {
                 // build 14: the bar only shows with a print to act on (it showed as a blank cream pill when the
                 // viewer lost its print after a decorate)
                 if currentItem != nil {
-                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing, flipbook: $flipping)
+                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing, flipbook: $flipping, seal: $sealing)
                 }
             }
             .padding(16)
@@ -248,6 +264,16 @@ struct PrintDetail: View {
                     .statusBarHidden(true)
             }
         }
+        .sheet(isPresented: $sealing) {
+            if let it = currentItem {
+                CapsuleSheet(item: it) { sealing = false }
+                    .environmentObject(roll)
+                    .presentationDetents([.large])
+                    .presentationBackground(Clay.creamUI)
+            }
+        }
+        .onDisappear { SoundPrints.shared.stopPlayback() }
+        .onChange(of: current) { _, _ in SoundPrints.shared.stopPlayback() }
         .fullScreenCover(isPresented: $writing) {
             if let it = currentItem {
                 InkEditor(item: it) { writing = false }
@@ -292,6 +318,7 @@ struct DetailPage: View {
     let item: RollItem
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
+    @ObservedObject private var sound = SoundPrints.shared
 
     var body: some View {
         GeometryReader { g in
@@ -310,8 +337,13 @@ struct DetailPage: View {
                     // centred between the top controls (close + frame choice) and the action bar (build 14)
                     let topBand: CGFloat = 118, bottomBand: CGFloat = 112
                     let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
-                    if settings.printFrame {
-                        RollPrint(item: live, image: roll.image(live), width: w)
+                    if settings.printFrame || TimeCapsule.sealed(live) || live.strip == true {
+                        RollPrint(item: live, image: TimeCapsule.sealed(live) ? nil : roll.image(live), width: w)
+                            .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
+                            .onTapGesture {
+                                // photo fun: tapping a sound print plays its sound
+                                if let u = roll.soundURL(live), !TimeCapsule.sealed(live) { SoundPrints.shared.play(u, id: live.id) }
+                            }
                             .rotationEffect(.degrees(-1.5))
                             .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -327,10 +359,22 @@ struct DetailPage: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.top, topBand)
                             .padding(.bottom, bottomBand)
+                            .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
                             .accessibilityIdentifier("roll.detail.photoOnly")
                     }
                 }
             }
+        }
+    }
+
+    /// Photo fun: a print with its sound plays it (tap again to stop).
+    @ViewBuilder private func soundButton(_ it: RollItem, w: CGFloat) -> some View {
+        if let url = roll.soundURL(it), !TimeCapsule.sealed(it) {
+            Button { SoundPrints.shared.play(url, id: it.id) } label: { SoundChip(playing: sound.playingID == it.id, size: 1.6) }
+                .buttonStyle(.plain)
+                .padding(w * 0.03)
+                .accessibilityIdentifier("print.sound")
+                .accessibilityLabel(sound.playingID == it.id ? "Stop sound" : "Play sound")
         }
     }
 }
@@ -341,14 +385,25 @@ struct DetailActions: View {
     @Binding var decorate: Bool
     @Binding var write: Bool
     @Binding var flipbook: Bool
+    @Binding var seal: Bool
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 10) {
-            if let it = item {
+        HStack(spacing: 8) {
+            if let it = item, TimeCapsule.sealed(it) {
+                // photo fun: a sealed time capsule can only wait (or be removed)
+                Label { Text(verbatim: "Sealed until \(TimeCapsule.dateText(it.unlockAt ?? Date()))") } icon: { Image(systemName: "hourglass") }
+                    .font(Clay.font(14, .heavy)).foregroundStyle(Clay.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("roll.sealedNote")
+                Button { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .buttonStyle(ClayButtonStyle(size: 44, tone: .coral, feel: .button))
+                    .accessibilityIdentifier("roll.delete")
+                    .accessibilityLabel(L("roll.delete"))
+            } else if let it = item {
                 Button { roll.toggleFavorite(it.id) } label: { Image(systemName: it.favorite ? "heart.fill" : "heart") }
-                    .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, lit: it.favorite, feel: .pop))
+                    .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, lit: it.favorite, feel: .pop))
                     .accessibilityIdentifier("roll.fav")
                     .accessibilityLabel(L("roll.favorites"))
                 Group {
@@ -365,32 +420,39 @@ struct DetailActions: View {
                 if !it.isVideo && it.strip != true {
                     // photo fun: write on the print's bottom border with a marker
                     Button { write = true } label: { Image(systemName: "pencil.tip") }
-                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
+                        .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.write")
                         .accessibilityLabel("Write on the print")
                 }
                 if it.strip != true {
                     // decorate: the editor (photos, and videos since build 41)
                     Button { decorate = true } label: { Image(systemName: "face.smiling.inverse") }
-                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
+                        .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.decorate")
                         .accessibilityLabel(L("roll.decorate"))
                 }
                 if it.isVideo {
                     // build 42: flip through the clip as a stack of prints
                     Button { flipbook = true } label: { Image(systemName: "book.pages.fill") }
-                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
+                        .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.flipbook")
                         .accessibilityLabel("Flipbook")
                 }
+                if !it.isVideo {
+                    // photo fun: time capsule (seal the print until a day you choose)
+                    Button { seal = true } label: { Image(systemName: "hourglass") }
+                        .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, feel: .pop))
+                        .accessibilityIdentifier("roll.capsule")
+                        .accessibilityLabel("Time capsule")
+                }
                 Button { confirmDelete = true } label: { Image(systemName: "trash") }
-                    .buttonStyle(ClayButtonStyle(size: 48, tone: .coral, feel: .button))
+                    .buttonStyle(ClayButtonStyle(size: 44, tone: .coral, feel: .button))
                     .accessibilityIdentifier("roll.delete")
                     .accessibilityLabel(L("roll.delete"))
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 74)
+        .padding(.horizontal, 12)
+        .frame(height: 70)
         .background(Capsule().fill(Clay.creamLight.opacity(0.9)).shadow(color: Clay.shadow.opacity(0.2), radius: 8, y: 4))
     }
 
@@ -399,7 +461,7 @@ struct DetailActions: View {
             ClayFill.sky(Circle())
             Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
         }
-        .frame(width: 58, height: 58)
+        .frame(width: 54, height: 54)
         .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
     }
 }
