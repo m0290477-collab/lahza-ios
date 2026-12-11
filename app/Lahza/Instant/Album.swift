@@ -150,6 +150,8 @@ struct PinnedPrint: View {
         let pin = index % 3 == 1 ? Clay.sky : Clay.coral
         ZStack(alignment: .top) {
             RollPrint(item: item, image: roll.thumbnail(item), width: width)
+                // build 42: a video print plays silently in a loop as the card
+                .overlay { if item.isVideo { LivePrintLayer(item: item, width: width) } }
                 // build 18: a contact shadow plus a soft lifted shadow (the print curls off the board a little)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.4), radius: 1, x: 0, y: 1)
@@ -184,6 +186,7 @@ struct PrintDetail: View {
     @State private var confirmDelete = false
     @State private var decorating = false
     @State private var writing = false
+    @State private var flipping = false
 
     var body: some View {
         ZStack {
@@ -218,7 +221,7 @@ struct PrintDetail: View {
                 // build 14: the bar only shows with a print to act on (it showed as a blank cream pill when the
                 // viewer lost its print after a decorate)
                 if currentItem != nil {
-                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing)
+                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing, flipbook: $flipping)
                 }
             }
             .padding(16)
@@ -248,6 +251,14 @@ struct PrintDetail: View {
         .fullScreenCover(isPresented: $writing) {
             if let it = currentItem {
                 InkEditor(item: it) { writing = false }
+                    .environmentObject(roll)
+                    .statusBarHidden(true)
+            }
+        }
+        .fullScreenCover(isPresented: $flipping) {
+            if let it = currentItem {
+                FlipbookView(item: it) { flipping = false }
+                    .qaProbe()
                     .environmentObject(roll)
                     .statusBarHidden(true)
             }
@@ -329,6 +340,7 @@ struct DetailActions: View {
     @Binding var confirmDelete: Bool
     @Binding var decorate: Bool
     @Binding var write: Bool
+    @Binding var flipbook: Bool
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
 
@@ -363,6 +375,13 @@ struct DetailActions: View {
                         .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.decorate")
                         .accessibilityLabel(L("roll.decorate"))
+                }
+                if it.isVideo {
+                    // build 42: flip through the clip as a stack of prints
+                    Button { flipbook = true } label: { Image(systemName: "book.pages.fill") }
+                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
+                        .accessibilityIdentifier("roll.flipbook")
+                        .accessibilityLabel("Flipbook")
                 }
                 Button { confirmDelete = true } label: { Image(systemName: "trash") }
                     .buttonStyle(ClayButtonStyle(size: 48, tone: .coral, feel: .button))
