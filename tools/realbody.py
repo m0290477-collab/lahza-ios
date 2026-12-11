@@ -103,7 +103,7 @@ for lk in ("AgX - Punchy", "AgX - Medium High Contrast", "Medium High Contrast")
     try:
         sc.view_settings.look = lk; break
     except Exception: pass
-sc.view_settings.exposure = 0.0
+sc.view_settings.exposure = 0.0 if THEME == "sunny" else -0.3   # build 23+: a deeper, less lifted studio exposure
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGBA"
 
