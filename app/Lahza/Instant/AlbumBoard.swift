@@ -49,7 +49,7 @@ enum BoardArt {
     private static func fillGradient(_ c: CGContext, _ size: CGSize, _ a: RGB, _ b: RGB) {
         let cs = CGColorSpaceCreateDeviceRGB()
         if let g = CGGradient(colorsSpace: cs, colors: [a.ui.cgColor, b.ui.cgColor] as CFArray, locations: [0, 1]) {
-            c.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width * 0.25, y: size.height), options: [])
+            c.drawLinearGradient(g, start: .zero, end: CGPoint(x: size.width * 0.25, y: size.height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
     }
 

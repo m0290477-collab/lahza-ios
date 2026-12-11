@@ -272,6 +272,7 @@ struct PrintDetail: View {
 struct DetailPage: View {
     let item: RollItem
     @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
         GeometryReader { g in
@@ -287,12 +288,25 @@ struct DetailPage: View {
                     // centred between the top controls (close + frame choice) and the action bar (build 14)
                     let topBand: CGFloat = 118, bottomBand: CGFloat = 112
                     let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
-                    RollPrint(item: live, image: roll.image(live), width: w)
-                        .rotationEffect(.degrees(-1.5))
-                        .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.top, topBand)
-                        .padding(.bottom, bottomBand)
+                    if settings.printFrame {
+                        RollPrint(item: live, image: roll.image(live), width: w)
+                            .rotationEffect(.degrees(-1.5))
+                            .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.top, topBand)
+                            .padding(.bottom, bottomBand)
+                    } else if let img = roll.image(live) {
+                        // build 27 (owner): "Photo only" shows the bare photo, exactly what save / share hand out
+                        let bare = live.framed == true ? PrintExport.photoOnly(fromFramed: img) : img
+                        Image(uiImage: bare).resizable().scaledToFit()
+                            .frame(maxWidth: g.size.width - 32, maxHeight: g.size.height - topBand - bottomBand)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.top, topBand)
+                            .padding(.bottom, bottomBand)
+                            .accessibilityIdentifier("roll.detail.photoOnly")
+                    }
                 }
             }
         }

@@ -78,7 +78,9 @@ enum PrintFrameArt {
         card.addClip()
         let cs = CGColorSpaceCreateDeviceRGB()
         if let g = CGGradient(colorsSpace: cs, colors: [f.paper.ui.cgColor, f.paper2.ui.cgColor] as CFArray, locations: [0, 1]) {
-            c.drawLinearGradient(g, start: .zero, end: CGPoint(x: w * 0.3, y: size.height), options: [])
+            // build 27: fill the whole card (without these options the bottom-right corner past the gradient's end
+            // line stayed empty: the diagonal "cut" the owner saw on every print)
+            c.drawLinearGradient(g, start: .zero, end: CGPoint(x: w * 0.3, y: size.height), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
         if !f.isClassic {
             pattern(f, c, size)
@@ -108,10 +110,8 @@ enum PrintFrameArt {
         let font = UIFont.systemFont(ofSize: w * 0.055, weight: .heavy)
         let rounded = font.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: w * 0.055) } ?? font
         let attrs: [NSAttributedString.Key: Any] = [.font: rounded, .foregroundColor: f.mark.ui, .kern: w * 0.002]
-        let s = NSAttributedString(string: "lahza", attributes: attrs)
-        let ts = s.size()
-        let x = w * (1 - PrintGeo.inset) - ts.width
-        s.draw(at: CGPoint(x: x, y: midY - ts.height / 2))
+        // build 27 (owner): no "lahza" wordmark on people's prints; only the small accent badge stays
+        _ = attrs
         // a small accent badge on the left: dot + bar
         let d = w * 0.032
         c.setFillColor(f.accent.ui.cgColor)
