@@ -1137,4 +1137,35 @@ final class LahzaUITests: XCTestCase {
         closeDrawer()
     }
 
+
+    // MARK: idle power (build 55, owner: battery drain and heat with the app left open on the camera)
+
+    /// 60 s untouched on the camera. Prints PERF_IDLE with XCTest's CPU / memory metrics for the minute (comparable
+    /// between builds). On builds with the idle rest (probe present, rest after 30 s here) it also checks the camera
+    /// rests, shows "Tap to wake", and comes back live on a touch.
+    func testIdlePower() {
+        launch(["-idleSeconds", "30"])
+        sleep(2)
+        let probe = el("qa.engine").exists
+        var cpu: [String] = []
+        let opts = XCTMeasureOptions()
+        opts.iterationCount = 1
+        measure(metrics: [XCTCPUMetric(application: app), XCTMemoryMetric(application: app), XCTClockMetric()], options: opts) {
+            for _ in 0..<4 {
+                if probe { cpu.append(engineState()["cpu"] ?? "?") }
+                sleep(15)
+            }
+            if probe { cpu.append(engineState()["cpu"] ?? "?") }
+        }
+        print("PERF_IDLE cpu_ms_every_15s=\(cpu.joined(separator: ",")) engine=\(probe ? value("qa.engine") : "none")")
+        guard probe else { return }
+        XCTAssertEqual(engineState()["asleep"], "1", "the camera rests after 30 s untouched")
+        XCTAssertTrue(el("vf.sleep").exists, "Tap to wake cover")
+        shot("65_idle_rest")
+        el("vf.sleep").tap()
+        sleep(2)
+        XCTAssertEqual(engineState()["asleep"], "0", "a touch wakes the camera")
+        assertLive("wake")
+    }
+
 }

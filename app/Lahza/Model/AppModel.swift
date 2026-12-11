@@ -128,6 +128,7 @@ final class AppModel: ObservableObject {
             ThemeStore.shared.commit(t)
         }
         wire()
+        startIdleWatch()
         applySettings()
         refreshKnobs()
         watchOrientation()
@@ -142,6 +143,45 @@ final class AppModel: ObservableObject {
 
     /// The capture session was started from init (RootView does not start it a second time).
     var startedEarly = false
+
+    // MARK: idle power (build 55, owner: "leaving the app open on the camera drains the battery, the phone gets hot")
+
+    private var lastActivity = CACurrentMediaTime()
+    private var idleTimer: Timer?
+    /// Seconds with nothing touched before the camera rests (45 s in Low Power Mode). UI tests can shorten it.
+    private var sleepAfter: Double {
+        if let v = LaunchArgs.value("-idleSeconds").flatMap(Double.init) { return v }
+        return ProcessInfo.processInfo.isLowPowerModeEnabled ? 45 : 75
+    }
+
+    /// Any touch, shutter press or Camera Control event: the camera is in use.
+    func noteActivity() {
+        lastActivity = CACurrentMediaTime()
+        engine.setIdleFps(false)
+        if engine.asleep { engine.wakeUp() }
+        RealMotion.shared.setSuspended(ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    func startIdleWatch() {
+        guard idleTimer == nil else { return }
+        TouchWatch.install { [weak self] in self?.noteActivity() }
+        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.idleTick() }
+        t.tolerance = 0.5
+        RunLoop.main.add(t, forMode: .common)
+        idleTimer = t
+    }
+
+    private func idleTick() {
+        TouchWatch.install { [weak self] in self?.noteActivity() } // the window may not have existed at launch
+        let busy = engine.isRecording || countdown != nil || boothRunning || showIntro || showWelcome
+        if busy { lastActivity = CACurrentMediaTime(); return }
+        let idle = CACurrentMediaTime() - lastActivity
+        if idle > min(20, sleepAfter / 2) { engine.setIdleFps(true) }
+        if idle > sleepAfter, !engine.asleep, engine.running || engine.isDemo, !engine.pausedForCover {
+            engine.sleepNow()
+            RealMotion.shared.setSuspended(true)
+        }
+    }
 
     /// Lock Screen / Control Center / Action button / Siri: open on a ready camera, whatever was showing.
     func openToCamera() {
@@ -453,6 +493,7 @@ final class AppModel: ObservableObject {
 
     func setDrawer(_ open: Bool) {
         guard open != drawerOpen else { return }
+        engine.readoutFast = open
         feel.play(open ? .drawerOpen : .drawerClose)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { drawerOpen = open }
     }
@@ -474,6 +515,7 @@ final class AppModel: ObservableObject {
     }
 
     func fireShutter() {
+        noteActivity()
         if countdown != nil { cancelCountdown(); return }
         if boothRunning { cancelBooth(); return }
         if engine.mode == .video {

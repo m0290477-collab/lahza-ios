@@ -193,7 +193,7 @@ final class RealMotion: ObservableObject {
 
     func start() {
         users += 1
-        guard users == 1, mm.isDeviceMotionAvailable, !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
+        guard users == 1, !suspended, mm.isDeviceMotionAvailable, !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
         mm.deviceMotionUpdateInterval = 1.0 / 15
         mm.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
             guard let self, let m else { return }
@@ -211,6 +211,19 @@ final class RealMotion: ObservableObject {
     func stop() {
         users = max(0, users - 1)
         if users == 0 { mm.stopDeviceMotionUpdates() }
+    }
+
+    /// Build 55 (idle power): no motion updates while the camera rests or in Low Power Mode.
+    private var suspended = false
+    func setSuspended(_ s: Bool) {
+        guard s != suspended else { return }
+        suspended = s
+        if s {
+            if mm.isDeviceMotionActive { mm.stopDeviceMotionUpdates() }
+        } else if users > 0 {
+            users -= 1
+            start()
+        }
     }
 }
 

@@ -140,6 +140,9 @@ final class FrameProcessor {
 
     /// Bakes the look into a captured still, keeping its metadata. Returns nil to keep the original.
     func renderStill(data: Data, lookID: String, heif: Bool) -> Data? {
+        // build 55 (owner: Apple-camera quality): Natural keeps the photo exactly as the camera made it (no decode,
+        // no 8-bit re-encode: full resolution, 10-bit HEIF and the HDR gain map stay intact)
+        if lookID == "natural" || LookLibrary.shared.makeFilter(for: lookID) == nil { return nil }
         guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any],
               let input = CIImage(data: data) else { return nil }
