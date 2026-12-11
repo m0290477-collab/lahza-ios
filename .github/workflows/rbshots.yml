@@ -31,7 +31,7 @@ jobs:
   shots:
     if: github.actor == 'm0290477-collab'
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 50
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,8 +126,10 @@ jobs:
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" \
             -derivedDataPath build/dd -resultBundlePath out/tests.xcresult ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO $O test > /tmp/test.log 2>&1
           echo "exit $?" | tee out/test_exit.txt
-          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|ODR_|IAP_|A11Y_|VEXP_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
           cat out/test_summary.txt
+          # build 54: the export bench's own log (full-size video exports + peak memory)
+          C=$(xcrun simctl get_app_container "$U" com.irqus.lahza data 2>/dev/null) && [ -f "$C/Documents/vexp_bench.txt" ] && cp "$C/Documents/vexp_bench.txt" out/ && cat out/vexp_bench.txt
           mkdir -p out/test_shots
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
           rm -rf out/tests.xcresult

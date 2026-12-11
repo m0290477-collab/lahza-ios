@@ -52,6 +52,9 @@ struct RootView: View {
         .overlay(alignment: .bottomLeading) {
             if LaunchArgs.uiTesting { LaunchProbeView() }
         }
+        .overlay(alignment: .topLeading) {
+            if LaunchArgs.uiTesting && LaunchArgs.value("-scene") == "export-bench" { ExportBenchProbeView() }
+        }
         .statusBarHidden(true)
         .onAppear(perform: launch)
         // launch build: the Lock Screen camera's "open Lahza" and the capture control land on a ready camera
@@ -142,9 +145,19 @@ struct RootView: View {
                     model.albumRoute = "write"
                     model.showRoll = true
                 }
+            case "export-bench":
+                // build 54 (QA): full-size export runs with peak memory
+                ExportBench.start()
             case "decorate-video":
                 // build 41: a demo clip (stored on its side, as phones store turned clips) opened in the video editor
-                DemoVideo.make { url in
+                // build 54: --demo-long uses a full-size 10 s 1080p 60 fps clip (what a phone records) instead
+                let make: (@escaping (URL?) -> Void) -> Void = LaunchArgs.has("--demo-long") ? { done in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let u = ExportBench.makeClip(w: 1920, h: 1080, fps: 60, seconds: 10, audio: true)
+                        DispatchQueue.main.async { done(u) }
+                    }
+                } : DemoVideo.make
+                make { url in
                     if let url {
                         let m = CapturedMedia(kind: .video, data: nil, fileURL: url, rawURL: nil, fileExtension: "mov",
                                               lookID: "natural", thumbnail: Recorder.thumbnail(for: url))
