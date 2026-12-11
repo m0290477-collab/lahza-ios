@@ -150,6 +150,7 @@ struct DetailsLive: View {
                     .position(x: lay.body.minX + 0.355 * lay.body.width, y: RealSkin.y(0.055, lay))
                 RealCounter(value: todayCount, w: g.s(0.19), h: g.s(0.066))
                     .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
+                    .background(A11yTarget()) // health audit: VoiceOver frames are the union of what is drawn, so an invisible 44 pt square
                     .position(g.p(0.155, 1.43))
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("body.counter")
@@ -169,6 +170,7 @@ struct DetailsLive: View {
                 CounterWindow(t: t, value: todayCount, w: g.s(0.2), h: g.s(0.078))
                     .flattened(pad: 3)
                     .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
+                    .background(A11yTarget()) // health audit: VoiceOver frames are the union of what is drawn, so an invisible 44 pt square
                     .position(g.p(0.155, 1.43))
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("body.counter")
@@ -196,6 +198,15 @@ struct DetailsLive: View {
     }
 }
 
+/// Health audit: a practically invisible 44 x 44 pt square. SwiftUI sizes an accessibility element to what its
+/// children draw (a 6 pt LED, a 27 x 13 pt counter), so this gives those controls a 44 pt VoiceOver / hit frame
+/// without changing how the body looks.
+private struct A11yTarget: View {
+    var body: some View {
+        Rectangle().fill(Color.black.opacity(0.011)).frame(width: 44, height: 44).allowsHitTesting(false)
+    }
+}
+
 private struct ReadyLED: View {
     let d: CGFloat
     let ready: Bool
@@ -213,6 +224,7 @@ private struct ReadyLED: View {
             .frame(width: d, height: d)
             .opacity(blinking && dim ? 0.25 : 1)
             .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
+            .background(A11yTarget()) // health audit: VoiceOver frames are the union of what is drawn, so an invisible 44 pt square
             .onChange(of: blinking) { _, b in
                 if b { withAnimation(.easeInOut(duration: 0.25).repeatForever(autoreverses: true)) { dim = true } }
                 else { withAnimation(nil) { dim = false } }
