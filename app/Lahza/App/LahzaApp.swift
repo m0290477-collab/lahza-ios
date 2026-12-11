@@ -117,6 +117,10 @@ struct RootView: View {
                 model.demoPrint()
             case "settings": model.showSettings = true
             case "customize": model.showCustomize = true
+            case "chooser":
+                // build 54: Settings > Change camera with the PRO drawer left open (screenshots)
+                model.setDrawer(true)
+                model.openChooser()
             case "styles":
                 model.hubRoute = .styles
                 model.showSettings = true

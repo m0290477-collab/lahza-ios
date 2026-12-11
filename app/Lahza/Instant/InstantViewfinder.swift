@@ -115,6 +115,15 @@ extension EnvironmentValues {
     }
 }
 
+/// Build 54: the camera chooser draws the camera with no screen backdrop of its own, so it blends into the chooser.
+private struct NoBackdropKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var lahzaNoBackdrop: Bool {
+        get { self[NoBackdropKey.self] }
+        set { self[NoBackdropKey.self] = newValue }
+    }
+}
+
 struct ViewfinderView: View {
     @Environment(\.lahzaShowcase) private var showcase
     let u: CGFloat

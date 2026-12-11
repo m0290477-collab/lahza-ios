@@ -227,11 +227,13 @@ struct InstantCamera: View {
     let lay: BodyLayout
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var themeStore: ThemeStore
+    @Environment(\.lahzaNoBackdrop) private var noBackdrop
+    @Environment(\.lahzaShowcase) private var showcase
 
     var body: some View {
         let real = RealSkin.on(themeStore.theme)
         ZStack(alignment: .topLeading) {
-            CameraBackdrop()
+            if !noBackdrop { CameraBackdrop() }
             // the body's outline for UI tests (centring / portrait lock); draws nothing and sits under every
             // control so it never covers one
             Color.clear
@@ -316,7 +318,8 @@ struct InstantCamera: View {
                     .drawingGroup()
                     .introPart(10)
             }
-            ProDrawer(lay: lay)
+            // build 54: a showcase camera (chooser, Customize) always shows the PRO drawer closed
+            if !showcase { ProDrawer(lay: lay) }
             DrawerHandle(u: lay.u)
                 .frame(width: lay.handle.width, height: lay.handle.height)
                 .introPart(7)

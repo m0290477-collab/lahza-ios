@@ -396,8 +396,11 @@ struct CameraPicker: View {
 
     var body: some View {
         GeometryReader { g in
-            let top: CGFloat = g.safeAreaInsets.top + 10
-            let bottom: CGFloat = g.safeAreaInsets.bottom + 8
+            // Build 54 (owner screenshot): the reader ignores the safe area, so its own insets read 0 and the title
+            // sat under the Dynamic Island (looked cut in the middle). Use the window's real insets.
+            let win = Insets.current
+            let top: CGFloat = max(g.safeAreaInsets.top, win.top) + 12
+            let bottom: CGFloat = max(g.safeAreaInsets.bottom, win.bottom) + 8
             let full = g.size
             // a fixed box for the preview, so it never jumps when the card changes
             let previewH: CGFloat = full.height - top - 60 - 210 - bottom
@@ -413,12 +416,15 @@ struct CameraPicker: View {
                 VStack(spacing: 0) {
                     Text(verbatim: L("intro.choose"))
                         .font(Clay.font(28, .heavy)).foregroundStyle(.white)
-                        .frame(height: 50)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: full.width - 32, height: 50)
+                        .zIndex(2)
                         .accessibilityIdentifier("intro.title")
                     ZStack {
                         InstantCamera(lay: lay)
                             .frame(width: full.width, height: full.height)
                             .environment(\.lahzaShowcase, true)
+                            .environment(\.lahzaNoBackdrop, true)
                             .environmentObject(director.store)
                             .environmentObject(model.engine)
                             .environmentObject(model.roll)
@@ -432,6 +438,7 @@ struct CameraPicker: View {
                     }
                     .frame(width: full.width, height: previewH)
                     .clipped()
+                    .zIndex(0)
                     Spacer(minLength: 0)
                     cards(width: full.width)
                     confirmButton
@@ -442,6 +449,10 @@ struct CameraPicker: View {
             }
         }
         .ignoresSafeArea()
+        .onAppear {
+            // build 54: the preview shows the camera clean, PRO drawer closed (it shares the camera's model)
+            if model.drawerOpen { var tr = Transaction(); tr.disablesAnimations = true; withTransaction(tr) { model.drawerOpen = false } }
+        }
     }
 
     /// One card per swipe, centred, never cut at the ends; chevrons and dots for control; a light tick per snap.
