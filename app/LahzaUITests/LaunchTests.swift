@@ -51,8 +51,10 @@ final class LaunchTests: XCTestCase {
         app.launch()
         let shutter = el(app, "btn.shutter")
         XCTAssertTrue(shutter.waitForExistence(timeout: 10))
+        let ts = Date()
         shutter.tap()
         XCTAssertTrue(el(app, "print.out").waitForExistence(timeout: 6), "first shot right after launch")
+        print("PERF_METRICS shutter_to_print_ms=\(Int(Date().timeIntervalSince(ts) * 1000)) (includes XCUITest tap + query overhead)")
     }
 
     /// Launch build: a film that is not in the app bundle (On-Demand Resources) still plays (Debug embeds the packs).
