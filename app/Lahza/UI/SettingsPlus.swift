@@ -199,7 +199,7 @@ struct SettingsCameraHeader: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.left.arrow.right").sFont(12, .bold)
-                        Text(verbatim: "Change camera").sFont(14, .semibold)
+                        Text(verbatim: "Change camera").sFont(14, .semibold).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .foregroundStyle(Clay.onAccent)
                     .padding(.horizontal, 14).frame(height: 34)
@@ -243,7 +243,7 @@ struct SLaunchCard: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(verbatim: startName).lineLimit(1)
+                        Text(verbatim: startName).lineLimit(1).minimumScaleFactor(0.6)
                         Image(systemName: "chevron.up.chevron.down").sFont(11, .semibold)
                     }
                     .sFont(14.5).foregroundStyle(Warm.accentText)
