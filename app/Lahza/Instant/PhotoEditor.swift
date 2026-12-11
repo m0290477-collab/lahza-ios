@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage
 import SwiftUI
 import UIKit
@@ -18,6 +19,11 @@ struct EditRecipe: Codable, Equatable {
     var contrast: Double = 1
     var saturation: Double = 1
     var stickers: [PlacedSticker] = []
+    // build 42: video extras (nil on photos and on recipes saved before)
+    var develop: Bool?
+    var speed: String?
+    var motion: String?
+    var projector: Bool?
 
     /// The print's picture area, in print-width units (the print is 1 wide and 1.15 tall).
     var photoRect: CGRect {
@@ -82,6 +88,11 @@ enum EditFilters {
             return src.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -0.35])
                 .applyingFilter("CITemperatureAndTint", parameters: ["inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 9500, y: 10)])
                 .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.12, kCIInputSaturationKey: 0.85])
+        case "8mm":
+            // build 42 (video): the 8mm grade; grain, light leaks, weave and flicker move per frame (VideoFX)
+            return src.applyingFilter("CIPhotoEffectTransfer")
+                .applyingFilter("CISepiaTone", parameters: [kCIInputIntensityKey: 0.22])
+                .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.06, kCIInputSaturationKey: 0.82])
         case "film":
             return src.applyingFilter("CIPhotoEffectChrome")
                 .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 0.94, kCIInputSaturationKey: 0.92])
@@ -397,7 +408,7 @@ struct EditedPrint: View {
 // MARK: - editor
 
 enum EditTab: String, CaseIterable, Identifiable {
-    case templates, frames, filters, adjust, stickers
+    case templates, frames, filters, adjust, stickers, effects
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -406,6 +417,7 @@ enum EditTab: String, CaseIterable, Identifiable {
         case .filters: return "Filters"
         case .adjust: return "Adjust"
         case .stickers: return "Stickers"
+        case .effects: return "Effects"
         }
     }
     var icon: String {
@@ -415,6 +427,7 @@ enum EditTab: String, CaseIterable, Identifiable {
         case .filters: return "camera.filters"
         case .adjust: return "slider.horizontal.3"
         case .stickers: return "face.smiling.inverse"
+        case .effects: return "film.stack"
         }
     }
 }
@@ -457,6 +470,8 @@ struct DecorateView: View {
     @State private var exporter: VideoEditExporter?
     @State private var exportProgress: Double?
     private var isVideo: Bool { item.isVideo }
+    @State private var projector: AVAudioPlayer?
+    private var tabs: [EditTab] { isVideo ? EditTab.allCases : EditTab.allCases.filter { $0 != .effects } }
 
     var body: some View {
         ZStack {
@@ -494,9 +509,10 @@ struct DecorateView: View {
         .onDisappear {
             exporter?.cancel()
             video.stop()
+            projector?.stop()
         }
         .onChange(of: colourKey) { _, _ in refreshPreview() }
-        .onChange(of: recipe) { _, r in if isVideo { video.setRecipe(r) } }
+        .onChange(of: recipe) { _, r in if isVideo { video.setRecipe(r); syncProjector() } }
         .confirmationDialog("Revert to original?", isPresented: $confirmRevert, titleVisibility: .visible) {
             Button("Revert to original", role: .destructive) { change { $0 = original } }
                 .accessibilityIdentifier("edit.revert.confirm")
@@ -746,6 +762,7 @@ struct DecorateView: View {
             ForEach(recipe.stickers) { st in
                 stickerNode(st, size: size)
             }
+            if isVideo, let m = recipe.motionKind { MotionOverlay(kind: m, size: size).id(m.rawValue) }
         }
         .frame(width: size.width, height: size.height)
         .overlay(alignment: .topTrailing) { if isVideo { muteButton } }
@@ -831,6 +848,88 @@ struct DecorateView: View {
         .accessibilityIdentifier("video.saving")
     }
 
+    // MARK: effects (video)
+
+    private func effectChip(_ title: String, _ icon: String, on: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Feedback.shared.play(.toggle, intensity: 0.5)
+            action()
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                Text(verbatim: title).font(Clay.font(11, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(on ? Clay.onAccent : Clay.ink)
+            .frame(minWidth: 66).frame(height: 46).padding(.horizontal, 4)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Clay.accent : Clay.creamDeep))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var effectsPane: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: "Speed").font(Clay.font(12, .heavy)).foregroundStyle(Clay.ink).padding(.leading, 18)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(VideoSpeed.allCases) { sp in
+                            effectChip(sp.title, sp.icon, on: recipe.speedMode == sp, id: "fx.speed.\(sp.rawValue)") {
+                                change { $0.speed = sp == .normal ? nil : sp.rawValue }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                Text(verbatim: "Moving stickers").font(Clay.font(12, .heavy)).foregroundStyle(Clay.ink).padding(.leading, 18)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        effectChip("None", "circle.slash", on: recipe.motion == nil, id: "fx.motion.none") { change { $0.motion = nil } }
+                        ForEach(MotionKind.allCases) { m in
+                            effectChip(m.title, m.icon, on: recipe.motionKind == m, id: "fx.motion.\(m.rawValue)") {
+                                change { $0.motion = m.rawValue }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                HStack(spacing: 8) {
+                    effectChip("Developing", "sparkles.rectangle.stack", on: recipe.develop == true, id: "fx.develop") {
+                        change { $0.develop = $0.develop == true ? nil : true }
+                    }
+                    effectChip("8mm", "film", on: recipe.isEightMM, id: "fx.8mm") {
+                        change { r in
+                            if r.isEightMM { r.filter = "original"; r.projector = nil } else { r.filter = "8mm"; r.intensity = 1 }
+                        }
+                    }
+                    if recipe.isEightMM {
+                        effectChip("Projector", "speaker.wave.2.fill", on: recipe.projector == true, id: "fx.projector") {
+                            change { $0.projector = $0.projector == true ? nil : true }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    /// The projector's clatter in the preview, while the 8mm look and its sound are on.
+    private func syncProjector() {
+        let on = isVideo && recipe.isEightMM && recipe.projector == true
+        if on {
+            if projector == nil, let u = ProjectorSound.previewURL, let p = try? AVAudioPlayer(contentsOf: u) {
+                p.numberOfLoops = -1
+                p.volume = 0.5
+                projector = p
+            }
+            if projector?.isPlaying == false { projector?.play() }
+        } else {
+            projector?.stop()
+        }
+    }
+
     private func stickerNode(_ st: PlacedSticker, size: CGSize) -> some View {
         let isSel = st.id == selected
         let base = size.width * 0.2
@@ -890,7 +989,7 @@ struct DecorateView: View {
         VStack(spacing: 10) {
             // build 28: all five tabs fit on every width (equal columns, icon over a short label)
             HStack(spacing: 4) {
-                ForEach(EditTab.allCases) { t in
+                ForEach(tabs) { t in
                     Button {
                         Feedback.shared.play(.toggle, intensity: 0.5)
                         tab = t
@@ -918,6 +1017,7 @@ struct DecorateView: View {
                 case .filters: filtersPane
                 case .adjust: adjustPane
                 case .stickers: stickersPane
+                case .effects: effectsPane
                 }
             }
             .frame(height: 178)
@@ -945,7 +1045,13 @@ struct DecorateView: View {
                     let on = recipe.frame == t.frame && recipe.filter == t.filter
                     Button {
                         Feedback.shared.play(.theme, intensity: 0.6)
-                        change { $0 = t.applied(to: $0) }
+                        change {
+                            $0 = t.applied(to: $0)
+                            if isVideo {
+                                let mood = CameraTheme.presets.first(where: { $0.id == t.id })?.mood?.rawValue
+                                $0.motion = MotionKind.forTheme(t.id, mood: mood)?.rawValue
+                            }
+                        }
                         selected = nil
                     } label: {
                         VStack(spacing: 4) {
@@ -1038,7 +1144,7 @@ struct DecorateView: View {
         VStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 10) {
-                    ForEach(EditFilters.basic, id: \.id) { f in
+                    ForEach(isVideo ? EditFilters.basic + [("8mm", "8mm")] : EditFilters.basic, id: \.id) { f in
                         Button {
                             Feedback.shared.play(.knob, intensity: 0.5)
                             change { $0.filter = f.id; if $0.intensity < 0.05 { $0.intensity = 1 } }
@@ -1150,7 +1256,12 @@ struct DecorateView: View {
             if isVideo { a.faces = []; a.eyes = [] }
             DispatchQueue.main.async {
                 analysis = a
-                let r = AutoEditor.make(base: base, theme: theme, photo: photo, a: a, variation: v)
+                var r = AutoEditor.make(base: base, theme: theme, photo: photo, a: a, variation: v)
+                if isVideo {
+                    r.motion = MotionKind.forTheme(theme.id, mood: theme.mood?.rawValue)?.rawValue ?? (v % 2 == 0 ? MotionKind.sparkles.rawValue : nil)
+                    r.develop = v % 2 == 0 ? true : nil
+                    r.speed = base.speed
+                }
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { change { $0 = r } }
                 selected = nil
                 autoBusy = false
@@ -1262,6 +1373,7 @@ struct DecorateView: View {
         exporter = ex
         exportProgress = 0
         video.pause()
+        projector?.stop()
         ex.run(job, layers: layers, geom: geom, progress: { p in exportProgress = p }) { url in
             exporter = nil
             guard let url else {
@@ -1269,6 +1381,7 @@ struct DecorateView: View {
                 exportProgress = nil
                 saving = false
                 video.resume()
+                syncProjector()
                 if !ex.isCancelled { Feedback.shared.play(.button) }
                 return
             }
