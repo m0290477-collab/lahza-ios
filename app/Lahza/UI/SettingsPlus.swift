@@ -20,7 +20,7 @@ struct SCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 7) {
             if let title {
                 Text(verbatim: title.uppercased())
-                    .font(.system(size: 12, weight: .semibold))
+                    .sFont(12, .semibold)
                     .tracking(1.0)
                     .foregroundStyle(Warm.inkSoft)
                     .padding(.leading, 6)
@@ -42,7 +42,7 @@ struct SCard<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             if let footer {
                 Text(verbatim: footer)
-                    .font(.system(size: 12.5))
+                    .sFont(12.5)
                     .foregroundStyle(Warm.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 6)
@@ -95,9 +95,9 @@ struct SRow<Trailing: View>: View {
         HStack(spacing: 14) {
             STile(symbol: icon, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(.system(size: 16, weight: .medium)).foregroundStyle(Warm.ink)
+                Text(verbatim: title).sFont(16, .medium).foregroundStyle(Warm.ink)
                 if let sub {
-                    Text(verbatim: sub).font(.system(size: 12.5)).foregroundStyle(Warm.inkSoft)
+                    Text(verbatim: sub).sFont(12.5).foregroundStyle(Warm.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -127,8 +127,8 @@ struct SNavRow: View {
             action()
         } label: {
             SRow(icon: icon, tint: tint, title: title, sub: sub) {
-                if let value { Text(verbatim: value).font(.system(size: 14.5)).foregroundStyle(Warm.inkSoft).lineLimit(1) }
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.inkSoft.opacity(0.8))
+                if let value { Text(verbatim: value).sFont(14.5).foregroundStyle(Warm.inkSoft).lineLimit(1) }
+                Image(systemName: "chevron.right").sFont(13, .semibold).foregroundStyle(Warm.inkSoft.opacity(0.8))
             }
         }
         .buttonStyle(SRowPress())
@@ -185,21 +185,21 @@ struct SettingsCameraHeader: View {
             }
             .frame(width: 92, height: 118)
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: "YOUR CAMERA").font(.system(size: 11.5, weight: .semibold)).tracking(1.1).foregroundStyle(Warm.accentText)
+                Text(verbatim: "YOUR CAMERA").sFont(11.5, .semibold).tracking(1.1).foregroundStyle(Warm.accentText)
                 Text(verbatim: t.isPreset ? t.name : L("theme.custom"))
-                    .font(.system(size: 25, weight: .semibold)).foregroundStyle(Warm.ink)
+                    .sFont(25, .semibold).foregroundStyle(Warm.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if t.isPreset {
                     Text(verbatim: "N°\(t.number) · \(t.isOccasion ? "Occasion" : (t.mood != nil ? "Mood" : "Classic"))")
-                        .font(.system(size: 13, weight: .medium).monospacedDigit()).foregroundStyle(Warm.inkSoft)
+                        .sFont(13, .medium, mono: true).foregroundStyle(Warm.inkSoft)
                 }
                 Button {
                     Feedback.shared.play(.pop)
                     model.openChooser()
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 12, weight: .bold))
-                        Text(verbatim: "Change camera").font(.system(size: 14, weight: .semibold))
+                        Image(systemName: "arrow.left.arrow.right").sFont(12, .bold)
+                        Text(verbatim: "Change camera").sFont(14, .semibold)
                     }
                     .foregroundStyle(Clay.onAccent)
                     .padding(.horizontal, 14).frame(height: 34)
@@ -244,9 +244,12 @@ struct SLaunchCard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(verbatim: startName).lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "chevron.up.chevron.down").sFont(11, .semibold)
                     }
-                    .font(.system(size: 14.5)).foregroundStyle(Warm.accentText)
+                    .sFont(14.5).foregroundStyle(Warm.accentText)
+                    // health audit: 44 pt tap target (the label alone was ~20 pt tall), same look
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("settings.launchCamera")
             }
@@ -255,7 +258,7 @@ struct SLaunchCard: View {
                 model.replayIntro()
             } label: {
                 SRow(icon: "play.fill", tint: STint.pink, title: L("settings.replay"), sub: "Watch your camera build itself again") {
-                    Image(systemName: "sparkles").font(.system(size: 14, weight: .semibold)).foregroundStyle(Warm.accentText)
+                    Image(systemName: "sparkles").sFont(14, .semibold).foregroundStyle(Warm.accentText)
                 }
             }
             .buttonStyle(SRowPress())
@@ -332,7 +335,7 @@ struct SPrintsCard: View {
                         }
                     } label: {
                         Text(verbatim: DateStamp.text(Date(), style: settings.dateStampStyle))
-                            .font(.system(size: 14, weight: .bold).monospacedDigit())
+                            .sFont(14, .bold, mono: true)
                             .foregroundStyle(Color(DateStamp.ink))
                             .shadow(color: Color.orange.opacity(0.6), radius: 3)
                             .padding(.horizontal, 10).frame(height: 30)
@@ -356,12 +359,12 @@ struct SStorageCard: View {
     var body: some View {
         SCard(title: "Storage", footer: cacheNote) {
             SRow(icon: "square.stack.3d.up", tint: STint.green, title: "Prints in Lahza") {
-                Text(verbatim: "\(roll.items.count)").font(.system(size: 15, weight: .medium).monospacedDigit()).foregroundStyle(Warm.inkSoft)
+                Text(verbatim: "\(roll.items.count)").sFont(15, .medium, mono: true).foregroundStyle(Warm.inkSoft)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("storage.count")
             SRow(icon: "internaldrive", tint: STint.blue, title: "Album size") {
-                Text(verbatim: albumBytes.map(Self.bytes) ?? "…").font(.system(size: 15, weight: .medium).monospacedDigit()).foregroundStyle(Warm.inkSoft)
+                Text(verbatim: albumBytes.map(Self.bytes) ?? "…").sFont(15, .medium, mono: true).foregroundStyle(Warm.inkSoft)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("storage.size")
@@ -419,7 +422,7 @@ struct SShortcutsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(verbatim: "SHORTCUTS").font(.system(size: 12, weight: .semibold)).tracking(1.0).foregroundStyle(Warm.inkSoft).padding(.leading, 6)
+            Text(verbatim: "SHORTCUTS").sFont(12, .semibold).tracking(1.0).foregroundStyle(Warm.inkSoft).padding(.leading, 6)
             Button {
                 Feedback.shared.play(.pop)
                 open = true
@@ -433,11 +436,11 @@ struct SShortcutsCard: View {
                     .frame(height: 104)
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: "Open Lahza in one press").font(.system(size: 16, weight: .medium)).foregroundStyle(Warm.ink)
-                            Text(verbatim: "Lock Screen, Control Center, Action button").font(.system(size: 12.5)).foregroundStyle(Warm.inkSoft)
+                            Text(verbatim: "Open Lahza in one press").sFont(16, .medium).foregroundStyle(Warm.ink)
+                            Text(verbatim: "Lock Screen, Control Center, Action button").sFont(12.5).foregroundStyle(Warm.inkSoft)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.inkSoft.opacity(0.8))
+                        Image(systemName: "chevron.right").sFont(13, .semibold).foregroundStyle(Warm.inkSoft.opacity(0.8))
                     }
                 }
                 .padding(14)
@@ -519,7 +522,7 @@ struct ShortcutsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(verbatim: "Shortcuts").font(.system(size: 26, weight: .semibold)).foregroundStyle(Warm.ink)
+                    Text(verbatim: "Shortcuts").sFont(26, .semibold).foregroundStyle(Warm.ink)
                     Spacer()
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .buttonStyle(ClayButtonStyle(size: 38, tone: .coral, feel: .pop))
@@ -527,17 +530,17 @@ struct ShortcutsSheet: View {
                         .accessibilityLabel(L("a11y.close"))
                 }
                 Text(verbatim: "Open Lahza without unlocking or finding the app.")
-                    .font(.system(size: 15)).foregroundStyle(Warm.inkSoft)
+                    .sFont(15).foregroundStyle(Warm.inkSoft)
                 ForEach(steps, id: \.0) { s in
                     HStack(alignment: .top, spacing: 14) {
                         ShortcutArt(kind: s.0)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(verbatim: s.1).font(.system(size: 17, weight: .semibold)).foregroundStyle(Warm.ink)
+                            Text(verbatim: s.1).sFont(17, .semibold).foregroundStyle(Warm.ink)
                             ForEach(Array(s.2.enumerated()), id: \.offset) { i, line in
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text(verbatim: "\(i + 1)").font(.system(size: 11, weight: .bold)).foregroundStyle(Clay.onAccent)
+                                    Text(verbatim: "\(i + 1)").sFont(11, .bold).foregroundStyle(Clay.onAccent)
                                         .frame(width: 18, height: 18).background(Circle().fill(Clay.accent))
-                                    Text(verbatim: line).font(.system(size: 14)).foregroundStyle(Warm.ink)
+                                    Text(verbatim: line).sFont(14).foregroundStyle(Warm.ink)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -621,7 +624,7 @@ struct SAboutCard: View {
             SNavRow(icon: "square.and.pencil", tint: STint.orange, title: "Write a review", id: "about.review") { openURL(Self.reviewURL) }
             ShareLink(item: Self.appURL, subject: Text(verbatim: "Lahza"), message: Text(verbatim: "Lahza: an instant film camera for your phone.")) {
                 SRow(icon: "square.and.arrow.up", tint: STint.blue, title: "Share Lahza") {
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.inkSoft.opacity(0.8))
+                    Image(systemName: "chevron.right").sFont(13, .semibold).foregroundStyle(Warm.inkSoft.opacity(0.8))
                 }
             }
             .buttonStyle(SRowPress())
@@ -671,7 +674,7 @@ struct InfoSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(verbatim: title).font(.system(size: 26, weight: .semibold)).foregroundStyle(Warm.ink)
+                    Text(verbatim: title).sFont(26, .semibold).foregroundStyle(Warm.ink)
                     Spacer()
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .buttonStyle(ClayButtonStyle(size: 38, tone: .coral, feel: .pop))
@@ -682,8 +685,8 @@ struct InfoSheet: View {
                     HStack(alignment: .top, spacing: 14) {
                         STile(symbol: it.0, tint: Clay.pal.accentRGB.muted.tone(-0.1).color, size: 36)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: it.1).font(.system(size: 16, weight: .semibold)).foregroundStyle(Warm.ink)
-                            Text(verbatim: it.2).font(.system(size: 14)).foregroundStyle(Warm.inkSoft).fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: it.1).sFont(16, .semibold).foregroundStyle(Warm.ink)
+                            Text(verbatim: it.2).sFont(14).foregroundStyle(Warm.inkSoft).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -718,7 +721,7 @@ struct SResetCard: View {
                 confirm = true
             } label: {
                 Text(verbatim: done ? "Settings reset" : "Reset all settings")
-                    .font(.system(size: 16, weight: .medium))
+                    .sFont(16, .medium)
                     .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.42))
                     .frame(maxWidth: .infinity).frame(height: 50)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Warm.card))
@@ -738,12 +741,42 @@ struct SResetCard: View {
             }
             VStack(spacing: 4) {
                 Image("LahzaMark").resizable().scaledToFit().frame(width: 26, height: 26).opacity(0.7)
-                Text(verbatim: "lahza " + SVersion.string).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Warm.inkSoft)
-                Text(verbatim: "No accounts. No analytics. Everything stays on your phone.").font(.system(size: 11.5)).foregroundStyle(Warm.inkSoft.opacity(0.8))
+                Text(verbatim: "lahza " + SVersion.string).sFont(12.5, .medium).foregroundStyle(Warm.inkSoft)
+                Text(verbatim: "No accounts. No analytics. Everything stays on your phone.").sFont(11.5).foregroundStyle(Warm.inkSoft.opacity(0.8))
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings.version")
         }
+    }
+}
+
+
+// MARK: - Dynamic Type (health audit)
+
+/// Settings text follows the reader's text size (Dynamic Type), from the same sizes as before at the default
+/// setting, up to 1.6x; the type audit flagged every fixed-size label on these pages.
+private struct SFontModifier: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let base: CGFloat
+    let weight: Font.Weight
+    let mono: Bool
+
+    init(_ base: CGFloat, _ weight: Font.Weight, mono: Bool) {
+        _size = ScaledMetric(wrappedValue: base, relativeTo: .body)
+        self.base = base
+        self.weight = weight
+        self.mono = mono
+    }
+
+    func body(content: Content) -> some View {
+        let f = Font.system(size: min(size, base * 1.6), weight: weight)
+        return content.font(mono ? f.monospacedDigit() : f)
+    }
+}
+
+extension View {
+    func sFont(_ size: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> some View {
+        modifier(SFontModifier(size, weight, mono: mono))
     }
 }

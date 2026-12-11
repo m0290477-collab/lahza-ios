@@ -149,6 +149,7 @@ struct DetailsLive: View {
                     .opacity(0.85)
                     .position(x: lay.body.minX + 0.355 * lay.body.width, y: RealSkin.y(0.055, lay))
                 RealCounter(value: todayCount, w: g.s(0.19), h: g.s(0.066))
+                    .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
                     .position(g.p(0.155, 1.43))
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("body.counter")
@@ -167,6 +168,7 @@ struct DetailsLive: View {
                     .position(x: BodyDetails.plateX(lay) - BodyDetails.plateW(lay) / 2 + g.s(0.035), y: g.p(0, 0.055).y)
                 CounterWindow(t: t, value: todayCount, w: g.s(0.2), h: g.s(0.078))
                     .flattened(pad: 3)
+                    .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
                     .position(g.p(0.155, 1.43))
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("body.counter")
@@ -187,7 +189,10 @@ struct DetailsLive: View {
     }
 
     private var todayCount: Int {
-        roll.items.reduce(0) { $0 + (Calendar.current.isDateInToday($1.date) ? 1 : 0) }
+        // health audit: newest first, so stop at the first older print (this view redraws with every engine
+        // readout; it walked all 300 prints with a calendar lookup each time)
+        let cal = Calendar.current
+        return roll.items.prefix(while: { cal.isDateInToday($0.date) }).count
     }
 }
 
@@ -207,6 +212,7 @@ private struct ReadyLED: View {
             .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.7))
             .frame(width: d, height: d)
             .opacity(blinking && dim ? 0.25 : 1)
+            .frame(minWidth: 44, minHeight: 44) // health audit: 44 pt VoiceOver frame, same look
             .onChange(of: blinking) { _, b in
                 if b { withAnimation(.easeInOut(duration: 0.25).repeatForever(autoreverses: true)) { dim = true } }
                 else { withAnimation(nil) { dim = false } }
