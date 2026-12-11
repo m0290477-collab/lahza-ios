@@ -680,6 +680,29 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Health audit: the print viewer decodes off the main thread; the print and the "Photo only" picture both show,
+    /// and switching between them and paging stays responsive.
+    func testViewerPhotoOnly() {
+        launch()
+        tap("btn.shutter")
+        sleep(2)
+        tap("btn.shutter")
+        sleep(7)
+        tap("btn.roll")
+        tap("roll.item.0")
+        XCTAssertTrue(el("print.out").exists || el("roll.detail.close").waitForExistence(timeout: 4), "viewer open")
+        tap("export.photo")
+        XCTAssertTrue(el("roll.detail.photoOnly").waitForExistence(timeout: 4), "photo only picture shows")
+        shot("health_photo_only")
+        app.swipeLeft()
+        app.swipeRight()
+        tap("export.frame")
+        XCTAssertFalse(el("roll.detail.photoOnly").waitForExistence(timeout: 1.5), "back to the whole print")
+        tap("roll.detail.close")
+        tap("roll.close")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testArabicAndOnboarding() {
         launch(["--skip-intro"], lang: "ar", onboarded: false)
         sleep(1)
