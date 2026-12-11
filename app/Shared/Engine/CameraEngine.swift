@@ -788,7 +788,8 @@ extension CameraEngine {
     private func checkHealth(lastFrame: CFTimeInterval, frames: Int) {
         if LaunchArgs.uiTesting {
             EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
-                                      recoveries: recoveryCount, mic: Feedback.recordingAudio)
+                                      recoveries: recoveryCount, mic: Feedback.recordingAudio,
+                                      surfaces: renderer.surfaceCount, onScreen: renderer.target()?.window != nil)
         }
         guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
         let now = CACurrentMediaTime()
@@ -815,9 +816,29 @@ extension CameraEngine {
 /// UI tests only: live frame count and switch state of the viewfinder, read by the qa.engine probe.
 final class EngineProbe: ObservableObject {
     static let shared = EngineProbe()
-    @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0"
-    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool) {
-        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0)"
+    @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0 surfaces=0 onscreen=0 mem=0 cpu=0"
+    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool, surfaces: Int, onScreen: Bool) {
+        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs())"
         if t != text { text = t }
+    }
+}
+
+extension EngineProbe {
+    /// Physical footprint in MB (what Xcode's memory gauge shows).
+    static func footprintMB() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return kr == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+    }
+
+    /// CPU time used by the process so far (user + system), ms.
+    static func cpuMs() -> Int {
+        var u = rusage()
+        getrusage(RUSAGE_SELF, &u)
+        let us = Int(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1_000_000 + Int(u.ru_utime.tv_usec + u.ru_stime.tv_usec)
+        return us / 1000
     }
 }

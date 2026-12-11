@@ -366,14 +366,23 @@ final class Feedback {
         guard p != pack else { return }
         pack = p
         guard prepared, let fmt = nodes.first?.outputFormat(forBus: 0) else { return }
-        var out: [Feel: AVAudioPCMBuffer] = [:]
-        for f in Feel.allCases {
-            guard let url = soundURL(f), let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
-                  let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-                  (try? file.read(into: buf)) != nil else { if let old = buffers[f] { out[f] = old }; continue }
-            out[f] = buf
+        // heat (owner 2026-12-11): ~40 sound files were read on the main thread on every camera change; now
+        // they load in the background and swap in when ready (the newest pick wins)
+        let urls = Dictionary(uniqueKeysWithValues: Feel.allCases.map { ($0, soundURL($0)) })
+        let old = buffers
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var out: [Feel: AVAudioPCMBuffer] = [:]
+            for f in Feel.allCases {
+                guard let url = urls[f] ?? nil, let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
+                      let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                      (try? file.read(into: buf)) != nil else { if let o = old[f] { out[f] = o }; continue }
+                out[f] = buf
+            }
+            DispatchQueue.main.async {
+                guard let self, self.pack == p else { return }
+                self.buffers = out
+            }
         }
-        buffers = out
     }
 
     private func sound(_ f: Feel, volume: Float) {

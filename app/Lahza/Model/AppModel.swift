@@ -830,7 +830,7 @@ final class AppModel: ObservableObject {
         guard now - lastCameraSwitch > 0.28 else { return }
         lastCameraSwitch = now
         let list = CameraTheme.presets
-        let cur = ThemeStore.shared.theme
+        let cur = pendingCamera ?? ThemeStore.shared.theme
         let i = list.firstIndex(where: { $0.id == cur.id }) ?? list.firstIndex(where: { $0.mood != nil && $0.mood == cur.mood }) ?? 0
         // launch build: stepping through cameras skips the ones locked behind Lahza Pro
         let n = list.count
@@ -842,13 +842,23 @@ final class AppModel: ObservableObject {
         }
         guard let next, next.id != cur.id else { return }
         feel.play(.theme, intensity: 0.8)
-        ThemeStore.shared.commit(next)
-        let name = next.number + " " + next.name
-        lookToast = name
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
-            if self?.lookToast == name { self?.lookToast = nil }
+        // heat (owner 2026-12-11): the new body is decoded off the main thread before it is shown, the cameras
+        // next to it are queued, and quick steps only show the last camera reached
+        pendingCamera = next
+        let go = { [weak self] in
+            guard let self, self.pendingCamera?.id == next.id else { return }
+            self.pendingCamera = nil
+            ThemeStore.shared.commit(next)
+            RealSkin.prefetch(around: next.id)
+            let name = next.number + " " + next.name
+            self.lookToast = name
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+                if self?.lookToast == name { self?.lookToast = nil }
+            }
         }
+        if RealSkin.on(next), !RealSkin.isReady(next) { RealSkin.prepare(next, urgent: true, done: go) } else { go() }
     }
+    private var pendingCamera: CameraTheme?
 
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)

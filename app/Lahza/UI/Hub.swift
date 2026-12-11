@@ -657,7 +657,6 @@ struct CustomizeView: View {
     @EnvironmentObject var store: ThemeStore
     @State private var working: CameraTheme = ThemeStore.shared.theme
     @State private var part: CamPart = .body
-    @State private var model3D = Camera3D(theme: ThemeStore.shared.theme, painted: true, lite: Studio3D.lite)
     @State private var shareImage: Image?
     @State private var zoomReset = false
     @State private var pulse = false
@@ -895,13 +894,14 @@ struct CustomizeView: View {
             // (shutter, dial, buttons, lens ring) can be seen while colouring; the drawer comes back on exit
             drawerWasOpen = model.drawerOpen
             if model.drawerOpen { var tr = Transaction(); tr.disablesAnimations = true; withTransaction(tr) { model.drawerOpen = false } }
-            renderShare()
+            renderShareSoon()
         }
         .onDisappear {
             if drawerWasOpen { model.drawerOpen = true }
         }
     }
     @State private var drawerWasOpen = false
+    @State private var shareToken = 0
 
     @Environment(\.dismiss) private var dismiss
     private func dismissSelf() { dismiss() }
@@ -917,13 +917,23 @@ struct CustomizeView: View {
     private func apply(_ t: CameraTheme, sweep: Bool) {
         if sweep { Feedback.shared.play(.theme) }
         working = t
-        model3D.recolor(t, sweep: sweep)
-        if sweep {
-            model3D.root.runAction(model3D.sweepAction(duration: 0.6))
-            model3D.root.runAction(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 0.7).eased(.easeInEaseOut))
+        // Owner (2026-12-11): switching cameras here made the phone hot and slow. Each tap built a hidden SceneKit
+        // camera (never shown), rendered the share card at 3x on the main thread and decoded the new body on the
+        // main thread. Now the body is decoded in the background first (neighbours queued behind it) and the
+        // share card is drawn once the picking stops.
+        if RealSkin.on(t), !RealSkin.isReady(t) {
+            RealSkin.prepare(t, urgent: true) { if working == t { store.preview(t) } }
+        } else {
+            store.preview(t)
         }
-        store.preview(t)
-        renderShare()
+        if t.isPreset { RealSkin.prefetch(around: t.id) }
+        renderShareSoon()
+    }
+
+    private func renderShareSoon() {
+        shareToken &+= 1
+        let tok = shareToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if shareToken == tok { renderShare() } }
     }
 
     private func renderShare() {

@@ -1062,4 +1062,49 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+
+    // MARK: camera switching heat (owner 2026-12-11: phone hot, app slow, viewfinder gone after switching cameras)
+
+    /// 30 camera switches in Customize (funny, love, rage, luxury, royal in turn), then a colour edit (drawn body)
+    /// and Done. Prints PERF_METRICS (memory footprint and CPU time over the 30 switches, from XCTest's own
+    /// metrics) so builds can be compared, and checks the viewfinder is live and on screen afterwards.
+    func testSwitchCamerasPerf() {
+        launch(["-theme", "funny"])
+        openDrawer()
+        tap("btn.customize")
+        XCTAssertTrue(el("customize.view").waitForExistence(timeout: 5), "customize opens")
+        sleep(2)
+        let ids = ["funny", "love", "rage", "luxury", "royal"]
+        for id in ids { reveal("customize.preset.\(id)", in: "customize.presets"); if el("customize.preset.\(id)").isHittable { break } }
+        let opts = XCTMeasureOptions()
+        opts.iterationCount = 1
+        var tapsMs: [Double] = []
+        measure(metrics: [XCTMemoryMetric(application: app), XCTCPUMetric(application: app), XCTClockMetric()], options: opts) {
+            for i in 0..<30 {
+                let e = el("customize.preset.\(ids[(i + 1) % ids.count])")
+                let t0 = Date()
+                if e.exists { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                tapsMs.append(Date().timeIntervalSince(t0) * 1000)
+                usleep(250_000)
+            }
+            sleep(2)
+        }
+        let sorted = tapsMs.sorted()
+        print("PERF_METRICS taps=\(tapsMs.count) tap_ms_median=\(Int(sorted[sorted.count / 2])) tap_ms_max=\(Int(sorted.last ?? 0)) engine=\(value("qa.engine"))")
+        XCTAssertEqual(app.state, .runningForeground)
+        // a colour edit turns the camera into a drawn body (the view under the live picture is rebuilt)
+        tap("customize.tab.body")
+        tapIfPresent("customize.swatch.2")
+        sleep(1)
+        tapPoint("customize.done")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 5))
+        sleep(2)
+        if el("qa.engine").exists {
+            XCTAssertEqual(engineState()["onscreen"], "1", "the live picture has no Metal view on screen (black viewfinder)")
+            assertLive("after Customize")
+            print("PERF_METRICS after_done engine=\(value("qa.engine"))")
+        }
+        shot("61_after_customize_switches")
+    }
+
 }
