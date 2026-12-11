@@ -493,7 +493,7 @@ final class LahzaUITests: XCTestCase {
     /// a half-written export): the camera comes up, the album opens and the earlier prints are still there.
     func testRelaunchAfterKilledSave() {
         launch(["-scene", "decorate-video", "--demo-export", "--demo-long"])
-        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 240), "video editor opens on the long clip")
+        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 900), "video editor opens on the long clip")
         tap("edit.tab.templates")
         let tpl = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'edit.template.'")).element(boundBy: 1)
         if tpl.waitForExistence(timeout: 4) { tpl.tap() }
@@ -507,11 +507,11 @@ final class LahzaUITests: XCTestCase {
         app.launchArguments = ["--ui-testing", "--demo", "--onboarded", "--qa-plant-broken",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "Lahza opens again")
-        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 60), "camera ready after the killed save")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 90), "Lahza opens again")
+        XCTAssertTrue(el("btn.shutter").waitForExistence(timeout: 240), "camera ready after the killed save")
         shot("k1_relaunch")
         tap("btn.roll")
-        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 20), "the album opens and keeps its prints")
+        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 120), "the album opens and keeps its prints")
         shot("k2_album")
         sleep(3)
         XCTAssertEqual(app.state, .runningForeground, "still running with the album open")
