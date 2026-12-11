@@ -80,8 +80,20 @@ final class VideoEditPlayer: ObservableObject {
     @Published var muted = true { didSet { player.isMuted = muted } }
     private var endObserver: NSObjectProtocol?
     private var loadedURL: URL?
+    /// The clip being edited and its geometry (the preview may be playing a boomerang proxy instead).
+    private(set) var sourceURL: URL?
+    @Published private(set) var sourceGeom: VideoGeom?
+    @Published private(set) var preparing = false
+    private var boomURL: URL?
+    private var boomExporter: VideoEditExporter?
 
     func load(_ url: URL) {
+        guard sourceURL == nil else { return }
+        sourceURL = url
+        play(url)
+    }
+
+    private func play(_ url: URL) {
         guard loadedURL != url else { return }
         loadedURL = url
         let box = self.box
@@ -110,9 +122,9 @@ final class VideoEditPlayer: ObservableObject {
             let item = AVPlayerItem(asset: asset)
             item.videoComposition = comp
             await MainActor.run {
-                guard let self else { return }
+                guard let self, self.loadedURL == url else { return }
                 self.geom = g
-                self.duration = dur
+                if url == self.sourceURL { self.sourceGeom = g; self.duration = dur }
                 self.player.isMuted = self.muted
                 self.player.actionAtItemEnd = .none
                 self.player.replaceCurrentItem(with: item)
@@ -134,32 +146,50 @@ final class VideoEditPlayer: ObservableObject {
         if r.speedMode != speed { speed = r.speedMode; applySpeed() }
     }
 
-    // build 42: the preview plays at the chosen speed (a boomerang bounces between 0 and its span)
+    // build 42: the preview plays at the chosen speed. A boomerang plays a small forward-and-back proxy of the
+    // clip's first stretch, made once in the background (players do not bounce smoothly in reverse).
     private var speed: VideoSpeed = .normal
-    private var bounceObserver: Any?
 
     private func applySpeed() {
+        guard let src = sourceURL else { return }
+        if speed == .boomerang {
+            if let b = boomURL {
+                if loadedURL != b { play(b); return }
+            } else {
+                makeBoomerang(src)
+            }
+        } else if loadedURL != src {
+            play(src)
+            return
+        }
         guard ready else { return }
         player.isMuted = muted || speed != .normal
-        if let o = bounceObserver { player.removeTimeObserver(o); bounceObserver = nil }
         switch speed {
-        case .normal: player.rate = 1
+        case .normal, .boomerang: player.rate = 1
         case .slow: player.rate = 0.5
         case .fast: player.rate = (player.currentItem?.canPlayFastForward ?? false) ? 4 : 2
-        case .boomerang:
-            let span = min(VideoSpeed.boomerangSpan, max(0.3, duration))
-            player.seek(to: .zero)
-            player.rate = 1
-            let canReverse = player.currentItem?.canPlayReverse ?? false
-            bounceObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
-                guard let self else { return }
-                let s = t.seconds
-                if self.player.rate > 0, s >= span {
-                    if canReverse { self.player.rate = -1 } else { self.player.seek(to: .zero) }
-                } else if self.player.rate < 0, s <= 0.04 {
-                    self.player.rate = 1
-                }
-            }
+        }
+    }
+
+    private func makeBoomerang(_ src: URL) {
+        guard boomExporter == nil, let g = sourceGeom else { return }
+        preparing = true
+        var r = EditRecipe()
+        r.frame = nil
+        r.speed = VideoSpeed.boomerang.rawValue
+        let long = max(g.size.width, g.size.height)
+        let k = min(1, 720 / max(1, long))
+        let out = CGSize(width: (g.size.width * k / 2).rounded() * 2, height: (g.size.height * k / 2).rounded() * 2)
+        let layers = VideoEditExporter.Layers(background: nil, overlay: nil, out: out, window: CGRect(origin: .zero, size: out))
+        let ex = VideoEditExporter()
+        boomExporter = ex
+        ex.run(VideoEditExporter.Job(source: src, recipe: r, withFrame: false), layers: layers, geom: g, progress: { _ in }) { [weak self] url in
+            guard let self else { return }
+            self.boomExporter = nil
+            self.preparing = false
+            guard let url else { return }
+            self.boomURL = url
+            if self.speed == .boomerang { self.applySpeed() }
         }
     }
 
@@ -167,7 +197,8 @@ final class VideoEditPlayer: ObservableObject {
     func resume() { if ready { player.play(); applySpeed() } }
 
     func stop() {
-        if let o = bounceObserver { player.removeTimeObserver(o); bounceObserver = nil }
+        boomExporter?.cancel()
+        if let b = boomURL { try? FileManager.default.removeItem(at: b); boomURL = nil }
         player.pause()
         player.replaceCurrentItem(with: nil)
         if let o = endObserver { NotificationCenter.default.removeObserver(o) }

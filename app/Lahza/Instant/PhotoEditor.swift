@@ -860,7 +860,7 @@ struct DecorateView: View {
                 Text(verbatim: title).font(Clay.font(11, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(on ? Clay.onAccent : Clay.ink)
-            .frame(minWidth: 66).frame(height: 46).padding(.horizontal, 4)
+            .frame(minWidth: 62).frame(height: 48).padding(.horizontal, 4)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Clay.accent : Clay.creamDeep))
         }
         .buttonStyle(.plain)
@@ -868,51 +868,52 @@ struct DecorateView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var effectsPane: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: "Speed").font(Clay.font(12, .heavy)).foregroundStyle(Clay.ink).padding(.leading, 18)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(VideoSpeed.allCases) { sp in
-                            effectChip(sp.title, sp.icon, on: recipe.speedMode == sp, id: "fx.speed.\(sp.rawValue)") {
-                                change { $0.speed = sp == .normal ? nil : sp.rawValue }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
-                Text(verbatim: "Moving stickers").font(Clay.font(12, .heavy)).foregroundStyle(Clay.ink).padding(.leading, 18)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        effectChip("None", "circle.slash", on: recipe.motion == nil, id: "fx.motion.none") { change { $0.motion = nil } }
-                        ForEach(MotionKind.allCases) { m in
-                            effectChip(m.title, m.icon, on: recipe.motionKind == m, id: "fx.motion.\(m.rawValue)") {
-                                change { $0.motion = m.rawValue }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
-                HStack(spacing: 8) {
-                    effectChip("Developing", "sparkles.rectangle.stack", on: recipe.develop == true, id: "fx.develop") {
-                        change { $0.develop = $0.develop == true ? nil : true }
-                    }
-                    effectChip("8mm", "film", on: recipe.isEightMM, id: "fx.8mm") {
-                        change { r in
-                            if r.isEightMM { r.filter = "original"; r.projector = nil } else { r.filter = "8mm"; r.intensity = 1 }
-                        }
-                    }
-                    if recipe.isEightMM {
-                        effectChip("Projector", "speaker.wave.2.fill", on: recipe.projector == true, id: "fx.projector") {
-                            change { $0.projector = $0.projector == true ? nil : true }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
+    private func effectRow<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Text(verbatim: title).font(Clay.font(11, .heavy)).foregroundStyle(Clay.ink.opacity(0.75))
+                    .lineLimit(2).multilineTextAlignment(.leading).frame(width: 54, alignment: .leading)
+                content()
             }
-            .padding(.vertical, 2)
+            .padding(.horizontal, 16)
         }
+    }
+
+    private var effectsPane: some View {
+        VStack(spacing: 8) {
+            effectRow("Speed") {
+                ForEach(VideoSpeed.allCases) { sp in
+                    effectChip(sp.title, sp.icon, on: recipe.speedMode == sp, id: "fx.speed.\(sp.rawValue)") {
+                        change { $0.speed = sp == .normal ? nil : sp.rawValue }
+                    }
+                }
+                if video.preparing { ProgressView().tint(Clay.ink).accessibilityIdentifier("fx.preparing") }
+            }
+            effectRow("Moving") {
+                effectChip("None", "circle.slash", on: recipe.motion == nil, id: "fx.motion.none") { change { $0.motion = nil } }
+                ForEach(MotionKind.allCases) { m in
+                    effectChip(m.title, m.icon, on: recipe.motionKind == m, id: "fx.motion.\(m.rawValue)") {
+                        change { $0.motion = m.rawValue }
+                    }
+                }
+            }
+            effectRow("Look") {
+                effectChip("Developing", "sparkles.rectangle.stack", on: recipe.develop == true, id: "fx.develop") {
+                    change { $0.develop = $0.develop == true ? nil : true }
+                }
+                effectChip("8mm", "film", on: recipe.isEightMM, id: "fx.8mm") {
+                    change { r in
+                        if r.isEightMM { r.filter = "original"; r.projector = nil } else { r.filter = "8mm"; r.intensity = 1 }
+                    }
+                }
+                if recipe.isEightMM {
+                    effectChip("Projector", "speaker.wave.2.fill", on: recipe.projector == true, id: "fx.projector") {
+                        change { $0.projector = $0.projector == true ? nil : true }
+                    }
+                }
+            }
+        }
+        .padding(.top, 4)
     }
 
     /// The projector's clatter in the preview, while the 8mm look and its sound are on.
@@ -1349,7 +1350,7 @@ struct DecorateView: View {
     /// Exports the edited clip (off the main thread, with progress) and puts it in the album and Photos; the original
     /// clip and the recipe stay beside it so the edit can change again later.
     @MainActor private func saveVideo() {
-        guard let src = videoURL, let geom = video.geom, !saving else { return }
+        guard let src = videoURL, let geom = video.sourceGeom, !saving else { return }
         saving = true
         selected = nil
         // back to exactly the original: the original clip goes back and the edit is forgotten
