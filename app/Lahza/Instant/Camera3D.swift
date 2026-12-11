@@ -510,7 +510,10 @@ enum Studio3D {
     }
 
     static let demoImage: UIImage = {
-        if let url = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg"), let i = UIImage(contentsOfFile: url.path) { return i }
+        if let url = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg"), let i = UIImage(contentsOfFile: url.path) {
+            // decoded once up front (every showcase camera draws it)
+            return i.preparingForDisplay() ?? i
+        }
         return UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { c in
             UIColor(red: 0.5, green: 0.7, blue: 0.9, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }

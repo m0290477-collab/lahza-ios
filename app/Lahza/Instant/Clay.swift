@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -238,18 +239,71 @@ struct PopLines: View {
     }
 }
 
-/// Bundled art loaded at @3x and cached (look swatches).
+/// Bundled art loaded at @3x and cached (look swatches, real-body renders).
+/// Owner (2026-12-11): switching cameras in the chooser lagged, skipped a camera, and once went blank. The real-body
+/// renders (1500 px per body width since the HQ re-render) were decoded lazily on the main thread at first draw,
+/// at full size, and kept forever in a plain dictionary. Now every image is decoded off the main thread when it can
+/// be (RealSkin.prepare), downsampled with ImageIO to what the screen can show, decoded up front, and kept in an
+/// NSCache that gives memory back under pressure.
 enum Art {
-    private static var cache: [String: UIImage] = [:]
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        let mem = Int(min(Double(ProcessInfo.processInfo.physicalMemory) / 16, 320 * 1_048_576))
+        c.totalCostLimit = max(96 * 1_048_576, mem)
+        return c
+    }()
+
+    /// Real-body renders are 1500 px per body width; the body is never wider than the screen (portrait UI), so they
+    /// are decoded at the screen's own pixel width (+10 % for the bump / zoom), never upscaled.
+    static let rbFactor: CGFloat = {
+        let px = min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height)
+        return min(1, max(0.35, px * 1.1 / 1500))
+    }()
 
     static func image(_ name: String) -> UIImage? {
-        if let i = cache[name] { return i }
-        let parts = name.split(separator: ".")
-        guard parts.count == 2, let url = Bundle.main.url(forResource: String(parts[0]), withExtension: String(parts[1])),
-              let raw = UIImage(contentsOfFile: url.path), let cg = raw.cgImage else { return nil }
-        let img = UIImage(cgImage: cg, scale: 3, orientation: .up)
-        cache[name] = img
+        if let i = cache.object(forKey: name as NSString) { return i }
+        guard let img = decode(name) else { return nil }
+        store(img, name)
         return img
+    }
+
+    /// Already decoded and cached (no work).
+    static func cached(_ name: String) -> UIImage? { cache.object(forKey: name as NSString) }
+
+    static func store(_ img: UIImage, _ name: String) {
+        cache.setObject(img, forKey: name as NSString, cost: cost(img))
+    }
+
+    static func cost(_ img: UIImage) -> Int {
+        guard let cg = img.cgImage else { return 1 }
+        return max(1, cg.bytesPerRow * cg.height)
+    }
+
+    static func url(_ name: String) -> URL? {
+        let parts = name.split(separator: ".")
+        guard parts.count == 2 else { return nil }
+        return Bundle.main.url(forResource: String(parts[0]), withExtension: String(parts[1]))
+    }
+
+    /// Decode now (any thread): ImageIO thumbnail at the needed size, decoded immediately, no cache.
+    static func decode(_ name: String) -> UIImage? {
+        guard let url = url(name),
+              let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue, w > 0, h > 0 else { return nil }
+        let f: CGFloat = name.hasPrefix("rb_") ? rbFactor : 1
+        let maxPx = max(1, Int((CGFloat(max(w, h)) * f).rounded()))
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPx,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        // same size in points as before: scale 3 at the render's full size
+        let actual = CGFloat(cg.width) / CGFloat(w)
+        return UIImage(cgImage: cg, scale: 3 * actual, orientation: .up)
     }
 
     static func view(_ name: String) -> Image {

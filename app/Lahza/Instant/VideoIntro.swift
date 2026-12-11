@@ -65,6 +65,9 @@ final class VideoIntroDirector: ObservableObject {
     @Published var videoShown = false
     @Published var fade: Double = 1
     @Published var themeID: String
+    /// Build 37: the camera the big preview shows. It follows themeID as soon as that body is decoded (off the main
+    /// thread), so the previous body stays on screen until the next one can be drawn at once (never blank).
+    @Published var shownID: String
     @Published var bump: CGFloat = 1
     /// Build 27: the end card is on screen (the live sample print covers the baked one).
     @Published var endCard = false
@@ -93,6 +96,7 @@ final class VideoIntroDirector: ObservableObject {
         chosen = t
         store = ThemeStore(local: t)
         themeID = t.id
+        shownID = t.id
     }
 
     /// Bundled variants (intro_<mood>.mp4).
@@ -251,7 +255,16 @@ final class VideoIntroDirector: ObservableObject {
     private func setChoice(_ t: CameraTheme, sound: Bool) {
         chosen = t
         themeID = t.id
-        store.preview(t)
+        if !sound || RealSkin.isReady(t) {
+            show(t)
+        } else {
+            // keep the current body until this one is decoded, then cross-fade (only if it is still the pick)
+            RealSkin.prepare(t, urgent: true) { [weak self] in
+                guard let self, self.themeID == t.id else { return }
+                self.show(t)
+            }
+        }
+        RealSkin.prefetch(around: t.id)
         if sound {
             Feedback.shared.play(.theme)
             withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { bump = 1.03 }
@@ -259,6 +272,12 @@ final class VideoIntroDirector: ObservableObject {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { self?.bump = 1 }
             }
         }
+    }
+
+    private func show(_ t: CameraTheme) {
+        guard shownID != t.id || store.theme != t else { return }
+        store.preview(t)
+        withAnimation(.easeInOut(duration: 0.22)) { shownID = t.id }
     }
 
     func confirm() {
@@ -332,7 +351,10 @@ struct CameraPicker: View {
     @ObservedObject var director: VideoIntroDirector
     @EnvironmentObject var model: AppModel
     @State private var centred: String?
-    @State private var tapScrollUntil: Date = .distantPast
+    /// Build 37 (owner: "it jumps two at a time"): the strip's scroll position only changes the pick while the
+    /// person drags it, and one drag moves exactly one camera; scrolls we start ourselves never pick anything.
+    @State private var userScrolling = false
+    @State private var dragFrom: String?
 
     var body: some View {
         GeometryReader { g in
@@ -349,7 +371,7 @@ struct CameraPicker: View {
                 RadialGradient(colors: [theme.color(.body).opacity(0.45), .clear], center: .center, startRadius: 0, endRadius: full.width * 0.7)
                     .frame(width: full.width, height: previewH)
                     .offset(y: top + 60)
-                    .animation(.easeInOut(duration: 0.25), value: director.themeID)
+                    .animation(.easeInOut(duration: 0.25), value: director.shownID)
                 VStack(spacing: 0) {
                     Text(verbatim: L("intro.choose"))
                         .font(Clay.font(28, .heavy)).foregroundStyle(.white)
@@ -364,7 +386,7 @@ struct CameraPicker: View {
                             .environmentObject(model.roll)
                             .environmentObject(model.settings)
                             .scaleEffect(s * director.bump)
-                            .id(director.themeID)
+                            .id(director.shownID)
                             .transition(.opacity.animation(.easeInOut(duration: 0.22)))
                             .frame(width: full.width * s, height: full.height * s)
                             .allowsHitTesting(false)
@@ -437,12 +459,38 @@ struct CameraPicker: View {
             .accessibilityIdentifier("intro.index")
             .accessibilityValue("\(idx)")
         }
-        .onChange(of: centred) { _, id in
-            guard let id else { return }
-            if Date() > tapScrollUntil { director.choose(id) }
+        .onScrollPhaseChange { _, phase in
+            switch phase {
+            case .tracking, .interacting, .decelerating:
+                if !userScrolling { userScrolling = true; dragFrom = director.themeID }
+            case .idle:
+                guard userScrolling else { return }
+                userScrolling = false
+                dragFrom = nil
+                // the strip settles on the pick (a fast fling can land past it)
+                if centred != director.themeID { recentre() }
+            default:
+                break
+            }
         }
-        .onChange(of: director.themeID) { _, id in if centred != id { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { centred = id } } }
-        .onAppear { centred = director.themeID }
+        .onChange(of: centred) { _, id in
+            guard let id, userScrolling, let from = dragFrom else { return }
+            let list = CameraTheme.presets
+            guard let a = list.firstIndex(where: { $0.id == from }), let b = list.firstIndex(where: { $0.id == id }) else { return }
+            // one camera per swipe, towards where the strip went (or back to where the drag started)
+            let n = b == a ? a : a + (b > a ? 1 : -1)
+            if list[n].id != director.themeID { director.choose(list[n].id) }
+        }
+        .onChange(of: director.themeID) { _, id in if centred != id, !userScrolling { recentre() } }
+        .onAppear {
+            centred = director.themeID
+            RealSkin.prefetch(around: director.themeID)
+            RealSkin.prefetchThumbs()
+        }
+    }
+
+    private func recentre() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { centred = director.themeID }
     }
 
     private func chevron(_ name: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -479,10 +527,10 @@ struct CameraPicker: View {
         .accessibilityIdentifier("intro.confirm")
     }
 
+    /// A tap on a card or an arrow: exactly that camera (one step for an arrow), the strip follows.
     private func pick(_ id: String) {
-        tapScrollUntil = Date().addingTimeInterval(0.6)
         director.choose(id)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { centred = id }
+        if centred != director.themeID, !userScrolling { recentre() }
     }
 }
 

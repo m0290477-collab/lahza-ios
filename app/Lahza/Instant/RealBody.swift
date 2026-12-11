@@ -11,13 +11,20 @@ import UIKit
 enum RealSkin {
     /// Build 23+: every unedited preset whose renders ship in the app uses the real body (part-by-part edits in
     /// Customize fall back to the drawn body). Sunny / Night since build 22, then the classics, moods, occasions.
+    private static let lock = NSLock()
     private static var onCache: [String: Bool] = [:]
     static func on(_ t: CameraTheme) -> Bool {
         guard !LaunchArgs.has("--drawnBody"),
               let p = CameraTheme.presets.first(where: { $0.id == t.id }), p.colors == t.colors, p.shape == t.shape else { return false }
-        if let c = onCache[t.id] { return c }
-        let ok = image(t, "plate") != nil
-        onCache[t.id] = ok
+        return ships(t.id)
+    }
+
+    /// The renders for this camera are in the bundle (a file check, no decoding).
+    static func ships(_ id: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if let c = onCache[id] { return c }
+        let ok = Art.url("rb_\(id)_plate.webp") != nil
+        onCache[id] = ok
         return ok
     }
 
@@ -43,6 +50,15 @@ enum RealSkin {
     static let plateTop: CGFloat = -0.02
     static let plateBottom: CGFloat = 1.97
 
+    /// The plate bands RealPlate draws, and the 2-px filler rows over each stretch gap.
+    static let bandSpans: [(CGFloat, CGFloat)] = [(plateTop, 0.10), (0.10, 1.25), (1.25, 1.66), (1.66, plateBottom)]
+    static let gapRows: [CGFloat] = [0.10, 1.25, 1.66]
+    static var slices: [(CGFloat, CGFloat)] { bandSpans + gapRows.map { ($0 - 0.004, $0) } }
+
+    /// Every rendered part a real body draws (the plate is drawn only as bands).
+    static let parts = ["bezel", "shadow", "top", "strap", "dial", "shutter_up", "shutter_down", "album", "flash",
+                        "fliptrack", "flipknob", "thumb"]
+
     /// A mockup y (body widths) on screen, consistent with how the plate bands are placed.
     static func y(_ k: CGFloat, _ lay: BodyLayout) -> CGFloat {
         let W = lay.body.width, e = lay.stretch
@@ -52,19 +68,116 @@ enum RealSkin {
         return lay.body.minY + k * W + e
     }
 
-    private static var sliceCache: [String: UIImage] = [:]
+    private static func sliceKey(_ id: String, _ k0: CGFloat, _ k1: CGFloat) -> String { "slice_\(id)_\(k0)_\(k1)" }
+
     /// A horizontal band of the plate image between two mockup ys.
     static func band(_ t: CameraTheme, _ k0: CGFloat, _ k1: CGFloat) -> UIImage? {
-        let key = "\(t.id)_\(k0)_\(k1)"
-        if let i = sliceCache[key] { return i }
-        guard let img = image(t, "plate"), let cg = img.cgImage else { return nil }
+        let key = sliceKey(t.id, k0, k1)
+        if let i = Art.cached(key) { return i }
+        // not prepared yet (first screen of a launch): cut it now from the plate
+        guard let img = image(t, "plate"), let out = cut(img, k0, k1) else { return nil }
+        Art.store(out, key)
+        return out
+    }
+
+    private static func cut(_ img: UIImage, _ k0: CGFloat, _ k1: CGFloat) -> UIImage? {
+        guard let cg = img.cgImage else { return nil }
         let ppw = CGFloat(cg.height) / (plateBottom - plateTop)
         let y0 = max(0, ((k0 - plateTop) * ppw).rounded(.down))
         let y1 = min(CGFloat(cg.height), ((k1 - plateTop) * ppw).rounded(.up))
         guard y1 > y0, let c = cg.cropping(to: CGRect(x: 0, y: y0, width: CGFloat(cg.width), height: y1 - y0)) else { return nil }
-        let out = UIImage(cgImage: c, scale: 3, orientation: .up)
-        sliceCache[key] = out
-        return out
+        let out = UIImage(cgImage: c, scale: img.scale, orientation: .up)
+        // its own display-ready bitmap, so drawing a band never touches the plate again
+        return out.preparingForDisplay() ?? out
+    }
+
+    // MARK: build 37: decode ahead, off the main thread
+
+    private static let queue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "lahza.realbody.prepare"
+        q.maxConcurrentOperationCount = 2
+        q.qualityOfService = .userInitiated
+        return q
+    }()
+    /// Main thread only.
+    private static var pending: [String: (op: Operation, done: [() -> Void])] = [:]
+
+    /// Everything this camera's real body draws is decoded and cached (main thread).
+    static func isReady(_ t: CameraTheme) -> Bool {
+        guard on(t) else { return true }
+        let id = t.id
+        for s in slices where Art.cached(sliceKey(id, s.0, s.1)) == nil { return false }
+        for p in parts {
+            let n = "rb_\(id)_\(p).webp"
+            if Art.cached(n) == nil, Art.url(n) != nil { return false }
+        }
+        return true
+    }
+
+    /// Decode a camera's body in the background; `done` runs on the main thread once it can be drawn at once.
+    static func prepare(_ t: CameraTheme, urgent: Bool = false, done: (() -> Void)? = nil) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        if isReady(t) { done?(); return }
+        let id = t.id
+        if var p = pending[id] {
+            if let done { p.done.append(done) }
+            if urgent { p.op.queuePriority = .veryHigh }
+            pending[id] = p
+            return
+        }
+        let op = BlockOperation()
+        op.addExecutionBlock { [weak op] in
+            if op?.isCancelled == true { return }
+            if let plate = Art.decode("rb_\(id)_plate.webp") {
+                for s in slices {
+                    let key = sliceKey(id, s.0, s.1)
+                    if Art.cached(key) == nil, let b = cut(plate, s.0, s.1) { Art.store(b, key) }
+                }
+            }
+            for p in parts {
+                if op?.isCancelled == true { return }
+                let n = "rb_\(id)_\(p).webp"
+                if Art.cached(n) == nil, let i = Art.decode(n) { Art.store(i, n) }
+            }
+        }
+        op.completionBlock = {
+            DispatchQueue.main.async {
+                let cbs = pending[id]?.done ?? []
+                pending[id] = nil
+                cbs.forEach { $0() }
+            }
+        }
+        op.queuePriority = urgent ? .veryHigh : .normal
+        pending[id] = (op, done.map { [$0] } ?? [])
+        queue.addOperation(op)
+    }
+
+    /// The selected camera first, then its neighbours (±2), so the next swipe or tap shows at once.
+    /// Queued work for cameras far from the selection is dropped.
+    static func prefetch(around id: String) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        let list = CameraTheme.presets
+        guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+        let order = [0, 1, -1, 2, -2].map { i + $0 }.filter { list.indices.contains($0) }
+        let keep = Set(order.map { list[$0].id })
+        for (k, p) in pending where !keep.contains(k) && p.done.isEmpty && !p.op.isExecuting {
+            p.op.cancel()
+        }
+        for (n, j) in order.enumerated() {
+            prepare(list[j], urgent: n == 0)
+        }
+    }
+
+    /// The small rendered cameras on the picker cards, decoded in the background.
+    static func prefetchThumbs() {
+        let ids = CameraTheme.presets.map(\.id)
+        DispatchQueue.global(qos: .utility).async {
+            for id in ids {
+                let n = "rb_\(id)_thumb.webp"
+                if Art.cached(n) == nil, let i = Art.decode(n) { Art.store(i, n) }
+            }
+        }
     }
 }
 
@@ -103,7 +216,8 @@ struct RealPlate: View {
         let W = lay.body.width, e = lay.stretch
         let x0 = lay.body.minX - 0.02 * W, pw = 1.04 * W
         // bands: [k0, k1] drawn at RealSkin.y, then a 2-px filler row stretched over each stretch gap
-        let bands: [(CGFloat, CGFloat, CGFloat)] = [(RealSkin.plateTop, 0.10, 0), (0.10, 1.25, 0.35 * e), (1.25, 1.66, 0.60 * e), (1.66, RealSkin.plateBottom, e)]
+        let bands: [(CGFloat, CGFloat, CGFloat)] = [(RealSkin.bandSpans[0].0, RealSkin.bandSpans[0].1, 0), (RealSkin.bandSpans[1].0, RealSkin.bandSpans[1].1, 0.35 * e),
+                                                     (RealSkin.bandSpans[2].0, RealSkin.bandSpans[2].1, 0.60 * e), (RealSkin.bandSpans[3].0, RealSkin.bandSpans[3].1, e)]
         let gaps: [(CGFloat, CGFloat)] = [(0.10, 0.35 * e), (1.25, 0.25 * e), (1.66, 0.40 * e)]
         ZStack(alignment: .topLeading) {
             if let sh = RealSkin.image(t, "shadow") {
