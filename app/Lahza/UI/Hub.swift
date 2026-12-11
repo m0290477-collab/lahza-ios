@@ -879,9 +879,17 @@ struct CustomizeView: View {
         .accessibilityIdentifier("customize.view")
         .onAppear {
             working = store.theme
+            // build 27 (owner): the preview always shows the camera with the PRO drawer closed, so every part
+            // (shutter, dial, buttons, lens ring) can be seen while colouring; the drawer comes back on exit
+            drawerWasOpen = model.drawerOpen
+            if model.drawerOpen { var tr = Transaction(); tr.disablesAnimations = true; withTransaction(tr) { model.drawerOpen = false } }
             renderShare()
         }
+        .onDisappear {
+            if drawerWasOpen { model.drawerOpen = true }
+        }
     }
+    @State private var drawerWasOpen = false
 
     @Environment(\.dismiss) private var dismiss
     private func dismissSelf() { dismiss() }

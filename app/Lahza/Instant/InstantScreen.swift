@@ -986,17 +986,10 @@ struct DialFace: View {
                 .padding(d * 0.075)
             Circle().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.8), Color.black.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2 * u)
                 .padding(d * 0.075)
-            // build 27 (owner: the icon ring looked jumbled): a clean knob. Fine concentric turning rings on the
-            // face, one engraved index line that turns with the knob, a plain domed centre cap. The look's name
-            // stays in the label under the dial.
-            ForEach([0.30, 0.40], id: \.self) { r in
-                Circle().stroke(base.tone(-0.18).color.opacity(0.28), lineWidth: 0.6)
-                    .frame(width: d * r * 2 - d * 0.15, height: d * r * 2 - d * 0.15)
-            }
-            Capsule().fill(Color(red: 0.31, green: 0.24, blue: 0.22).opacity(0.72))
-                .frame(width: max(1.6, 2.2 * u), height: d * 0.16)
-                .overlay(Capsule().fill(Color.white.opacity(0.45)).frame(width: 0.8).offset(x: 1.1 * u))
-                .offset(y: -d * 0.27)
+            // build 27 (owner: the icons must be ordered so you know what you pick): one icon per look, evenly
+            // spaced with a tick each; the look under the pointer is large and full strength, neighbours fade
+            DialIconRing(rotor: rotor, count: count, d: d, marks: marks, ink: Color(red: 0.31, green: 0.24, blue: 0.22), radius: 0.27, tickRadius: 0.385)
+                .rotationEffect(.degrees(-rotor.position * step))
             Circle().fill(RadialGradient(colors: [base.tone(0.4).color, base.tone(-0.06).color],
                                          center: UnitPoint(x: 0.38, y: 0.32), startRadius: 0, endRadius: d * 0.1))
                 .frame(width: d * 0.2, height: d * 0.2)

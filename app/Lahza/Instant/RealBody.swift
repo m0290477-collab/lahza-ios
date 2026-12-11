@@ -290,19 +290,56 @@ struct RealDialMarks: View {
     let marks: [String]
     let ink: Color
     var body: some View {
+        DialIconRing(rotor: rotor, count: count, d: d, marks: marks, ink: ink, radius: 0.29, tickRadius: 0.405)
+    }
+}
+
+/// Build 27 (owner: the icon ring read as scribble): one icon per look, evenly spaced (one detent each), a tick
+/// mark under each. Only the look under the pointer and its two neighbours each side are shown, sized up; the
+/// selected one is full strength and larger, the others fade with distance, so nothing ever overlaps.
+struct DialIconRing: View {
+    @ObservedObject var rotor: DetentRotor
+    let count: Int
+    let d: CGFloat
+    let marks: [String]
+    let ink: Color
+    var radius: CGFloat = 0.28
+    var tickRadius: CGFloat = 0.40
+    var body: some View {
         let n = max(1, count)
         let step = 360.0 / Double(max(n, 8))
+        let slots = max(n, 8)
         ZStack {
-            // build 27 (owner: the icon ring looked jumbled): one engraved index line that turns with the wheel,
-            // nothing else on the machined face (the look's name is in the label under the dial)
-            Capsule().fill(ink.opacity(0.75))
-                .frame(width: max(1.4, d * 0.018), height: d * 0.13)
-                .shadow(color: Color.white.opacity(0.35), radius: 0, y: 0.6)
-                .offset(y: -d * 0.28)
+            ForEach(0..<n, id: \.self) { k in
+                let dist = Self.distance(Double(k), rotor.position, slots)
+                // tick for every look
+                Capsule().fill(ink.opacity(dist < 0.5 ? 0.85 : 0.35))
+                    .frame(width: max(1, d * (dist < 0.5 ? 0.016 : 0.010)), height: d * (dist < 0.5 ? 0.06 : 0.035))
+                    .offset(y: -d * tickRadius)
+                    .rotationEffect(.degrees(-Double(k) * step))
+                if dist < 2.5 {
+                    Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
+                        .font(.system(size: d * (dist < 0.5 ? 0.125 : 0.095), weight: .semibold))
+                        .foregroundStyle(ink.opacity(dist < 0.5 ? 0.95 : (dist < 1.5 ? 0.45 : 0.22)))
+                        .shadow(color: Color.white.opacity(0.3), radius: 0, y: 0.6)
+                        .frame(width: d * 0.15, height: d * 0.15)
+                        .offset(y: -d * radius)
+                        .rotationEffect(.degrees(-Double(k) * step))
+                }
+            }
         }
         .frame(width: d, height: d)
         .rotationEffect(.degrees(rotor.position * step))
+        .animation(.easeOut(duration: 0.15), value: Int(rotor.position.rounded()))
         .allowsHitTesting(false)
+    }
+
+    /// Detents between look k and the dial position, around the ring.
+    static func distance(_ k: Double, _ pos: Double, _ slots: Int) -> Double {
+        let s = Double(slots)
+        var x = (k - pos).truncatingRemainder(dividingBy: s)
+        if x < 0 { x += s }
+        return min(x, s - x)
     }
 }
 
