@@ -40,6 +40,16 @@ SHUT, DIAL, ALBUM, FLIP, KN, FLASH, LUG, SLOT, CR, LIFT, T = (G[k] for k in
     ("SHUT", "DIAL", "ALBUM", "FLIP", "KN", "FLASH", "LUG", "SLOT", "CR", "LIFT", "T"))
 srgb = G["srgb"]
 
+# film-only body tweaks: under the film's brighter key light some velvet faces wash out (Christmas read salmon, not the
+# app's deep red 0xB3232F), so deepen the base colour and cut the sheen/specular haze for those cameras only
+FILM_FACE = {"christmas": ((0.36, 0.004, 0.009), 0.0, 0.2)}
+if THEME in FILM_FACE:
+    _col, _sheen, _spec = FILM_FACE[THEME]
+    for _m in bpy.data.materials:
+        if _m.name.split(".")[0] == "face" and _m.use_nodes and "Principled BSDF" in _m.node_tree.nodes:
+            _b = _m.node_tree.nodes["Principled BSDF"]; _b.inputs["Base Color"].default_value = (*_col, 1)
+            G["setin"](_b, ("Sheen Weight", "Sheen"), _sheen); G["setin"](_b, ("Specular IOR Level", "Specular"), _spec)
+
 def objs(cname):
     return list(COLL[cname].objects) if cname in COLL else []
 
