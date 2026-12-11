@@ -295,7 +295,7 @@ struct RealDialMarks: View {
 }
 
 /// Build 27 (owner: the icon ring read as scribble): one icon per look, evenly spaced (one detent each), a tick
-/// mark under each. Only the look under the pointer and its two neighbours each side are shown, sized up; the
+/// mark under each. Only the look under the pointer and its neighbour each side are shown, sized up; the
 /// selected one is full strength and larger, the others fade with distance, so nothing ever overlaps.
 struct DialIconRing: View {
     @ObservedObject var rotor: DetentRotor
@@ -317,10 +317,10 @@ struct DialIconRing: View {
                     .frame(width: max(1, d * (dist < 0.5 ? 0.016 : 0.010)), height: d * (dist < 0.5 ? 0.06 : 0.035))
                     .offset(y: -d * tickRadius)
                     .rotationEffect(.degrees(-Double(k) * step))
-                if dist < 2.5 {
+                if dist < 1.5 {
                     Image(systemName: marks.indices.contains(k) ? marks[k] : "circle")
                         .font(.system(size: d * (dist < 0.5 ? 0.125 : 0.095), weight: .semibold))
-                        .foregroundStyle(ink.opacity(dist < 0.5 ? 0.95 : (dist < 1.5 ? 0.45 : 0.22)))
+                        .foregroundStyle(ink.opacity(dist < 0.5 ? 0.95 : (dist < 1.5 ? 0.5 : 0.22)))
                         .shadow(color: Color.white.opacity(0.3), radius: 0, y: 0.6)
                         .frame(width: d * 0.15, height: d * 0.15)
                         .offset(y: -d * radius)
