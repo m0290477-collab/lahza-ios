@@ -1,0 +1,30 @@
+{
+  "identifier" : "6A3C1F0E",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "3.99",
+      "familyShareable" : false,
+      "internalID" : "6846057193",
+      "localizations" : [
+        {
+          "description" : "Unlock every Lahza camera, yours to keep.",
+          "displayName" : "Lahza Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.irqus.lahza.pro",
+      "referenceName" : "Lahza Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

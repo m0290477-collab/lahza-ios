@@ -89,6 +89,7 @@ jobs:
         run: |
           curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
           XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          python3 tools/odr_films.py
           "$XG" generate --spec app/project.yml
           ls app
       - name: Compile check (no signing, no upload)

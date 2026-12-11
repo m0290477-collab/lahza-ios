@@ -77,6 +77,8 @@ struct RootView: View {
             return
         }
         model.feel.prepare()
+        // launch build: Lahza Pro product + entitlement, off the launch path
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Pro.shared.start() }
         // build 17: not while an intro plays at launch (introFinished starts it)
         if settings.onboarded && !LaunchArgs.has("--intro-demo") && !model.showIntro && !model.startedEarly { model.engine.start() }
         applyScene()

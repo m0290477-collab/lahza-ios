@@ -42,7 +42,20 @@ jobs:
           sudo xcode-select -s "$X"; xcodebuild -version
           curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
           XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
+          python3 tools/odr_films.py
           "$XG" generate --spec app/project.yml
+          # UI tests use the local StoreKit configuration too (XcodeGen only sets it on the Run action)
+          python3 - <<'PYX'
+          import glob, re
+          for p in glob.glob("app/Lahza.xcodeproj/xcshareddata/xcschemes/*.xcscheme"):
+              s = open(p).read()
+              m = re.search(r"<StoreKitConfigurationFileReference[^>]*>\s*</StoreKitConfigurationFileReference>|<StoreKitConfigurationFileReference[^>]*/>", s)
+              if m and "<TestAction" in s and s.find(m.group(0)) > s.find("<LaunchAction"):
+                  ta = s.find(">", s.find("<TestAction")) + 1
+                  if "StoreKitConfigurationFileReference" not in s[s.find("<TestAction"):s.find("</TestAction>")]:
+                      s = s[:ta] + "\n      " + m.group(0) + s[ta:]
+                      open(p, "w").write(s); print("storekit config added to TestAction in", p)
+          PYX
       - name: Build
         id: build
         run: |
@@ -103,7 +116,7 @@ jobs:
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" \
             -derivedDataPath build/dd -resultBundlePath out/tests.xcresult ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO $O test > /tmp/test.log 2>&1
           echo "exit $?" | tee out/test_exit.txt
-          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|ODR_|IAP_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
           cat out/test_summary.txt
           mkdir -p out/test_shots
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true

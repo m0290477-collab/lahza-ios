@@ -51,4 +51,16 @@ final class LaunchTests: XCTestCase {
         shutter.tap()
         XCTAssertTrue(el(app, "print.out").waitForExistence(timeout: 6), "first shot right after launch")
     }
+
+    /// Launch build: a film that is not in the app bundle (On-Demand Resources) still plays (Debug embeds the packs).
+    func testFilmOnDemand() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--demo", "--onboarded", "--intro-demo", "-intro-variant", "luxury",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let video = el(app, "intro.video")
+        XCTAssertTrue(video.waitForExistence(timeout: 20), "on-demand film plays")
+        XCTAssertEqual(video.value as? String, "luxury", "the requested camera's film, not a fallback")
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "odr_luxury"; a.lifetime = .keepAlways; add(a)
+    }
 }

@@ -21,7 +21,10 @@ struct IntroVideoView: View {
     var body: some View {
         ZStack {
             Color.black
-            if director.phase == .video {
+            if director.phase == .loading {
+                FilmLoadingView(director: director)
+                    .transition(.opacity)
+            } else if director.phase == .video {
                 IntroPlayerView(player: director.player)
                     .opacity(director.videoShown ? 1 : 0)
                     .accessibilityElement()
@@ -60,7 +63,7 @@ struct IntroVideoView: View {
 }
 
 final class VideoIntroDirector: ObservableObject {
-    enum Phase { case video, choose }
+    enum Phase { case loading, video, choose }
     @Published var phase: Phase = .video
     @Published var videoShown = false
     @Published var fade: Double = 1
@@ -104,7 +107,9 @@ final class VideoIntroDirector: ObservableObject {
         // build 30: every camera can have its own film (intro_<camera id>.mp4); the four launch moods first
         let ids = IntroVariant.allCases.map(\.rawValue) + CameraTheme.presets.map(\.id)
         var seen = Set<String>()
-        return ids.filter { seen.insert($0).inserted && Bundle.main.url(forResource: "intro_\($0)", withExtension: "mp4") != nil }
+        // launch build: films are On-Demand Resources, so "has a film" comes from the catalog, not the bundle
+        let films = Set(FilmStore.shared.catalog)
+        return ids.filter { seen.insert($0).inserted && films.contains($0) }
     }
 
     /// Build 17: the four intros take turns (Funny, Luxury, Rage, Love), never the same one twice in a row.
@@ -159,11 +164,38 @@ final class VideoIntroDirector: ObservableObject {
         // build 30: an assembly film ends on its own camera's print, so the live print is that camera's sample
         if Self.assembly.contains(variant) { sample = IntroSample.film(variant) }
         log.append(["t": 0, "variant": variant, "feel": Feedback.shared.status])
-        guard let url = Bundle.main.url(forResource: "intro_\(variant)", withExtension: "mp4") else {
-            // no video in this build: straight to the picker (or the camera on a returning launch)
-            phase = .choose
-            return
+        let films = FilmStore.shared
+        if let url = films.url(variant) {
+            play(url)
+        } else {
+            // launch build: this camera's film is not on the phone yet. Show the camera with a progress ring while
+            // it downloads; offline, play a film that is in the app instead (or go on to the chooser).
+            phase = .loading
+            let want = variant
+            films.fetch(want, urgent: true) { [weak self] ok in
+                guard let self, !self.finished, self.phase == .loading else { return }
+                if ok, let url = films.url(want) {
+                    withAnimation(.easeInOut(duration: 0.2)) { self.phase = .video }
+                    self.play(url)
+                } else if let fallback = films.bundled.sorted().first, let url = films.url(fallback) {
+                    self.variant = fallback
+                    if Self.assembly.contains(fallback) { self.sample = IntroSample.film(fallback) }
+                    withAnimation(.easeInOut(duration: 0.2)) { self.phase = .video }
+                    self.play(url)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.25)) { self.phase = .choose }
+                }
+            }
         }
+    }
+
+    /// Leave the download wait and go on to the chooser (the film keeps downloading for next time).
+    func skipLoading() {
+        guard phase == .loading else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { phase = .choose }
+    }
+
+    private func play(_ url: URL) {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 24
         player.automaticallyWaitsToMinimizeStalling = false
@@ -282,6 +314,11 @@ final class VideoIntroDirector: ObservableObject {
 
     func confirm() {
         guard phase == .choose, !confirmed else { return }
+        // launch build: a camera locked behind Lahza Pro opens the unlock sheet; after a purchase it is confirmed
+        if Pro.shared.isLocked(chosen.id) {
+            UnlockPresenter.shared.show(camera: chosen.id) { [weak self] ok in if ok { self?.confirm() } }
+            return
+        }
         confirmed = true
         finished = true
         Feedback.shared.play(.snap)
@@ -349,6 +386,7 @@ struct IntroPlayerView: UIViewRepresentable {
 /// dark glass in the viewfinder), the cards below with room at both ends, "This one" to confirm. No countdown.
 struct CameraPicker: View {
     @ObservedObject var director: VideoIntroDirector
+    @ObservedObject private var pro = Pro.shared
     @EnvironmentObject var model: AppModel
     @State private var centred: String?
     /// Build 37 (owner: "it jumps two at a time"): the strip's scroll position only changes the pick while the
@@ -515,8 +553,13 @@ struct CameraPicker: View {
     private var confirmButton: some View {
         Button { director.confirm() } label: {
             HStack(spacing: 10) {
-                Text(verbatim: L("intro.confirm")).font(Clay.font(18, .heavy))
-                Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy))
+                if pro.isLocked(director.themeID) {
+                    Image(systemName: "lock.fill").font(.system(size: 15, weight: .heavy))
+                    Text(verbatim: "Unlock with Pro").font(Clay.font(18, .heavy))
+                } else {
+                    Text(verbatim: L("intro.confirm")).font(Clay.font(18, .heavy))
+                    Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy))
+                }
             }
             .foregroundStyle(Color.black)
             .frame(width: 220, height: 56)
@@ -627,5 +670,57 @@ struct IntroSamplePrint: View {
         .frame(width: width, height: h)
         .shadow(color: Color.black.opacity(0.55), radius: 18, y: 12)
         .onAppear { if img == nil { img = sample.image() } }
+    }
+}
+
+/// Launch build: shown while a camera's intro film downloads (On-Demand Resources): the camera itself, a thin
+/// progress ring and a quiet line; "Skip" goes on to the chooser.
+struct FilmLoadingView: View {
+    @ObservedObject var director: VideoIntroDirector
+    @ObservedObject private var films = FilmStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathe = false
+
+    var body: some View {
+        let p = films.progress[director.variant] ?? 0
+        let theme = CameraTheme.presets.first(where: { $0.id == director.variant })
+        VStack(spacing: 26) {
+            Spacer()
+            if let t = theme, let img = RealSkin.thumb(t) {
+                Image(uiImage: img).resizable().scaledToFit()
+                    .frame(maxWidth: 220, maxHeight: 300)
+                    .scaleEffect(breathe ? 1.02 : 1)
+                    .opacity(0.92)
+                    .accessibilityHidden(true)
+            }
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
+                Circle().trim(from: 0, to: max(0.02, p))
+                    .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeOut(duration: 0.25), value: p)
+            }
+            .frame(width: 34, height: 34)
+            Text(verbatim: "Preparing the film")
+                .font(.system(.subheadline, design: .default).weight(.medium))
+                .foregroundStyle(.white.opacity(0.75))
+            Spacer()
+            Button { director.skipLoading() } label: {
+                Text(verbatim: "Skip").font(.system(.body).weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 22).padding(.vertical, 10)
+                    .background(Capsule().fill(Color.white.opacity(0.10)))
+            }
+            .accessibilityIdentifier("intro.loading.skip")
+            .padding(.bottom, 44)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("intro.loading")
+        .accessibilityLabel(Text(verbatim: "Preparing the film, \(Int(p * 100)) percent"))
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathe = true }
+        }
     }
 }
