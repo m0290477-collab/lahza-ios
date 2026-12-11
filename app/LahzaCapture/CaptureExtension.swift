@@ -23,7 +23,7 @@ struct LockedCaptureView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 14) {
-                LockedTopBar(lookName: LookLibrary.shared.look(at: lookIndex).name, count: count)
+                LockedTopBar(lookName: LookLibrary.shared.look(at: lookIndex).name, count: count, openApp: openApp)
                 PreviewSurface(renderer: engine.renderer)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -60,6 +60,12 @@ struct LockedCaptureView: View {
         }
     }
 
+    /// After unlocking: continue in the full app, on its camera.
+    private func openApp() {
+        Feedback.shared.play(.toggle)
+        Task { try? await session.openApplication(for: NSUserActivity(activityType: NSUserActivityTypeLockedCameraCapture)) }
+    }
+
     private func setLook(_ i: Int) {
         let n = LookLibrary.shared.looks.count
         lookIndex = ((i % n) + n) % n
@@ -78,10 +84,18 @@ struct LockedCaptureView: View {
 struct LockedTopBar: View {
     let lookName: String
     let count: Int
+    let openApp: () -> Void
 
     var body: some View {
         HStack {
-            Text(verbatim: "Lahza").font(.system(size: 17, weight: .bold, design: .serif))
+            Button(action: openApp) {
+                HStack(spacing: 6) {
+                    Text(verbatim: "lahza").font(.system(size: 17, weight: .semibold))
+                    Image(systemName: "arrow.up.forward.app").font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "Open Lahza"))
             Spacer()
             Text(verbatim: lookName).font(.system(size: 13, weight: .semibold, design: .rounded)).opacity(0.8)
             if count > 0 {

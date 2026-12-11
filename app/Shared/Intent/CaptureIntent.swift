@@ -15,6 +15,13 @@ struct LahzaCaptureIntent: CameraCaptureIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        .result()
+        // in the app (device unlocked): land on a ready camera whatever screen was open
+        NotificationCenter.default.post(name: .lahzaOpenCamera, object: nil)
+        return .result()
     }
+}
+
+extension Notification.Name {
+    /// Posted by the capture control / Siri / Shortcuts: the app shows its camera, ready to shoot.
+    static let lahzaOpenCamera = Notification.Name("lahza.openCamera")
 }

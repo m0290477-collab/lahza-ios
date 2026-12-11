@@ -15,7 +15,7 @@ struct CameraScreen: View {
             InstantCamera(lay: BodyLayout(size: geo.size, insets: Insets.current, shape: theme.theme.shape, topper: theme.theme.topper))
                 // build 15: no rebuild on a camera change (every part observes the theme and redraws in place), so the
                 // live preview never flashes, freezes or goes grey while switching
-                .onAppear { model.engine.setPreviewAngle(90) }
+                .onAppear { model.engine.setPreviewAngle(90); LaunchClock.shared.watch(model.engine); LaunchClock.shared.screenShown() }
         }
         .overlay(alignment: .topLeading) {
             // which colourway the camera is drawn in (UI tests check the intro's pick carries over)

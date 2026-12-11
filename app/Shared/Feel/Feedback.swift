@@ -136,8 +136,19 @@ final class Feedback {
     func prepare() {
         guard !prepared else { wake(); return }
         prepared = true
-        setupAudio()
-        setupHaptics()
+        // launch speed: the audio session and ~40 sound files are read off the main thread; the engine and the
+        // haptic players are wired on main once they are in memory (a tap before that just has no sound yet)
+        let want = pack
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            Self.configureSession()
+            let loaded = Self.loadBuffers(pack: want)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.setupAudio(loaded)
+                self.setupHaptics()
+                if self.pack != want { let p = self.pack; self.pack = want; self.setPack(p) }
+            }
+        }
     }
 
     /// Back in the foreground (or after an interruption): reactivate the audio session and restart both engines.
@@ -249,7 +260,7 @@ final class Feedback {
 
     // MARK: sounds
 
-    private func setupAudio() {
+    private static func configureSession() {
         let s = AVAudioSession.sharedInstance()
         // Build 15 (owner): UI sounds follow the silent switch. .ambient is muted by the switch and mixes with
         // other audio; haptics still play. Haptics and system sounds stay allowed while recording.
@@ -257,18 +268,29 @@ final class Feedback {
         try? s.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
+    }
+
+    private static func loadBuffers(pack: String?) -> (AVAudioFormat?, [Feel: AVAudioPCMBuffer]) {
         var format: AVAudioFormat?
+        var out: [Feel: AVAudioPCMBuffer] = [:]
         for f in Feel.allCases {
-            guard let url = soundURL(f),
-                  let file = try? AVAudioFile(forReading: url),
+            let url = pack.flatMap { Bundle.main.url(forResource: "\($0)__\(f.soundFile)", withExtension: "wav") }
+                ?? Bundle.main.url(forResource: f.soundFile, withExtension: "wav")
+            guard let url, let file = try? AVAudioFile(forReading: url),
                   let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { continue }
             // Every node is connected with the first file's format; a buffer in any other format would
             // trip AVAudioPlayerNode's format assertion (a hard crash), so leave it out.
             if (try? file.read(into: buf)) != nil, format == nil || file.processingFormat == format {
-                buffers[f] = buf
+                out[f] = buf
                 format = format ?? file.processingFormat
             }
         }
+        return (format, out)
+    }
+
+    private func setupAudio(_ loaded: (AVAudioFormat?, [Feel: AVAudioPCMBuffer])) {
+        buffers = loaded.1
+        let format = loaded.0
         guard let fmt = format else { return }
         for _ in 0..<12 {
             let n = AVAudioPlayerNode()
