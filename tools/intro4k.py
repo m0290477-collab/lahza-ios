@@ -85,7 +85,7 @@ MI = {
     "plastic": mat("plastic", 0x19191B, rough=0.48, noise=(800, 0.05)),
     "frost": mat("frost", 0x8C9298, rough=0.35, coat=0.2),
     "label": mat("label", 0xE9E4D8, rough=0.55),
-    "blade": mat("blade", 0x1B1C1E, rough=0.3, metal=0.7),
+    "blade": mat("blade", 0x2A2B2F, rough=0.24, metal=0.92, noise=(1400, 0.03)),
     "coat": mat("coatglass", (0.86, 0.93, 1.0, 1), rough=0.0, transmission=1.0),
     "sleeve": mat("sleeve", 0x1A1F2E, rough=0.3, coat=0.6),
     "flex": mat("flex", 0xC27A1E, rough=0.35, coat=0.4),
@@ -182,9 +182,9 @@ for k, (yy, r_, fl) in enumerate(((0.045, 0.128, 0.16), (0.085, 0.118, 0.22), (0
 blades = []
 for i in range(7):
     ph = 2 * math.pi * i / 7
-    px, py = LC[0] + 0.132 * math.cos(ph), LC[1] - 0.132 * math.sin(ph)
+    px, py = LC[0] + 0.122 * math.cos(ph), LC[1] - 0.122 * math.sin(ph)
     tx, ty = -math.sin(ph), -math.cos(ph)                  # tangent in app coords
-    o = slab("blade", L, MI["blade"], px + tx * 0.06 - math.cos(ph) * 0.02, py + ty * 0.06 + math.sin(ph) * 0.02, 0.13, 0.05, 0.02, 0.0016, front=0.062 + i * 0.0003, edge=0.0004)
+    o = slab("blade", L, MI["blade"], px + tx * 0.042 - math.cos(ph) * 0.012, py + ty * 0.042 + math.sin(ph) * 0.012, 0.09, 0.032, 0.014, 0.0014, front=0.062 + i * 0.0003, edge=0.0004)
     o.rotation_euler[1] = ph - math.pi / 2
     pv = disc("bladepin", L, MI["chrome"], px, py, 0.006, 0.003, front=0.061, edge=0.0008, verts=24)
     blades.append(([o, pv], (px, py)))
@@ -200,8 +200,8 @@ shut_unit = [p for x in shut_unit for p in (x if isinstance(x, list) else [x])]
 leaves = []
 for i in range(5):
     ph = 2 * math.pi * i / 5 + 0.3
-    px, py = LC[0] + 0.15 * math.cos(ph), LC[1] - 0.15 * math.sin(ph)
-    o = slab("leaf", L, mat("leafm", 0x0E0E10, rough=0.22, metal=0.8), px - math.cos(ph) * 0.06, py + math.sin(ph) * 0.06, 0.15, 0.07, 0.03, 0.0012, front=0.0095 - i * 0.0002, edge=0.0003)
+    px, py = LC[0] + 0.16 * math.cos(ph), LC[1] - 0.16 * math.sin(ph)
+    o = slab("leaf", L, mat("leafm", 0x1A1B1E, rough=0.2, metal=0.9, noise=(1400, 0.03)), px - math.cos(ph) * 0.045, py + math.sin(ph) * 0.045, 0.11, 0.05, 0.022, 0.0012, front=0.0095 - i * 0.0002, edge=0.0003)
     o.rotation_euler[1] = ph
     leaves.append(([o], (px, py)))
 
@@ -387,14 +387,14 @@ D2R = math.radians
 Grp("g_tray", [frame], app(0.5, BH / 2, 0.11)).fly(0.15, 1.0, off=(0.0, 0.6, -2.6), rot=(D2R(-35), D2R(25), D2R(10)), s=1.1, sound="snap", feel="snap")
 ev(0.15, "whoosh", "whoosh")
 # 2. circuit board drops in, four screws turn in                   shot 2: 1.6 - 3.6
-Grp("g_pcb", pcb + springs, app(PCB[0], PCB[1], 0.15)).fly(1.7, 2.2, off=(0, -0.7, 0.25), rot=(D2R(30), 0, D2R(-12)), sound="snap", feel="snap")
+Grp("g_pcb", pcb + springs, app(PCB[0], PCB[1], 0.15)).fly(1.62, 2.1, off=(0, -0.7, 0.25), rot=(D2R(30), 0, D2R(-12)), sound="snap", feel="snap")
 for i, sp_ in enumerate(pcb_screws):
     t0 = 2.3 + i * 0.27
     hx, hy = [(0.14, 1.02), (0.86, 1.02), (0.14, 1.28), (0.86, 1.28)][i]
     Grp("g_pscrew%d" % i, sp_, app(hx, hy, 0.14)).fly(t0, t0 + 0.42, off=(0, -0.05, 0), rot=(0, D2R(-900), 0), s=0.3, sound="knob_click", feel="knob")
 # 3. lens barrel, focus ring, glass elements, iris                  shot 3: 3.6 - 6.4
 LCw = app(LC[0], LC[1], 0.09)
-Grp("g_barrel", barrel + [flex], LCw).fly(3.7, 4.2, off=(0, -0.9, 0), rot=(0, D2R(120), 0), sound="lens_clunk", feel="lensPop")
+Grp("g_barrel", barrel + [flex], LCw).fly(3.6, 4.05, off=(0, -0.9, 0), rot=(0, D2R(120), 0), sound="lens_clunk", feel="lensPop")
 Grp("g_focus", focus, LCw).fly(4.15, 4.6, off=(0, -0.5, 0), rot=(0, D2R(-240), 0), s=0.8, sound="knob_click", feel="knob").spin(4.6, 1, 0.25, 6.4)
 for k, el in enumerate(glass):
     t0 = 4.55 + k * 0.33
@@ -409,18 +409,18 @@ for i, (parts, (px, py)) in enumerate(blades):
     g_.custom = ir; iris.append(g_)
 ev(5.72, "speed_click", "knob"); ev(5.9, "set_click", "knob"); ev(6.3, "set_click", "knob")
 # 4. leaf shutter unit clicks onto the barrel, leaves flick           shot 4: 6.4 - 7.8
-Grp("g_shut", shut_unit, app(LC[0], LC[1], 0.012)).fly(6.5, 7.0, off=(0.0, -0.6, 0.15), rot=(D2R(25), D2R(60), 0), sound="shutter_locked", feel="snap")
+Grp("g_shut", shut_unit, app(LC[0], LC[1], 0.012)).fly(6.42, 6.9, off=(0.0, -0.6, 0.15), rot=(D2R(25), D2R(60), 0), sound="shutter_locked", feel="snap")
 for i, (parts, (px, py)) in enumerate(leaves):
     g_ = Grp("g_leaf%d" % i, parts, app(px, py, 0.0095))
-    g_.fly(6.5, 7.0, off=(0.0, -0.6, 0.15), rot=(0, D2R(60), 0), s=1.5)
+    g_.fly(6.42, 6.9, off=(0.0, -0.6, 0.15), rot=(0, D2R(60), 0), s=1.5)
     def lf(t, loc, rot, scl):
         if 7.2 < t < 7.5: rot[1] += 0.75 * math.sin(math.pi * (t - 7.2) / 0.3)
         return loc, rot, scl
     g_.custom = lf
 ev(7.2, "shutter_fire", "clack")
 # 5. film pack slides in, rollers and gears turn                    shot 5: 7.8 - 9.8
-Grp("g_film", film, app(FP[0], FP[1], 0.1)).fly(7.95, 8.75, off=(0, -0.25, -1.1), rot=(D2R(-12), 0, 0), s=0.9, sound="print_slide", feel="printSlide")
-ev(7.95, "switch_slide", "whoosh")
+Grp("g_film", film, app(FP[0], FP[1], 0.1)).fly(7.82, 8.6, off=(0, -0.25, -1.1), rot=(D2R(-12), 0, 0), s=0.9, sound="print_slide", feel="printSlide")
+ev(7.82, "switch_slide", "whoosh")
 for k, rl in enumerate(rollers):
     Grp("g_roll%d" % k, rl, app(0.48, RY, rl[0].location.y)).fly(8.55 + k * 0.12, 8.9 + k * 0.12, off=(0, -0.3, 0.05), s=0.8).spin(9.0, 0, (-1) ** k * 9.0)
 for k, ((gx, gy), r_, n) in enumerate(GEARS):
@@ -428,7 +428,7 @@ for k, ((gx, gy), r_, n) in enumerate(GEARS):
 Grp("g_motor", motor, app(0.13, 1.70, 0.09)).fly(8.6, 8.95, off=(-0.3, -0.25, 0), s=0.8)
 ev(9.0, "motor_whirr", "whirr")
 # 6. flash internals: capacitor, xenon tube in its reflector        shot 6: 9.8 - 11.2
-Grp("g_cap", flashint, app(0.73, 0.2, 0.1)).fly(9.9, 10.35, off=(0, -0.3, 0.6), rot=(D2R(40), 0, D2R(-20)), sound="snap", feel="snap")
+Grp("g_cap", flashint, app(0.73, 0.2, 0.1)).fly(9.82, 10.25, off=(0, -0.3, 0.6), rot=(D2R(40), 0, D2R(-20)), sound="snap", feel="snap")
 Grp("g_tube", flashtube, app(fx, fl_y, tubeY)).fly(10.3, 10.75, off=(0.1, -0.35, 0.35), rot=(0, 0, D2R(30)), sound="lens_pop", feel="lensPop")
 ev(10.95, "sparkle", "sparkle")
 # 7. the face closes over the internals, bezel + glass, corner screws  shot 7: 11.2 - 13.2
@@ -495,11 +495,11 @@ except Exception: pass
 BODY = Vector((0.5, 0.0, -0.95))
 SHOTS = [  # t0, t1, move_end, pos0, pos1, tgt0, tgt1, lens, fstop, focus (None = target)
     (0.0, 1.6, 1.6, (2.3, -3.7, 1.1), (1.8, -4.0, 0.7), (0.5, 0.1, -0.95), (0.5, 0.1, -0.95), 50, 5.6, None),
-    (1.6, 3.6, 3.6, (1.08, -0.62, -0.88), (0.98, -0.52, -0.98), (0.82, 0.13, -1.03), (0.62, 0.14, -1.15), 85, 6.0, None),
-    (3.6, 6.4, 6.4, (0.98, -0.78, -0.33), (0.78, -0.66, -0.48), (0.5, 0.04, -0.62), (0.5, 0.06, -0.62), 85, 7.0, None),
-    (6.4, 7.8, 7.8, (0.16, -0.62, -0.42), (0.27, -0.56, -0.54), (0.5, 0.0, -0.62), (0.52, 0.0, -0.64), 85, 6.0, None),
-    (7.8, 9.8, 9.8, (1.0, -0.72, -2.12), (0.88, -0.64, -1.98), (0.62, 0.06, -1.72), (0.66, 0.06, -1.74), 85, 6.0, None),
-    (9.8, 11.2, 11.2, (1.18, -0.62, 0.2), (1.02, -0.56, 0.08), (0.72, 0.08, -0.08), (0.72, 0.08, -0.06), 85, 6.0, None),
+    (1.6, 3.6, 3.6, (1.3, -1.0, -0.78), (1.12, -0.88, -0.95), (0.78, 0.13, -1.05), (0.6, 0.14, -1.15), 70, 5.0, None),
+    (3.6, 6.4, 6.4, (1.22, -1.08, -0.22), (0.96, -0.96, -0.42), (0.5, 0.05, -0.62), (0.5, 0.06, -0.62), 70, 5.6, None),
+    (6.4, 7.8, 7.8, (0.0, -1.02, -0.28), (0.16, -0.94, -0.46), (0.5, 0.0, -0.62), (0.52, 0.0, -0.64), 70, 5.6, None),
+    (7.8, 9.8, 9.8, (1.22, -1.12, -2.26), (1.06, -1.02, -2.1), (0.58, 0.06, -1.68), (0.62, 0.06, -1.72), 70, 5.6, None),
+    (9.8, 11.2, 11.2, (1.48, -1.02, 0.36), (1.26, -0.94, 0.2), (0.72, 0.08, -0.1), (0.72, 0.08, -0.08), 70, 5.6, None),
     (11.2, 13.2, 13.2, (1.95, -2.75, 0.25), (1.35, -3.15, -0.25), (0.5, 0.0, -0.95), (0.5, 0.0, -0.95), 50, 4.0, None),
     (13.2, 14.8, 14.8, (1.25, -1.45, -1.15), (1.05, -1.55, -1.45), (0.6, 0.0, -1.42), (0.58, 0.0, -1.5), 70, 4.0, None),
     (14.8, 16.9, 15.95, (1.75, -3.35, 0.45), (0.5, -6.3, -0.95), (0.5, 0.0, -0.95), (0.5, 0.0, -0.95), 70, 5.6, None),
@@ -546,11 +546,11 @@ area("macro", (1.1, -1.2, 0.3), 0.6, 60, (1.0, 0.97, 0.93), tgt=(0.5, 0.08, -0.9
 # ---------------------------------------------------------------- render settings
 r = sc.render
 r.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = SAMPLES
-sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.03
+sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.04
 sc.cycles.use_denoising = True
 try: sc.cycles.denoiser = "OPENIMAGEDENOISE"
 except Exception: pass
-sc.cycles.max_bounces = 6; sc.cycles.transmission_bounces = 8; sc.cycles.glossy_bounces = 4
+sc.cycles.max_bounces = 5; sc.cycles.transmission_bounces = 6; sc.cycles.glossy_bounces = 3; sc.cycles.diffuse_bounces = 2
 sc.cycles.caustics_reflective = False; sc.cycles.caustics_refractive = False; sc.cycles.blur_glossy = 1.0
 r.film_transparent = False
 r.use_motion_blur = True; r.motion_blur_shutter = 0.4
