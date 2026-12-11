@@ -36,10 +36,7 @@ struct BodyDetails: View {
                 // off-centre and crowded the flash). It stops short of the flash block's left edge.
                 Nameplate(t: t, w: Self.plateW(lay), h: g.s(0.056))
                     .position(x: Self.plateX(lay), y: g.p(0, 0.055).y)
-                // the shell's seam under the viewfinder, with a screw at each end
-                Capsule().fill(lo).frame(width: g.s(0.78), height: max(1, g.s(0.006)))
-                    .overlay(Capsule().fill(hi).frame(height: max(0.6, g.s(0.003))).offset(y: g.s(0.005)))
-                    .position(g.at(0.5, y: seamY))
+                // build 27 (owner): no hairline seam across the body above the controls; only its two screws stay
                 Screw(d: g.s(0.03), t: t).position(g.at(0.075, y: seamY))
                 Screw(d: g.s(0.03), t: t).position(g.at(0.925, y: seamY))
                 Screw(d: g.s(0.026), t: t).position(g.p(0.5, 1.922))
