@@ -296,7 +296,10 @@ final class VideoEditExporter: @unchecked Sendable {
     /// Build 54 (owner: Camera-app quality): no 1080 cap any more. The print keeps every pixel of the clip's
     /// square in its window (a 1080 clip gives a 1228 x 1412 print); a 4K clip's print is 2160 x 2484 (its window
     /// 1900 px: the phone's video encoder is only sure up to about 4K-sized frames).
-    static let maxPrintWidth: CGFloat = 2160
+    /// Build 58: framed prints cap at 1440 wide (1440 x 1656). Build 57 records 4K, and a 2160 x 2484 framed
+    /// frame per step (plus the 4K source frame) crashed saves at ~14 % on phones; the clip is scaled down to the
+    /// window before compositing. "Video only" keeps the clip's own square.
+    static let maxPrintWidth: CGFloat = 1440
     static func printSize(for video: CGSize) -> CGSize {
         let minSide = min(video.width, video.height)
         let w = (max(540, min(maxPrintWidth, (minSide / PrintGeo.windowK / 2).rounded() * 2)) * testScale / 2).rounded() * 2
