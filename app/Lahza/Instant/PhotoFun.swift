@@ -419,6 +419,13 @@ struct InkEditor: View {
         return InkArt.palette[max(0, min(InkArt.palette.count - 1, pick))].rgba
     }
     private var inkColor: Color { Color(uiColor: InkArt.ui(inkRGBA)) }
+    private var lastProbe: String {
+        guard let s = strokes.last else { return "none" }
+        let c: [Double] = s.rgba ?? InkArt.rgba(InkArt.color(s.color))
+        let rgb: String = c.prefix(3).map { String(format: "%.2f", $0) }.joined(separator: ",")
+        let nibText: String = String(format: "%.4f", s.width ?? Double(InkArt.nib))
+        return rgb + " " + nibText
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -479,9 +486,7 @@ struct InkEditor: View {
                 .accessibilityElement()
                 .accessibilityIdentifier("ink.last")
                 .accessibilityLabel("last stroke")
-                .accessibilityValue(strokes.last.map { s in
-                    (s.rgba ?? InkArt.rgba(InkArt.color(s.color))).prefix(3).map { String(format: "%.2f", $0) }.joined(separator: ",")
-                        + " " + String(format: "%.4f", s.width ?? Double(InkArt.nib)) } ?? "none")
+                .accessibilityValue(lastProbe)
                 .allowsHitTesting(false)
         }
         .onAppear {
