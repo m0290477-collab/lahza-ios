@@ -45,7 +45,6 @@ enum ExportBench {
         let clip: URL
         let recipe: EditRecipe
         let withFrame: Bool
-        let legacy: Bool
     }
 
     private static var lines: [String] = []
@@ -91,19 +90,17 @@ enum ExportBench {
                 return u
             }
             if args.contains("owner"), let c = clip("1080x1920 60fps 10s", w: 1920, h: 1080, fps: 60, seconds: 10) {
-                for legacy in [true, false] {
-                    cases.append(Case(name: "owner_slow_snow_dev_mono_videoonly_1080p60_10s", clip: c, recipe: ownerRecipe(), withFrame: false, legacy: legacy))
-                }
-                cases.append(Case(name: "owner_withframe_1080p60_10s", clip: c, recipe: ownerRecipe(), withFrame: true, legacy: false))
+                cases.append(Case(name: "owner_slow_snow_dev_mono_videoonly_1080p60_10s", clip: c, recipe: ownerRecipe(), withFrame: false))
+                cases.append(Case(name: "owner_withframe_1080p60_10s", clip: c, recipe: ownerRecipe(), withFrame: true))
             }
             if args.contains("4k"), let c = clip("2160x3840 30fps 6s", w: 3840, h: 2160, fps: 30, seconds: 6) {
-                cases.append(Case(name: "owner_4k30_6s", clip: c, recipe: ownerRecipe(), withFrame: false, legacy: false))
+                cases.append(Case(name: "owner_4k30_6s", clip: c, recipe: ownerRecipe(), withFrame: false))
                 var n = EditRecipe(); n.frame = PrintFrame.classic
-                cases.append(Case(name: "natural_normal_4k30_6s_withframe", clip: c, recipe: n, withFrame: true, legacy: false))
+                cases.append(Case(name: "natural_normal_4k30_6s_withframe", clip: c, recipe: n, withFrame: true))
             }
             if args.contains("hdr") {
                 if let c = clip("HLG 10-bit 1920x1080 30fps 3s", w: 1920, h: 1080, fps: 30, seconds: 3, hdr: true) {
-                    cases.append(Case(name: "hdr_hlg_owner_3s", clip: c, recipe: ownerRecipe(), withFrame: false, legacy: false))
+                    cases.append(Case(name: "hdr_hlg_owner_3s", clip: c, recipe: ownerRecipe(), withFrame: false))
                 }
             }
             if args.contains("matrix"), let short = clip("1080x1920 30fps 1.2s", w: 1920, h: 1080, fps: 30, seconds: 1.2) {
@@ -117,12 +114,12 @@ enum ExportBench {
                             r.motion = mo?.rawValue
                             r.develop = true
                             if mm { r.filter = "8mm"; r.projector = true }
-                            cases.append(Case(name: "m_\(sp.rawValue)_\(mo?.rawValue ?? "none")_\(mm ? "8mm" : "plain")", clip: short, recipe: r, withFrame: false, legacy: false))
+                            cases.append(Case(name: "m_\(sp.rawValue)_\(mo?.rawValue ?? "none")_\(mm ? "8mm" : "plain")", clip: short, recipe: r, withFrame: false))
                         }
                     }
                 }
                 var r = EditRecipe(); r.frame = PrintFrame.classic; r.speed = "boomerang"; r.motion = "fireworks"; r.filter = "8mm"; r.projector = true
-                cases.append(Case(name: "m_boomerang_fireworks_8mm_withframe", clip: short, recipe: r, withFrame: true, legacy: false))
+                cases.append(Case(name: "m_boomerang_fireworks_8mm_withframe", clip: short, recipe: r, withFrame: true))
             }
             if args.contains("long") {
                 // the same number of frames (900): 30 s at 30 fps against 30 min at 0.5 fps (length is what grows)
@@ -132,9 +129,9 @@ enum ExportBench {
                 var plain = EditRecipe(); plain.frame = PrintFrame.classic
                 for (label, c) in [("30s", s30), ("30min", m30)] {
                     guard let c else { continue }
-                    cases.append(Case(name: "long_\(label)_owner_slow_snow_dev_mono", clip: c, recipe: ownerRecipe(), withFrame: false, legacy: false))
-                    cases.append(Case(name: "long_\(label)_normal_fireworks_8mm_projector_withframe", clip: c, recipe: fx, withFrame: true, legacy: false))
-                    cases.append(Case(name: "long_\(label)_natural_sound_copied", clip: c, recipe: plain, withFrame: false, legacy: false))
+                    cases.append(Case(name: "long_\(label)_owner_slow_snow_dev_mono", clip: c, recipe: ownerRecipe(), withFrame: false))
+                    cases.append(Case(name: "long_\(label)_normal_fireworks_8mm_projector_withframe", clip: c, recipe: fx, withFrame: true))
+                    cases.append(Case(name: "long_\(label)_natural_sound_copied", clip: c, recipe: plain, withFrame: false))
                 }
             }
             var pass = 0, fail = 0
@@ -148,7 +145,7 @@ enum ExportBench {
                 status("running \(i + 1)/\(cases.count) \(c.name)")
                 let res = runCase(c)
                 if res.ok { pass += 1 } else { fail += 1 }
-                if !c.legacy { peakAll = max(peakAll, res.peak) }
+                peakAll = max(peakAll, res.peak)
             }
             log("SUMMARY pass \(pass) fail \(fail) peak_new_max \(Int(peakAll)) MB")
             finishAll(summary: "pass \(pass) fail \(fail) peak \(Int(peakAll))")
@@ -280,7 +277,7 @@ enum ExportBench {
         } else {
             detail = "no file (\(ex.failure?.rawValue ?? (waited == .success ? "nil" : "timeout")))"
         }
-        log(String(format: "%@ %@ %@ %.1fs base %ld MB peak %ld MB (+%ld) %@", c.name as NSString, (c.legacy ? "LEGACY" : "NEW") as NSString, (ok ? "OK" : "FAIL") as NSString,
+        log(String(format: "%@ %@ %@ %.1fs base %ld MB peak %ld MB (+%ld) %@", c.name as NSString, "NEW" as NSString, (ok ? "OK" : "FAIL") as NSString,
                    secs, Int(base), Int(pk), Int(pk - base), detail as NSString))
         return Result(ok: ok, peak: pk)
     }
