@@ -640,8 +640,6 @@ struct RecLamp: View {
             .onChange(of: on) { _, v in
                 if v { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } else { withAnimation(.linear(duration: 0)) { pulse = false } }
             }
-            // the lamp is only built while recording, so onChange never saw the start: pulse from the first frame
-            .onAppear { if on { withAnimation(.easeInOut(duration: 0.6).repeatForever()) { pulse = true } } }
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("led.rec")
             .accessibilityLabel(L("a11y.recLamp"))
