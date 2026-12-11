@@ -92,10 +92,7 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
 
     /// Back to the app's own sound setup (UI sounds follow the silent switch).
     private func restore() {
-        let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        try? s.setActive(true)
-        Feedback.shared.wake()
+        Feedback.restoreAudioSession()
     }
 }
 

@@ -35,10 +35,15 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         lock.lock(); frozen = f; lock.unlock()
     }
 
-    /// Newest frame (any thread).
-    func push(_ image: CIImage) {
+    /// Frames that reached the glass (not dropped while frozen).
+    private(set) var shown = 0
+
+    /// Newest frame (any thread). False when the viewfinder is frozen and the frame was dropped.
+    @discardableResult
+    func push(_ image: CIImage) -> Bool {
         lock.lock()
-        if frozen { lock.unlock(); return }
+        if frozen { lock.unlock(); return false }
+        shown &+= 1
         latest = image
         let schedule = !pending
         pending = true
@@ -50,6 +55,7 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
                 self.view?.draw()
             }
         }
+        return true
     }
 
     func snapshot() -> CIImage? {

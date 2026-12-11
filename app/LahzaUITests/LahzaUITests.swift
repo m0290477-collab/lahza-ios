@@ -993,4 +993,73 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("roll.detail.close").waitForExistence(timeout: 4), "tap opens the print")
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    // MARK: photo <-> video switching (owner 2026-12-11: the viewfinder froze and the sounds went)
+
+    private func engineState() -> [String: String] {
+        var out: [String: String] = [:]
+        for part in value("qa.engine").split(separator: " ") {
+            let kv = part.split(separator: "=", maxSplits: 1)
+            if kv.count == 2 { out[String(kv[0])] = String(kv[1]) }
+        }
+        return out
+    }
+
+    private func frames() -> Int { Int(engineState()["frames"] ?? "") ?? -1 }
+
+    /// The viewfinder is live: frames keep arriving and no switch cover is left on the glass.
+    private func assertLive(_ step: String, _ file: StaticString = #filePath, _ line: UInt = #line) {
+        let a = frames()
+        sleep(2)
+        let st = engineState()
+        let b = Int(st["frames"] ?? "") ?? -1
+        XCTAssertGreaterThan(b, a + 5, "viewfinder frozen after \(step) (\(a) -> \(b))", file: file, line: line)
+        XCTAssertEqual(st["switching"], "0", "switch cover left on after \(step)", file: file, line: line)
+    }
+
+    /// Photo -> video -> photo, eight times, quickly and slowly: every tap answers at once (the toggle flips
+    /// within 1 s, the main thread is never blocked), the viewfinder stays live, sounds keep firing, and the app
+    /// can still record a clip and take a photo afterwards.
+    func testModeToggleStaysLive() {
+        launch()
+        XCTAssertTrue(el("qa.engine").waitForExistence(timeout: 6), "engine probe")
+        assertLive("launch")
+        openDrawer()
+        let sw = el("switch.capture")
+        XCTAssertTrue(sw.waitForExistence(timeout: 4))
+        for i in 0..<8 {
+            let before = value("switch.capture")
+            let feelBefore = value("qa.feel")
+            let t0 = Date()
+            sw.tap()
+            let flipped = NSPredicate(format: "value != %@", before)
+            let ok = XCTWaiter().wait(for: [expectation(for: flipped, evaluatedWith: sw)], timeout: 1.0) == .completed
+            XCTAssertTrue(ok, "toggle \(i) did not answer within 1 s (main thread blocked?)")
+            XCTAssertLessThan(Date().timeIntervalSince(t0), 1.5, "toggle \(i) slow")
+            XCTAssertNotEqual(value("qa.feel"), feelBefore, "toggle \(i) played no sound/haptic")
+            if i % 3 == 2 { assertLive("toggle \(i)") } else { usleep(i % 2 == 0 ? 150_000 : 600_000) }
+        }
+        // end in video, then prove it still works end to end
+        if value("switch.capture") != "Video" { sw.tap(); usleep(500_000) }
+        XCTAssertEqual(value("switch.capture"), "Video")
+        XCTAssertEqual(engineState()["mode"], "video")
+        closeDrawer()
+        assertLive("final video")
+        shot("60_video_after_toggles")
+        tap("btn.shutter")         // record
+        sleep(2)
+        XCTAssertEqual(value("led.rec"), "On", "recording started")
+        assertLive("recording")
+        tap("btn.shutter")         // stop
+        sleep(3)
+        XCTAssertNotEqual(value("led.rec"), "On", "recording stopped")
+        openDrawer()
+        tap("switch.capture")
+        XCTAssertEqual(value("switch.capture"), "Photo")
+        closeDrawer()
+        assertLive("back to photo")
+        XCTAssertEqual(engineState()["recoveries"], "0", "the watchdog had to restart the session")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
 }

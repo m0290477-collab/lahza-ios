@@ -501,8 +501,9 @@ final class AppModel: ObservableObject {
             engine.pauseForCover()
             dual.start()
         } else if old == .dual {
-            dual.stop()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.engine.resumeAfterCover() }
+            // the main session starts only after the multi-cam session has let go of the cameras (Dual -> video
+            // used to race the two sessions for the cameras)
+            dual.stop { [weak self] in self?.engine.resumeAfterCover() }
         }
     }
 

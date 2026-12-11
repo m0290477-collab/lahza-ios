@@ -121,6 +121,28 @@ final class CameraEngine: NSObject, ObservableObject {
     private var switchToken = 0
     private var frameCount = 0
 
+    // MARK: health state (owner 2026-12-11: photo -> video froze the viewfinder and the sounds went)
+    /// Data queue: when the last frame reached the viewfinder.
+    private var lastFrameAt: CFTimeInterval = 0
+    /// Data queue: frames shown on the viewfinder.
+    private var shownCount = 0
+    /// Main: when the session was last started / reconfigured / recovered (the stall clock starts here).
+    private var lastKick: CFTimeInterval = 0
+    private var watchdog: Timer?
+    private var recoveries: [CFTimeInterval] = []
+    /// Main, UI tests: how many times the watchdog had to restart the session.
+    private(set) var recoveryCount = 0
+    /// Session queue: the session should be running (started and not stopped).
+    private var wantRunning = false
+    /// Session queue: the system interrupted the session (call, another app, Split View); it resumes by itself.
+    private var interrupted = false
+    /// Session queue: the mic broke the session once; video records without sound until the next launch so the
+    /// viewfinder stays live.
+    private var micBlocked = false
+    /// Session queue: the audio session is in its recording setup.
+    private var recordingAudioOn = false
+    private var sessionObservers: [NSObjectProtocol] = []
+
     override init() {
         isDemo = LaunchArgs.demo
         super.init()
@@ -141,9 +163,19 @@ final class CameraEngine: NSObject, ObservableObject {
             self?.thermalChanged()
         }
         thermalChanged()
+        if !isDemo {
+            // Lahza owns the app's audio session (Feedback.setRecordingAudio). Left to itself the capture session
+            // switches it to an earpiece-routed, non-mixable .playAndRecord when the mic is added for video and
+            // never switches it back: the UI sounds went quiet and the session could be interrupted.
+            session.automaticallyConfiguresApplicationAudioSession = false
+            observeSession()
+        }
     }
 
-    deinit { if let o = thermalObserver { NotificationCenter.default.removeObserver(o) } }
+    deinit {
+        if let o = thermalObserver { NotificationCenter.default.removeObserver(o) }
+        sessionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
 
     /// Thermal state: at .serious or worse drop to 24 fps and switch the live extras off until it cools.
     func thermalChanged() {
@@ -235,11 +267,13 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     func stop() {
+        stopWatchdog()
         if isDemo { demo?.stop(); demo = nil; return }
         renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
         dataQueue.async { self.frameFlowing = false }
         hasFrame = false
         sessionQueue.async {
+            self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.running = false }
         }
@@ -259,13 +293,16 @@ final class CameraEngine: NSObject, ObservableObject {
         let lens = currentLens
         let opts = configOptions()
         beginSwitch(flip: false)
+        lastKick = CACurrentMediaTime()
         sessionQueue.async {
+            self.wantRunning = true
             if let l = lens { self.configure(lens: l, opts: opts) }
             self.configured = true
             if !self.session.isRunning { self.session.startRunning() }
             DispatchQueue.main.async { self.running = self.session.isRunning }
         }
         startReadoutTimer()
+        startWatchdog()
     }
 
     private func startDemo() {
@@ -288,6 +325,7 @@ final class CameraEngine: NSObject, ObservableObject {
             self?.handleFrame(img, time: time)
         }
         running = true
+        startWatchdog()
     }
 
     // MARK: lenses
@@ -350,14 +388,24 @@ final class CameraEngine: NSObject, ObservableObject {
         reconfigure()
     }
 
+    /// Main, never blocks: the switch is covered (blurred last frame) while the session reconfigures on its own
+    /// queue; the first upright frame of the new mode uncovers it (1.6 s at most, then the watchdog takes over).
     func setMode(_ m: CaptureMode) {
         guard m != mode, !isRecording else { return }
         mode = m
+        beginSwitch(flip: false)
         if isDemo {
             demo?.portraitVideo = (m == .video)
+            let tok = switchToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, self.switchToken == tok else { return }
+                self.renderer.setFrozen(false)
+                self.endSwitch()
+            }
             return
         }
         if m == .video { requestMicIfNeeded() }
+        lastKick = CACurrentMediaTime()
         reconfigure()
     }
 
@@ -436,6 +484,13 @@ final class CameraEngine: NSObject, ObservableObject {
         dataQueue.sync { self.gateFrames = true }
         renderer.setFrozen(true)
 
+        // the audio session is set up for the mic before the mic joins the capture session (and back after)
+        let wantMic = video && !micBlocked && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        if wantMic != recordingAudioOn {
+            recordingAudioOn = wantMic
+            Feedback.setRecordingAudio(wantMic)
+        }
+
         session.beginConfiguration()
         let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
         let old = videoInput
@@ -461,7 +516,7 @@ final class CameraEngine: NSObject, ObservableObject {
             videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
             session.addOutput(videoOutput)
         }
-        configureAudio(video: video)
+        configureAudio(video: wantMic)
         if device === dev { configureControls(device: dev) }
 
         // rotation + mirroring for the new camera, inside the same configuration, before frames flow
@@ -525,7 +580,7 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     private func configureAudio(video: Bool) {
-        if video, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized {
+        if video {
             if audioInput == nil, let mic = AVCaptureDevice.default(for: .audio),
                let ain = try? AVCaptureDeviceInput(device: mic), session.canAddInput(ain) {
                 session.addInput(ain)
@@ -585,7 +640,12 @@ final class CameraEngine: NSObject, ObservableObject {
             src = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
             src = src.transformed(by: CGAffineTransform(translationX: -src.extent.minX, y: -src.extent.minY))
         }
-        renderer.push(processor.preview(from: processor.applyLook(src)))
+        // the watchdog counts frames that reached the glass: a frozen viewfinder with frames still coming in
+        // is a stall too
+        if renderer.push(processor.preview(from: processor.applyLook(src))) {
+            shownCount &+= 1
+            lastFrameAt = CACurrentMediaTime()
+        }
     }
 }
 
@@ -632,5 +692,132 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             frameFlowing = true
             DispatchQueue.main.async { [weak self] in self?.hasFrame = true }
         }
+    }
+}
+
+// MARK: - health: interruptions, runtime errors and a frame watchdog
+// Owner (2026-12-11, build 52/53): "when I switched from photo to video the app froze, the picture stopped and
+// the sound went". Nothing restarted the session after a runtime error or an interruption, and a mode switch
+// froze the viewfinder until a new frame arrived, so a session that stopped during the switch left the picture
+// frozen for good. Now the session is restarted, the mic is dropped if it is what breaks the session, and the
+// viewfinder is never left frozen while the camera should be live.
+extension CameraEngine {
+    func observeSession() {
+        let nc = NotificationCenter.default
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
+            let err = n.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            self?.sessionQueue.async { self?.sessionFailed(err) }
+        })
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] n in
+            let raw = (n.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue
+            let reason = raw.flatMap { AVCaptureSession.InterruptionReason(rawValue: $0) }
+            self?.sessionQueue.async { self?.sessionInterrupted(reason) }
+        })
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.sessionQueue.async { self?.sessionResumed() }
+        })
+    }
+
+    /// Session queue.
+    private func sessionFailed(_ err: AVError?) {
+        guard wantRunning else { return }
+        // the mic is the usual culprit when a video session dies: keep the picture, record without sound
+        if audioInput != nil, err?.code != .mediaServicesWereReset { micBlocked = true }
+        rebuildSession()
+    }
+
+    /// Session queue.
+    private func sessionInterrupted(_ reason: AVCaptureSession.InterruptionReason?) {
+        interrupted = true
+        if reason == .audioDeviceInUseByAnotherClient, audioInput != nil {
+            // another app (or a call) holds the mic: drop it so the viewfinder keeps running
+            micBlocked = true
+            interrupted = false
+            rebuildSession()
+        }
+    }
+
+    /// Session queue.
+    private func sessionResumed() {
+        interrupted = false
+        dataQueue.sync { self.awaitingFirstFrame = true }
+        if wantRunning, !session.isRunning { session.startRunning() }
+        let r = session.isRunning
+        DispatchQueue.main.async { self.running = r; self.lastKick = CACurrentMediaTime() }
+    }
+
+    /// Session queue: configure again for the current lens and mode, and run.
+    private func rebuildSession() {
+        guard wantRunning else { return }
+        DispatchQueue.main.async {
+            guard let lens = self.currentLens else { return }
+            let opts = self.configOptions()
+            let recording = self.isRecording
+            self.lastKick = CACurrentMediaTime()
+            self.sessionQueue.async {
+                guard self.wantRunning else { return }
+                if !recording { self.configure(lens: lens, opts: opts) }
+                if !self.session.isRunning { self.session.startRunning() }
+                let r = self.session.isRunning
+                DispatchQueue.main.async { self.running = r }
+            }
+        }
+    }
+
+    // MARK: watchdog (main)
+
+    func startWatchdog() {
+        guard watchdog == nil else { return }
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.watchdogTick() }
+        RunLoop.main.add(t, forMode: .common)
+        watchdog = t
+    }
+
+    func stopWatchdog() {
+        watchdog?.invalidate()
+        watchdog = nil
+    }
+
+    private func watchdogTick() {
+        dataQueue.async {
+            let last = self.lastFrameAt, frames = self.shownCount
+            DispatchQueue.main.async { self.checkHealth(lastFrame: last, frames: frames) }
+        }
+    }
+
+    private func checkHealth(lastFrame: CFTimeInterval, frames: Int) {
+        if LaunchArgs.uiTesting {
+            EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
+                                      recoveries: recoveryCount, mic: Feedback.recordingAudio)
+        }
+        guard watchdog != nil, !isDemo, authorized, !pausedForCover else { return }
+        let now = CACurrentMediaTime()
+        // a stall: no frame for 2.5 s since the last frame or the last (re)start
+        guard now - max(lastFrame, lastKick) > 2.5 else { return }
+        // never leave the picture frozen or covered while the camera should be live
+        renderer.setFrozen(false)
+        if switching { endSwitch() }
+        recoveries = recoveries.filter { now - $0 < 30 }
+        guard recoveries.count < 3 else { return } // the session keeps failing: stop retrying (no loop)
+        recoveries.append(now)
+        recoveryCount += 1
+        lastKick = now
+        let second = recoveries.count >= 2
+        sessionQueue.async {
+            guard self.wantRunning, !self.interrupted else { return }
+            if second, self.audioInput != nil { self.micBlocked = true } // still stuck with the mic: drop it
+            self.dataQueue.sync { self.awaitingFirstFrame = true }
+            self.rebuildSession()
+        }
+    }
+}
+
+/// UI tests only: live frame count and switch state of the viewfinder, read by the qa.engine probe.
+final class EngineProbe: ObservableObject {
+    static let shared = EngineProbe()
+    @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0"
+    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool) {
+        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0)"
+        if t != text { text = t }
     }
 }

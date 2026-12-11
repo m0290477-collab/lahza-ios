@@ -50,11 +50,12 @@ final class DualCamera: NSObject, ObservableObject {
         }
     }
 
-    func stop() {
+    /// `done` runs on main once the multi-cam session has let go of the cameras (the main session starts after).
+    func stop(_ done: (() -> Void)? = nil) {
         wanted = false
         q.async {
             if self.session.isRunning { self.session.stopRunning() }
-            DispatchQueue.main.async { self.running = false }
+            DispatchQueue.main.async { self.running = false; done?() }
         }
     }
 

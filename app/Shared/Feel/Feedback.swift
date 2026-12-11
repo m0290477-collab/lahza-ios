@@ -261,12 +261,56 @@ final class Feedback {
     // MARK: sounds
 
     private static func configureSession() {
+        sessionLock.lock(); defer { sessionLock.unlock() }
         let s = AVAudioSession.sharedInstance()
-        // Build 15 (owner): UI sounds follow the silent switch. .ambient is muted by the switch and mixes with
-        // other audio; haptics still play. Haptics and system sounds stay allowed while recording.
-        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? s.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? s.setPreferredIOBufferDuration(0.005)
+        applyCategory()
+    }
+
+    // MARK: audio session (one owner)
+
+    // Owner (2026-12-11): "switched from photo to video, the app froze, the picture stopped and the sound went".
+    // The capture session used to rewrite the app's audio session by itself when the mic was added for video
+    // (.playAndRecord, earpiece route, not mixable) and never put it back, while the launch path set .ambient on a
+    // background thread at the same time. Now the capture session never touches it
+    // (automaticallyConfiguresApplicationAudioSession = false) and every change goes through here, serialised.
+    private static let sessionLock = NSLock()
+    private static var wantRecording = false
+
+    /// Video with the mic: .playAndRecord (videoRecording mode) on the loudspeaker, mixable, so the clip gets
+    /// sound and the UI sounds keep playing out loud. Otherwise .ambient: UI sounds follow the silent switch
+    /// (build 15, owner). Safe from any thread.
+    static func setRecordingAudio(_ on: Bool) {
+        sessionLock.lock()
+        wantRecording = on
+        applyCategory()
+        sessionLock.unlock()
+        DispatchQueue.main.async { Feedback.shared.wake() }
+    }
+
+    /// Back to the category the camera needs right now (after a sound print recorded or played).
+    static func restoreAudioSession() {
+        sessionLock.lock()
+        applyCategory()
+        sessionLock.unlock()
+        if Thread.isMainThread { Feedback.shared.wake() } else { DispatchQueue.main.async { Feedback.shared.wake() } }
+    }
+
+    static var recordingAudio: Bool {
+        sessionLock.lock(); defer { sessionLock.unlock() }
+        return wantRecording
+    }
+
+    /// Caller holds sessionLock.
+    private static func applyCategory() {
+        let s = AVAudioSession.sharedInstance()
+        if wantRecording {
+            try? s.setCategory(.playAndRecord, mode: .videoRecording,
+                               options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        } else {
+            try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        }
         try? s.setActive(true)
     }
 
