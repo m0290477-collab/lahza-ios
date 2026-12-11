@@ -479,6 +479,7 @@ struct DecorateView: View {
         }
         .environment(\.colorScheme, .dark)
         .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("deco.view")
         .onAppear(perform: load)
         .onChange(of: colourKey) { _, _ in refreshPreview() }
