@@ -1,24 +1,33 @@
 name: rbshots
 on:
-  push:
-    branches: [realbody]
-    paths: [app/**, .github/workflows/rbshots.yml]
   workflow_dispatch:
     inputs:
       runner:
         description: "Runner label"
         required: false
         default: "macos-15"
+      themes:
+        description: "camera ids to shoot (space separated)"
+        required: false
+        default: "sunny night"
+      sizes:
+        description: "se pro promax"
+        required: false
+        default: "pro"
+      ui:
+        description: "yes = also drawer / settings / customize / roll / print"
+        required: false
+        default: "yes"
 permissions:
   contents: read
 concurrency:
-  group: lahza-rbshots-${{ github.ref }}
+  group: lahza-rbshots-${{ github.ref }}-${{ inputs.sizes }}-${{ inputs.themes }}
   cancel-in-progress: true
 jobs:
   shots:
     if: github.actor == 'm0290477-collab'
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,12 +43,16 @@ jobs:
         id: build
         run: |
           mkdir -p out
-          DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[-1])")
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
           echo "RT=$RT" >> $GITHUB_ENV
-          UDID=$(xcrun simctl create lahza "$DT" "$RT"); echo "UDID=$UDID" >> $GITHUB_ENV
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UDID" \
+          pick() { xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];k=sys.argv[1]
+          f={'se':lambda n:'SE' in n,'pro':lambda n:'Pro' in n and 'Max' not in n,'promax':lambda n:'Pro Max' in n}[k]
+          c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and f(x['name'])];print(c[-1])" $1; }
+          for s in ${{ inputs.sizes }}; do U=$(xcrun simctl create lz_$s "$(pick $s)" "$RT"); echo "U_$s=$U" >> $GITHUB_ENV; xcrun simctl boot "$U"; done
+          FIRST=$(echo ${{ inputs.sizes }} | cut -d' ' -f1)
+          UF=$(xcrun simctl list devices -j | python3 -c "import json,sys;print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name']=='lz_'+sys.argv[1]][0])" $FIRST)
+          xcrun simctl bootstatus "$UF" -b
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$UF" \
             -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || {
             echo "==== ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -80; grep -E "error:" -A3 /tmp/build.log | head -300 > out/build_errors.txt; exit 1; }
           echo build ok
@@ -49,25 +62,27 @@ jobs:
           APP=$(find build/dd/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "Lahza.app" | head -1)
           BID=com.irqus.lahza
           mkdir -p out/shots
-          run() { # udid tag
-            local U=$1 tag=$2
+          for s in ${{ inputs.sizes }}; do
+            U=$(printenv U_$s); xcrun simctl bootstatus "$U" -b > /dev/null
             xcrun simctl install "$U" "$APP"
             xcrun simctl status_bar "$U" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
             shoot() { local name=$1 scene=$2 wait=$3; shift 3
               xcrun simctl terminate "$U" "$BID" 2>/dev/null; sleep 1
-              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@"
-              sleep "$wait"; echo "shot ${tag}_${name}"; xcrun simctl io "$U" screenshot "out/shots/${tag}_${name}.png" > /dev/null 2>&1; }
-            for th in sunny night; do
-              shoot "${th}_before" none 9 -theme $th --drawnBody
-              shoot "${th}_after" none 9 -theme $th
-            done
-            shoot sunny_drawer drawer 9 -theme sunny -look baghdad_dusk
-            shoot night_print print 10 --hold-print -theme night -look desert_gold
-            shoot night_flash none 8 -theme night -flash on
-            shoot coral_after none 8 -theme coral
-          }
-          run "$UDID" pro
-          ls out/shots
+              xcrun simctl launch "$U" "$BID" --ui-testing --demo --reset --onboarded -AppleLanguages "(en)" -AppleLocale en_US -scene "$scene" "$@" > /dev/null
+              sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${s}_${name}.png" > /dev/null 2>&1 && echo "shot ${s}_${name}"; }
+            for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
+            if [ "${{ inputs.ui }}" = yes ]; then
+              T1=$(echo ${{ inputs.themes }} | cut -d' ' -f1)
+              shoot "ui_drawer" drawer 8 -theme $T1 -look baghdad_dusk
+              shoot "ui_settings" settings 8 -theme $T1
+              shoot "ui_customize" customize 9 -theme $T1
+              shoot "ui_styles" styles 8 -theme $T1
+              shoot "ui_roll" roll 9 -theme $T1
+              shoot "ui_print" print 10 --hold-print -theme $T1 -look desert_gold
+              shoot "ui_front" front 8 -theme $T1
+            fi
+          done
+          ls out/shots | wc -l
       - uses: actions/upload-artifact@v4
         if: always()
         with:
