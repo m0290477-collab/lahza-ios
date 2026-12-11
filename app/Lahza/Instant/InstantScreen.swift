@@ -1152,7 +1152,7 @@ struct FlashStateChip: View {
             Image(systemName: mode == 0 ? "bolt.slash.fill" : "bolt.fill")
             if mode == 2 { Text(verbatim: "A") }
         }
-        .font(.system(size: fs, weight: .black, design: .rounded))
+        .font(.system(size: fs, weight: .semibold))
         .foregroundStyle(glyph)
         .padding(.horizontal, 5 * u)
         .frame(minWidth: chip * 1.25, minHeight: chip, maxHeight: chip)

@@ -4,12 +4,13 @@ import UIKit
 /// The instant camera's palette: coral-pink body, sky-blue parts, warm cream prints and backgrounds.
 enum Clay {
     /// Body and button colours follow the chosen colourway (Customize); the rest of the UI stays cream.
-    static var coral: Color { ThemeStore.shared.theme.color(.body) }
-    static var coralLight: Color { ThemeStore.shared.theme.light(.body) }
-    static var coralDeep: Color { ThemeStore.shared.theme.deep(.body) }
-    static var sky: Color { ThemeStore.shared.theme.color(.buttons) }
-    static var skyLight: Color { ThemeStore.shared.theme.light(.buttons) }
-    static var skyDeep: Color { ThemeStore.shared.theme.deep(.buttons) }
+    /// Build 23 (owner: "a kids' app"): UI fills take muted, grown-up versions of the camera's colours.
+    static var coral: Color { ThemeStore.shared.theme.rgb(.body).muted.color }
+    static var coralLight: Color { ThemeStore.shared.theme.rgb(.body).muted.tone(0.12).color }
+    static var coralDeep: Color { ThemeStore.shared.theme.rgb(.body).muted.tone(-0.18).color }
+    static var sky: Color { ThemeStore.shared.theme.rgb(.buttons).muted.color }
+    static var skyLight: Color { ThemeStore.shared.theme.rgb(.buttons).muted.tone(0.12).color }
+    static var skyDeep: Color { ThemeStore.shared.theme.rgb(.buttons).muted.tone(-0.18).color }
     /// Build 14: the app's surfaces and accents follow the selected camera (owner 23:53: "the app's colour must
     /// change"). Sheets stay light tints of the mood so dark text keeps its contrast; the full-screen backdrops
     /// (camera, album, print viewer, intro) take the mood's own colours, dark ones included.
@@ -34,7 +35,7 @@ enum Clay {
     static var onAccent: Color { pal.accentLuma > 0.62 ? Color.black : Color.white }
     static let glass = Color(red: 0.13, green: 0.15, blue: 0.20)
     static let rec = Color(red: 0.93, green: 0.22, blue: 0.20)
-    static let shadow = Color(red: 0.45, green: 0.28, blue: 0.22)
+    static let shadow = Color(red: 0.0, green: 0.0, blue: 0.0)
 
     /// Soft studio backdrop: warm cream at the top melting into pale sky blue (or the mood's own backdrop).
     static var backdrop: LinearGradient {
@@ -48,12 +49,9 @@ enum Clay {
     static var onBackdrop: Color { Color.white.opacity(0.8) }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        // real-body cameras (Sunny, Night): a clean grotesk, a step lighter and a touch smaller (owner: "kids' app")
-        if RealSkin.on(ThemeStore.shared.theme) {
-            let w: Font.Weight = (weight == .heavy || weight == .black) ? .semibold : (weight == .bold ? .medium : weight)
-            return .system(size: size * 0.92, weight: w, design: .default)
-        }
-        return .system(size: size, weight: weight, design: .rounded)
+        // build 23: one refined grotesk everywhere, a step lighter and a touch smaller (owner: "kids' app")
+        let w: Font.Weight = (weight == .heavy || weight == .black) ? .semibold : (weight == .bold ? .medium : weight)
+        return .system(size: size * 0.92, weight: w, design: .default)
     }
 }
 
@@ -61,27 +59,30 @@ enum Clay {
 /// surfaces tinted to the selected camera (like its body), dark ink, accent text darkened until it reads at
 /// WCAG 4.5:1 or better on both the surface and the cards. Checked for every preset (b17/contrast.py).
 enum Warm {
-    static let creamRGB = RGB(0.985, 0.965, 0.925)
-    static let whiteRGB = RGB(0.998, 0.992, 0.978)
-    static let inkRGB = RGB(0.235, 0.180, 0.160)
-    static let softRGB = RGB(0.400, 0.330, 0.300)
-    static let ink = Color(red: 0.235, green: 0.180, blue: 0.160)
-    static let inkSoft = Color(red: 0.400, green: 0.330, blue: 0.300)
+    // Build 23 (owner: the app looked like a kids' app next to the reference): the PRO panel, Settings, album and
+    // Customize use a dark graphite surface, hairline edges, warm off-white type and a muted accent. The names stay
+    // ("Warm") so every screen follows; accent text is lifted until it reads at 4.5:1 on the surface and cards.
+    static let creamRGB = RGB(0.085, 0.085, 0.092)
+    static let whiteRGB = RGB(0.125, 0.125, 0.135)
+    static let inkRGB = RGB(0.925, 0.910, 0.885)
+    static let softRGB = RGB(0.620, 0.605, 0.585)
+    static let ink = Color(red: 0.925, green: 0.910, blue: 0.885)
+    static let inkSoft = Color(red: 0.620, green: 0.605, blue: 0.585)
 
     /// The tint: the body colour, or the camera's accent when the body is dark (Rage, Luxury, Night...).
     private static var tintRGB: RGB {
         let b = ThemeStore.shared.theme.rgb(.body)
         return b.luma > 0.35 ? b : Clay.pal.accentRGB
     }
-    static var surfaceRGB: RGB { creamRGB.mixed(tintRGB, 0.16) }
-    static var cardRGB: RGB { whiteRGB.mixed(tintRGB, 0.07) }
-    static var deepRGB: RGB { creamRGB.mixed(tintRGB, 0.26) }
+    static var surfaceRGB: RGB { creamRGB.mixed(tintRGB, 0.035) }
+    static var cardRGB: RGB { whiteRGB.mixed(tintRGB, 0.03) }
+    static var deepRGB: RGB { RGB(0.21, 0.21, 0.225).mixed(tintRGB, 0.05) }
     static var surface: Color { surfaceRGB.color }
     static var card: Color { cardRGB.color }
     static var deep: Color { deepRGB.color }
     /// The camera's accent as text: darkened towards the ink until it reads on the surface and the cards.
     static var accentText: Color {
-        var a = Clay.pal.accentRGB
+        var a = Clay.pal.accentRGB.muted
         let s = surfaceRGB, c = cardRGB
         for _ in 0..<40 {
             if min(a.contrast(s), a.contrast(c)) >= 4.5 { break }
@@ -90,7 +91,10 @@ enum Warm {
         return a.color
     }
     /// Ink on a filled accent / body pill.
-    static func ink(on fill: RGB) -> Color { fill.contrast(inkRGB) >= fill.contrast(RGB(1, 1, 1)) ? ink : Color.white }
+    static func ink(on fill: RGB) -> Color {
+        let dark = RGB(0.10, 0.10, 0.11)
+        return fill.contrast(dark) >= fill.contrast(RGB(1, 1, 1)) ? dark.color : Color.white
+    }
 
     static func fill<S: InsettableShape>(_ s: S) -> ClayFill<S> {
         ClayFill(shape: s, light: card, base: surface, deep: deep, highlight: 0.7)
@@ -98,6 +102,13 @@ enum Warm {
 }
 
 extension RGB {
+    /// A grown-up version of a colour: saturation pulled ~35 % towards its own grey and very bright tones calmed.
+    var muted: RGB {
+        let l = luma
+        var m = mixed(RGB(l, l, l), 0.35)
+        if l > 0.72 { m = m.mixed(RGB(0.78, 0.76, 0.72), 0.25) }
+        return m.clamped
+    }
     func mixed(_ o: RGB, _ k: Double) -> RGB { RGB(r + (o.r - r) * k, g + (o.g - g) * k, b + (o.b - b) * k) }
     /// WCAG relative luminance and contrast ratio.
     var relativeLuminance: Double {
@@ -120,15 +131,11 @@ struct ClayFill<S: InsettableShape>: View {
 
     var body: some View {
         ZStack {
-            shape.fill(LinearGradient(colors: [light, base, deep], startPoint: .top, endPoint: .bottom))
-            // top-left gloss
-            shape.inset(by: 1.5)
-                .stroke(LinearGradient(colors: [Color.white.opacity(highlight), Color.white.opacity(0)],
-                                       startPoint: .topLeading, endPoint: .center), lineWidth: 2.5)
-            // bottom rim shade
-            shape.inset(by: 1)
-                .stroke(LinearGradient(colors: [Color.black.opacity(0), deep.opacity(0.7)],
-                                       startPoint: .center, endPoint: .bottom), lineWidth: 2)
+            // build 23: a satin fill (a gentle top-to-bottom falloff) with a hairline lit edge, no candy gloss
+            shape.fill(LinearGradient(colors: [base.mixedWith(light, 0.35), base, base.mixedWith(deep, 0.35)], startPoint: .top, endPoint: .bottom))
+            shape.inset(by: 0.5)
+                .stroke(LinearGradient(colors: [Color.white.opacity(0.10 + 0.1 * highlight), Color.white.opacity(0.02)],
+                                       startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
     }
 }
@@ -136,7 +143,7 @@ struct ClayFill<S: InsettableShape>: View {
 extension ClayFill {
     static func coral(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.coralLight, base: Clay.coral, deep: Clay.coralDeep) }
     static func sky(_ s: S) -> ClayFill { ClayFill(shape: s, light: Clay.skyLight, base: Clay.sky, deep: Clay.skyDeep) }
-    static func cream(_ s: S) -> ClayFill { ClayFill(shape: s, light: Color(white: 0.26), base: Color(white: 0.18), deep: Color(white: 0.11), highlight: 0.3) }
+    static func cream(_ s: S) -> ClayFill { ClayFill(shape: s, light: Color(white: 0.24), base: Color(white: 0.17), deep: Color(white: 0.11), highlight: 0.3) }
 }
 
 /// Round plastic push button (sky by default) that sinks when pressed, with its own sound + haptic.
@@ -151,12 +158,11 @@ struct ClayButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
         ZStack {
-            Circle().fill(Clay.shadow.opacity(0.28)).offset(y: down ? 1 : 3.5).blur(radius: 2.5)
+            Circle().fill(Color.black.opacity(0.35)).offset(y: down ? 0.5 : 2).blur(radius: 2)
             fill
             configuration.label
-                .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
-                .foregroundStyle(tone == .cream ? Clay.ink : Color.white)
-                .shadow(color: Color.black.opacity(0.18), radius: 0, y: 1)
+                .font(.system(size: size * 0.34, weight: .medium))
+                .foregroundStyle(tone == .cream ? Clay.ink : Color.white.opacity(0.92))
             if lit {
                 Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2).padding(2)
             }
@@ -183,7 +189,7 @@ struct PillSwitch: View {
     var width: CGFloat
     var height: CGFloat
     var onTone: Color = Clay.sky
-    var offTone: Color = Color(red: 0.80, green: 0.78, blue: 0.74)
+    var offTone: Color = Color(red: 0.24, green: 0.24, blue: 0.25)
 
     var body: some View {
         ZStack(alignment: on ? .trailing : .leading) {
@@ -192,8 +198,9 @@ struct PillSwitch: View {
                 .overlay(Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 1))
                 .overlay(Capsule().inset(by: 2).stroke(Color.black.opacity(0.10), lineWidth: 2).blur(radius: 1.5).offset(y: 1).clipShape(Capsule()))
             ZStack {
-                ClayFill.cream(Circle())
-                Circle().strokeBorder(on ? Clay.skyDeep.opacity(0.6) : Color.black.opacity(0.12), lineWidth: 1.5)
+                // build 23: a brushed-metal knob
+                Circle().fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.80)], startPoint: .top, endPoint: .bottom))
+                Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5)
             }
             .frame(width: height - 6, height: height - 6)
             .padding(3)
@@ -279,9 +286,10 @@ struct AppPalette {
     let accentRGB: RGB
 
     private static func make(_ a: UInt32, _ k: UInt32) -> AppPalette {
-        let c = hexRGB(a)
+        // build 23: muted accents (no candy brights)
+        let c = hexRGB(a).muted, k2 = hexRGB(k).muted
         return AppPalette(surface: Color(red: 0.07, green: 0.07, blue: 0.075), surfaceLight: Color(red: 0.11, green: 0.11, blue: 0.118),
-                          surfaceDeep: Color(red: 0.2, green: 0.2, blue: 0.215), accent: c.color, accentSky: hexRGB(k).color, accentLuma: c.luma, accentRGB: c)
+                          surfaceDeep: Color(red: 0.2, green: 0.2, blue: 0.215), accent: c.color, accentSky: k2.color, accentLuma: c.luma, accentRGB: c)
     }
 
     static func `for`(_ m: Mood?) -> AppPalette {
@@ -321,4 +329,9 @@ extension View {
             Rectangle().overlay { mask().blendMode(.destinationOut) }.compositingGroup()
         }
     }
+}
+
+extension Color {
+    /// Linear mix of two colours (sRGB), for satin fills.
+    func mixedWith(_ o: Color, _ k: Double) -> Color { RGB(self).mixed(RGB(o), k).color }
 }

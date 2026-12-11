@@ -24,7 +24,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
-          ./blender-4.2.5-linux-x64/blender -b -P tools/realbody.py -- ${{ matrix.theme }} $PWD/out 96 1050 2>&1 | grep -v "^Fra:\|Sample\|Path Tracing\|Denois\|Updating\|Synchroniz\|Loading" | tail -60
+          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/realbody.py -- ${{ matrix.theme }} $PWD/out 96 1050 2>&1 | grep -v "^Fra:\|Sample\|Path Tracing\|Denois\|Updating\|Synchroniz\|Loading" | tail -60
           ls -la out
       - uses: actions/upload-artifact@v4
         if: always()

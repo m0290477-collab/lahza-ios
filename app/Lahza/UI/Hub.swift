@@ -90,10 +90,10 @@ struct CameraHeroCard: View {
             Image(systemName: "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.inkSoft)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(LinearGradient(colors: [t.light(.body).opacity(0.45), Warm.card], startPoint: .topLeading, endPoint: .bottomTrailing)))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.9), lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LinearGradient(colors: [t.rgb(.body).muted.color.opacity(0.16), Warm.card], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
         .shadow(color: Clay.shadow.opacity(0.14), radius: 8, y: 4)
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture { Feedback.shared.play(.pop); customize() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -155,9 +155,9 @@ struct HubRow: View {
                 Image(systemName: isArabicUI ? "chevron.left" : "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.inkSoft)
             }
             .padding(.horizontal, 14).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 26, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(LinearGradient(colors: [Warm.card, Warm.card.opacity(0.92)], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Warm.deep.opacity(0.6), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 0.75))
             .shadow(color: Clay.shadow.opacity(0.12), radius: 7, y: 4)
         }
         .buttonStyle(PressStyle(depth: 2))
@@ -349,7 +349,7 @@ struct StyleRow: View {
                 }
                 .frame(width: 58, height: 58)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(current ? Clay.accent : Color.white, lineWidth: current ? 3 : 1.5))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(current ? Clay.accent : Color.white.opacity(0.12), lineWidth: current ? 2 : 0.75))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(verbatim: look.code).font(Clay.font(12, .heavy)).foregroundStyle(Warm.inkSoft).monospacedDigit()
@@ -398,8 +398,8 @@ struct StyleDetailView: View {
                     if let s = sample { Image(uiImage: s).resizable().scaledToFill() } else { ProgressView() }
                 }
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white, lineWidth: 4))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
                 .shadow(color: Clay.shadow.opacity(0.25), radius: 10, y: 6)
                 HStack {
                     Text(verbatim: look.code).font(Clay.font(14, .heavy)).foregroundStyle(Warm.inkSoft)
@@ -977,23 +977,17 @@ struct ChunkyIcon: View {
     let size: CGFloat
 
     var body: some View {
-        let r = size * 0.3
+        // build 23: a machined graphite tile with a hairline edge and a fine line icon in the muted accent
+        let r = size * 0.24
         ZStack {
-            RoundedRectangle(cornerRadius: r, style: .continuous).fill(tint.opacity(0.55))
-                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).fill(Color.black.opacity(0.22)))
-                .offset(y: size * 0.07)
             RoundedRectangle(cornerRadius: r, style: .continuous)
-                .fill(LinearGradient(colors: [tint.opacity(0.78), tint], startPoint: .top, endPoint: .bottom))
-            Ellipse().fill(LinearGradient(colors: [Color.white.opacity(0.55), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
-                .frame(width: size * 0.78, height: size * 0.42)
-                .offset(y: -size * 0.2)
-            RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(Color.white.opacity(0.45), lineWidth: 1.5)
-            Image(systemName: symbol).font(.system(size: size * 0.42, weight: .heavy)).foregroundStyle(.white)
-                .shadow(color: Color.black.opacity(0.28), radius: 0, x: 0, y: 2)
+                .fill(LinearGradient(colors: [Color(white: 0.19), Color(white: 0.12)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: r, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+            Image(systemName: symbol).font(.system(size: size * 0.36, weight: .regular)).foregroundStyle(RGB(tint).muted.mixed(RGB(0.93, 0.91, 0.88), 0.25).color)
         }
+        .frame(width: size * 0.78, height: size * 0.78)
         .frame(width: size, height: size)
-        .rotationEffect(.degrees(-5))
-        .shadow(color: tint.opacity(0.45), radius: 6, y: 5)
         .drawingGroup()
     }
 }

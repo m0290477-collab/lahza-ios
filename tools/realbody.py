@@ -898,7 +898,7 @@ PASSES = {
     "fliptrack": (["fliptrack"], [], ["facecatch"], (FLIP[0] - 0.15, FLIP[1] - 0.10, FLIP[0] + 0.15, FLIP[1] + 0.10), PX),
     "flipknob": (["flipknob"], [], ["facecatch"], (KN[0] - 0.07, KN[1] - 0.07, KN[0] + 0.07, KN[1] + 0.07), PX),
     "flash": (["flash"], ["plate"], [], (FLASH[0] - 0.04, -(LIFT + 0.045), FLASH[0] + FLASH[2] + 0.04, 0.02), PX),
-    "top": (["top"], ["plate", "flash"], ["topcatch", "wall"], (-0.12, -(LIFT + 0.13), 1.12, 0.12), PX),
+    "top": (["top"], ["plate", "flash"], ["topcatch", "wall"], (-0.12, -(LIFT + 0.13), 1.12, 0.25), PX),
     "strap": (["strap"], ["plate"], ["wall"], (-0.10, LUG[1] - 0.05, 0.03, BH - 0.1), PX),
 }
 ONLY = os.environ.get("RB_ONLY", "")
