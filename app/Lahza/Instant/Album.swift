@@ -47,7 +47,7 @@ struct AlbumView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: selected?.id)
+        .animation(.spring(response: 0.25, dampingFraction: 0.86), value: selected?.id)
         .environment(\.colorScheme, .dark)
         .onAppear {
             roll.warmThumbnails(items)

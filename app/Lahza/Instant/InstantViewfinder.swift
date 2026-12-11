@@ -79,7 +79,7 @@ struct ViewfinderWindow: View {
         }
         .frame(width: ow, height: oh)
         .position(x: lay.window.midX, y: lay.window.midY)
-        .animation(.spring(response: 0.42, dampingFraction: 0.8), value: video)
+        .animation(.spring(response: 0.25, dampingFraction: 0.82), value: video)
         }
     }
 }

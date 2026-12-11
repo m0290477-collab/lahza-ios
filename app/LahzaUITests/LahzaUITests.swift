@@ -488,6 +488,36 @@ final class LahzaUITests: XCTestCase {
         shot("f2_saved_\(name)")
     }
 
+    /// Build 60 (owner: taps and sections feel heavy): wall-clock from an XCUITest tap to the result on screen
+    /// (album open, album close, grid <-> wall, print open). Includes XCUITest's own tap + query overhead
+    /// (~100-300 ms on the CI simulator), so these are upper bounds; the main-thread lag probe is printed too.
+    func testSectionTiming() {
+        launch(["-scene", "roll", "-demo-roll", "20"])
+        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 240), "album opens with the demo roll")
+        sleep(2)
+        func timed(_ id: String, until target: String, _ ok: @escaping (XCUIElement) -> Bool = { $0.exists }) -> Int {
+            let e = el(id); XCTAssertTrue(e.waitForExistence(timeout: 20), "missing \(id)")
+            let t = el(target); let t0 = Date()
+            e.tap()
+            while Date().timeIntervalSince(t0) < 15, !ok(t) { usleep(20_000) }
+            return Int(Date().timeIntervalSince(t0) * 1000)
+        }
+        var close: [Int] = [], open: [Int] = [], wall: [Int] = [], grid: [Int] = [], detail: [Int] = []
+        for _ in 0..<3 {
+            wall.append(timed("roll.wallToggle", until: "wall.item.0"))
+            grid.append(timed("roll.wallToggle", until: "roll.item.0"))
+            close.append(timed("roll.close", until: "btn.shutter") { $0.isHittable })
+            sleep(1)
+            open.append(timed("btn.roll", until: "roll.item.0"))
+            sleep(1)
+        }
+        detail.append(timed("roll.item.0", until: "roll.fav"))
+        let med: ([Int]) -> Int = { $0.sorted()[$0.count / 2] }
+        print("PERF_METRICS section_ms album_open=\(open) album_close=\(close) to_wall=\(wall) to_grid=\(grid) print_open=\(detail) median_open=\(med(open)) median_close=\(med(close)) median_toggle=\(med(wall + grid))")
+        let probe = el("qa.engine")
+        if probe.exists { print("PERF_METRICS section_engine \(probe.value as? String ?? "")") }
+    }
+
     /// Build 60 (owner recording, build 59: toggling grid <-> wall turned tiles white and swapped them): the album
     /// with 20 prints keeps the same order and a picture on every tile across 5 round trips; album open timing.
     func testAlbumToggleStable() {
