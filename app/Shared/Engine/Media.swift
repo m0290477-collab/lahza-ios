@@ -1,4 +1,5 @@
 import AVFoundation
+import VideoToolbox
 import CoreImage
 import Photos
 import UIKit
@@ -125,7 +126,14 @@ final class Recorder {
             AVVideoCodecKey: codec,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(4_000_000, width * height * 6)],
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(4_000_000, width * height * 6),
+                                              AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main_AutoLevel as String,
+                                              AVVideoExpectedSourceFrameRateKey: 30],
+            // frames are rendered in sRGB (Rec. 709 primaries): tag the file so Photos and players show the
+            // same colours as the viewfinder (untagged clips can look washed out or too contrasty on some players)
+            AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                                        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                                        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
         ]
         let vin = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         vin.expectsMediaDataInRealTime = true

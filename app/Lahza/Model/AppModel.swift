@@ -286,6 +286,9 @@ final class AppModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] covered in
                 guard let self else { return }
+                // battery (audit M4): GPS only while the camera itself shows (Embed location on); the last fix is
+                // kept, so a shot right after closing the album still gets a location
+                if covered { self.location.stop() } else if self.settings.embedLocation { self.location.start() }
                 if self.shotMode == .dual {
                     // photo fun: in Dual the multi-cam session owns the cameras (the main session stays paused)
                     if covered { self.dual.stop() } else { self.dual.start() }
@@ -311,7 +314,7 @@ final class AppModel: ObservableObject {
             engine.maxResolution = s.maxResolution
             engine.applyResolution()
         }
-        if s.embedLocation { location.start() } else { location.stop() }
+        if s.embedLocation, !(showRoll || showCustomize || showSettings || showIntro) { location.start() } else { location.stop() }
         let vis = LookLibrary.shared.looks.filter { !s.hiddenLooks.contains($0.id) || $0.id == "natural" }
         if vis.map(\.id) != visibleLooks.map(\.id) {
             visibleLooks = vis
@@ -474,6 +477,9 @@ final class AppModel: ObservableObject {
     func setMode(_ m: CaptureMode) {
         guard m != engine.mode, !engine.isRecording else { return }
         if m == .video && shotMode != .single { shotMode = .single }
+        // audit M5: a sound print still recording (3 s after a photo) owns the mic and the audio session; finish it
+        // now (the print keeps what was heard) before video takes the session and adds the mic to the capture session
+        if m == .video { SoundPrints.shared.finishEarly() }
         if engine.mode == .video && engine.flash == .on { engine.cycleFlash() }
         feel.play(.slide)
         engine.setMode(m)

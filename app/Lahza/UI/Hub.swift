@@ -982,8 +982,14 @@ struct MoodBodiesPanel: View {
                                 .frame(height: 112)
                             HStack(spacing: 4) {
                                 if let m = t.mood { MoodGlyph(mood: m, d: 14) }
-                                Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                                // audit S5: "Energy", "Lilac", "Mint" were cut off (one line, scaled to 0.6 next to the
+                                // glyph on narrow cells); now they may wrap onto a second line instead of clipping
+                                Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(2).minimumScaleFactor(0.85)
+                                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                                    .layoutPriority(1)
                             }
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 34)
                             .foregroundStyle(Warm.ink)
                         }
                         .frame(maxWidth: .infinity)

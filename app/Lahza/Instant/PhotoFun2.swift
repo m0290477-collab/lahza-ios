@@ -28,7 +28,8 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
 
     /// Starts a short recording; `done` gets the file (in the temporary folder) or nil.
     func record(_ done: @escaping (URL?) -> Void) {
-        guard !recording, Self.micAllowed, !LaunchArgs.demo else { done(nil); return }
+        // audit M5: never in video mode (the video session owns the mic and the .videoRecording category)
+        guard !recording, Self.micAllowed, !LaunchArgs.demo, !Feedback.recordingAudio else { done(nil); return }
         stopPlayback()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-sound-\(UUID().uuidString).m4a")
         let s = AVAudioSession.sharedInstance()
@@ -48,6 +49,13 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
             restore()
             done(nil)
         }
+    }
+
+    /// Audit M5: stop a sound print that is still recording (the photo -> video switch); the delegate delivers the
+    /// part recorded so far and restores the session for the new mode.
+    func finishEarly() {
+        guard recording, let r = recorder, r.isRecording else { return }
+        r.stop()
     }
 
     func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {

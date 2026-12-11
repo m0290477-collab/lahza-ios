@@ -64,7 +64,7 @@ struct RootView: View {
                 // not while the album / Customize / Settings still covers the camera (heat)
                 if !model.engine.pausedForCover { model.engine.start() }
             }
-            if p == .background { model.engine.stop() }
+            if p == .background { model.engine.stop(); model.feel.sleep() }
         }
     }
 

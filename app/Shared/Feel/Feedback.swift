@@ -154,11 +154,41 @@ final class Feedback {
     /// Back in the foreground (or after an interruption): reactivate the audio session and restart both engines.
     func wake() {
         try? AVAudioSession.sharedInstance().setActive(true)
-        if !audio.isRunning, !nodes.isEmpty { try? audio.start() }
+        if !audio.isRunning, !nodes.isEmpty { try? audio.start(); scheduleIdlePause() }
         if let e = engine, hapticsStopped {
             if (try? e.start()) != nil { hapticsStopped = false }
         }
     }
+
+    /// Background (audit M1, battery): stop the sound engine and the haptic engine; wake() / the next play restarts them.
+    func sleep() {
+        idleWork?.cancel(); idleWork = nil
+        if audio.isRunning { audio.pause() }
+        if let e = engine, !hapticsStopped { e.stop(completionHandler: nil); hapticsStopped = true }
+    }
+
+    /// Audit M1: the AVAudioEngine used to run the whole time the app was open (a live IO cycle on the audio
+    /// thread even in silence). It now pauses ~2.5 s after the last UI sound and restarts on the next one
+    /// (start() from paused is a few ms; the session stays active so the route is kept).
+    private var idleWork: DispatchWorkItem?
+    private func scheduleIdlePause() {
+        idleWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.audio.isRunning else { return }
+            if self.nodes.contains(where: { $0.isPlaying && $0.engine != nil && self.isBusy($0) }) {
+                self.scheduleIdlePause(); return
+            }
+            self.audio.pause()
+        }
+        idleWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
+    }
+    /// A node still has queued audio (long sounds such as the projector loop).
+    private func isBusy(_ n: AVAudioPlayerNode) -> Bool {
+        guard let rt = n.lastRenderTime, let pt = n.playerTime(forNodeTime: rt) else { return false }
+        return busyUntil[ObjectIdentifier(n)].map { Double(pt.sampleTime) / pt.sampleRate < $0 } ?? false
+    }
+    private var busyUntil: [ObjectIdentifier: Double] = [:]
 
     /// For the intro log and Settings → Controls → Test: what is actually working on this device.
     var status: [String: Any] {
@@ -190,7 +220,9 @@ final class Feedback {
         do {
             let e = try CHHapticEngine()
             e.playsHapticsOnly = true
-            e.isAutoShutdownEnabled = false
+            // battery (audit M1): let the system power the Taptic engine down when idle; haptic() restarts it on the
+            // next play (stoppedHandler marks it stopped)
+            e.isAutoShutdownEnabled = true
             e.resetHandler = { [weak self] in
                 guard let self else { return }
                 self.hapticsStopped = (try? self.engine?.start()) == nil
@@ -308,6 +340,8 @@ final class Feedback {
         if wantRecording {
             try? s.setCategory(.playAndRecord, mode: .videoRecording,
                                options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            // clip sound at 48 kHz, as Apple's Camera (a preference: the route decides; free when it already is)
+            try? s.setPreferredSampleRate(48_000)
         } else {
             try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         }
@@ -343,8 +377,11 @@ final class Feedback {
             nodes.append(n)
         }
         try? audio.start()
+        scheduleIdlePause()
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
-            try? self?.audio.start()
+            guard let self else { return }
+            try? self.audio.start()
+            self.scheduleIdlePause()
         }
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
             self?.wake()
@@ -400,6 +437,9 @@ final class Feedback {
         n.volume = volume
         n.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
         n.play()
+        // player time restarts at 0 on play(): the node is busy until it has rendered the whole buffer
+        busyUntil[ObjectIdentifier(n)] = Double(buf.frameLength) / buf.format.sampleRate
+        scheduleIdlePause()
     }
 }
 
