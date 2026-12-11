@@ -469,6 +469,7 @@ struct DecorateView: View {
     @State private var videoURL: URL?
     @State private var exporter: VideoEditExporter?
     @State private var exportProgress: Double?
+    @State private var exportError: String?
     private var isVideo: Bool { item.isVideo }
     @State private var projector: AVAudioPlayer?
     private var tabs: [EditTab] { isVideo ? EditTab.allCases : EditTab.allCases.filter { $0 != .effects } }
@@ -491,6 +492,17 @@ struct DecorateView: View {
             }
             if let p = exportProgress, !saved {
                 exportOverlay(p)
+            }
+            if let msg = exportError, !saved {
+                Text(verbatim: msg)
+                    .font(Clay.font(15, .heavy)).foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.black.opacity(0.85)))
+                    .padding(.horizontal, 30)
+                    .transition(.opacity)
+                    .onTapGesture { exportError = nil }
+                    .accessibilityIdentifier("video.export.error")
             }
             if saved {
                 Label(L("deco.saved"), systemImage: "checkmark.circle.fill")
@@ -762,7 +774,7 @@ struct DecorateView: View {
             ForEach(recipe.stickers) { st in
                 stickerNode(st, size: size)
             }
-            if isVideo, let m = recipe.motionKind { MotionOverlay(kind: m, size: size).id(m.rawValue) }
+            if isVideo, let m = recipe.motionKind { MotionOverlay(kind: m, size: size, paused: exportProgress != nil).id(m.rawValue) }
         }
         .frame(width: size.width, height: size.height)
         .overlay(alignment: .topTrailing) { if isVideo { muteButton } }
@@ -1378,12 +1390,17 @@ struct DecorateView: View {
         ex.run(job, layers: layers, geom: geom, progress: { p in exportProgress = p }) { url in
             exporter = nil
             guard let url else {
-                // cancelled or failed: back to editing
+                // cancelled or failed: back to editing (build 54: a failure says so, it never crashes)
                 exportProgress = nil
                 saving = false
                 video.resume()
                 syncProjector()
-                if !ex.isCancelled { Feedback.shared.play(.button) }
+                if !ex.isCancelled {
+                    Feedback.shared.play(.button)
+                    exportError = ex.failure == .memory ? "Not enough free memory to save this video. Close other apps and try again."
+                                                        : "This video couldn't be saved. Please try again."
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { exportError = nil }
+                }
                 return
             }
             exportProgress = 1

@@ -429,10 +429,56 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Build 54 (owner crash on build 53): Save on a full-size clip (1080p, 60 fps, 10 s, stored on its side) with
+    /// exactly the owner's edit: Mono, Slow-mo, Snow, Developing, Video only. The export runs at full size (no
+    /// --small-export), finishes, the editor closes and the app is still running.
+    func testVideoSaveSlowSnowFullSize() {
+        launch(["-scene", "decorate-video", "--demo-export", "--demo-long"])
+        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 240), "video editor opens on the long clip")
+        XCTAssertEqual(el("export.photo").label, "Video only", "Video only choice")
+        tap("edit.tab.filters")
+        tap("edit.filter.mono")
+        tap("edit.tab.effects")
+        tap("fx.speed.slow")
+        tap("fx.motion.snow")
+        tap("fx.develop")
+        sleep(1)
+        XCTAssertTrue(el("fx.speed.slow").isSelected, "slow-mo on")
+        shot("s1_owner_recipe")
+        tap("deco.save")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        let done = el("deco.saved").waitForExistence(timeout: 1500) || !el("edit.auto").exists
+        XCTAssertFalse(el("video.export.error").exists, "no export error")
+        XCTAssertTrue(done, "full-size slow-mo video saved")
+        XCTAssertEqual(app.state, .runningForeground, "still running after the save")
+        sleep(3)
+        shot("s2_saved")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Build 54: full-size exports of the owner's recipe (1080p60 10 s, 4K) and every speed x moving sticker x 8mm combo,
+    /// with peak memory per run (the app's bench: -scene export-bench). Results print as VEXP_ lines.
+    func testVideoExportBench() {
+        launch(["-scene", "export-bench", "-bench", ProcessInfo.processInfo.environment["LZ_BENCH"] ?? "owner,4k,matrix,legacy"])
+        let probe = el("qa.bench")
+        XCTAssertTrue(probe.waitForExistence(timeout: 20), "bench probe")
+        var v = ""
+        let start = Date()
+        while Date().timeIntervalSince(start) < 2400 {
+            v = value("qa.bench")
+            if v.hasPrefix("done") { break }
+            sleep(5)
+        }
+        print("VEXP_RESULT \(v)")
+        XCTAssertTrue(v.hasPrefix("done pass"), "bench finished: \(v)")
+        XCTAssertTrue(v.contains("fail 0"), "every full-size export saved: \(v)")
+        XCTAssertEqual(app.state, .runningForeground, "still running after every export")
+    }
+
     /// Build 42: video extras (speed, moving stickers, developing, 8mm + projector) burn into the export; the clip then
     /// opens as a flipbook, which saves too; video prints play live on the album board.
     func testVideoEffects() {
-        launch(["-scene", "decorate-video", "--demo-export", "--live-prints", "--small-export"])
+        launch(["-scene", "decorate-video", "--demo-export", "--live-prints"])
         XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 45), "video editor opens")
         tap("edit.tab.effects")
         tap("fx.speed.boomerang")

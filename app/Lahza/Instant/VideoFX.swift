@@ -354,10 +354,12 @@ enum MotionStickers {
 struct MotionOverlay: View {
     let kind: MotionKind
     let size: CGSize
+    /// Build 54: held still while a save runs (the GPU and memory go to the export).
+    var paused = false
     @State private var start = Date()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { tl in
             let t = tl.date.timeIntervalSince(start)
             Canvas { ctx, sz in
                 let imgs = (0..<MotionStickers.spriteCount).map { ctx.resolve(Image(uiImage: MotionStickers.sprites[$0])) }
