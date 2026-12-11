@@ -81,6 +81,8 @@ jobs:
               shoot "ui_roll" roll 9 -theme $T1
               shoot "ui_print" print 10 --hold-print -theme $T1 -look desert_gold
               shoot "ui_front" front 8 -theme $T1
+              shoot "ui_decorate" decorate 11 -theme $T1
+              shoot "ui_auto" decorate 15 -theme $T1 --demo-auto
             fi
           done
           ls out/shots | wc -l

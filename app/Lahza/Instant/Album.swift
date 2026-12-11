@@ -297,7 +297,7 @@ struct DetailPage: View {
                             .padding(.bottom, bottomBand)
                     } else if let img = roll.image(live) {
                         // build 27 (owner): "Photo only" shows the bare photo, exactly what save / share hand out
-                        let bare = live.framed == true ? PrintExport.photoOnly(fromFramed: img) : img
+                        let bare = live.framed == true && live.noFrame != true ? PrintExport.photoOnly(fromFramed: img) : img
                         Image(uiImage: bare).resizable().scaledToFit()
                             .frame(maxWidth: g.size.width - 32, maxHeight: g.size.height - topBand - bottomBand)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))

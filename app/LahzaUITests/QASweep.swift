@@ -187,6 +187,10 @@ final class QASweep: XCTestCase {
         press("roll.decorate")
         if !el("deco.view").waitForExistence(timeout: 5) { log("decorate did not open") }
         sleep(1)
+        for t in ["templates", "frames", "filters", "adjust"] { press("edit.tab.\(t)"); usleep(500_000); shot("edit_\(t)") }
+        press("edit.auto"); sleep(2); shot("edit_auto")
+        press("edit.undo"); press("edit.redo")
+        press("edit.tab.stickers")
         for tab in ["funny", "hearts", "emoji", "words"] {
             press("deco.tab.\(tab)")
             let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'deco.item.'")).firstMatch

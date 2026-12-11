@@ -81,6 +81,8 @@ struct RollItem: Codable, Identifiable, Equatable {
     var framed: Bool?
     /// Build 18: the camera frame this print was made with (nil: the white frame of earlier builds).
     var frameSpec: PrintFrame? = nil
+    /// Build 28: a whole-print file with no frame (the edited photo fills the print).
+    var noFrame: Bool? = nil
 }
 
 /// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
@@ -144,7 +146,7 @@ final class RollStore: ObservableObject {
 
     /// Puts a new file in place of a print (a decorated print replaces its plain one: one print per shot).
     @discardableResult
-    func replace(_ id: UUID, with media: CapturedMedia, framed: Bool) -> RollItem? {
+    func replace(_ id: UUID, with media: CapturedMedia, framed: Bool, frameSpec: PrintFrame? = nil, noFrame: Bool = false) -> RollItem? {
         guard let i = items.firstIndex(where: { $0.id == id }), let d = media.data else { return nil }
         let old = items[i]
         // build 14: the print keeps its id (an open print viewer kept the old id and lost its item, which left a
@@ -162,7 +164,8 @@ final class RollStore: ObservableObject {
         if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
         if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
         let item = RollItem(id: nid, isVideo: false, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
-                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil, frameSpec: old.frameSpec)
+                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil, frameSpec: frameSpec ?? old.frameSpec,
+                            noFrame: noFrame ? true : nil)
         items[i] = item
         save()
         return item
@@ -183,6 +186,7 @@ final class RollStore: ObservableObject {
     func delete(_ id: UUID) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         let it = items.remove(at: i)
+        EditSidecar.remove(self, it.id)
         try? FileManager.default.removeItem(at: url(it))
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(it.thumb))
         thumbs[id] = nil

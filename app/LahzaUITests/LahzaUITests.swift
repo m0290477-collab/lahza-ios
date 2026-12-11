@@ -365,6 +365,7 @@ final class LahzaUITests: XCTestCase {
         tap("roll.decorate")
         XCTAssertTrue(el("deco.view").waitForExistence(timeout: 5), "sticker editor opens")
         sleep(1)
+        tap("edit.tab.stickers")
         tap("deco.tab.funny")
         tap("deco.item.a.glasses")
         tap("deco.item.a.crown")

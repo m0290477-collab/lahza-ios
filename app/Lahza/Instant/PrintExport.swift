@@ -102,7 +102,8 @@ struct SharedPrint: Transferable {
 
 extension RollStore {
     func shared(_ item: RollItem, frame: Bool) -> SharedPrint {
-        SharedPrint(source: url(item), sourceFramed: item.framed == true, frame: frame,
+        // build 28: a no-frame print is already "photo only" as it is
+        SharedPrint(source: url(item), sourceFramed: item.framed == true && item.noFrame != true, frame: frame,
                     name: "Lahza-" + String(item.id.uuidString.prefix(8)), spec: item.frameSpec ?? .classic)
     }
 }
