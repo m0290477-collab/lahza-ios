@@ -180,10 +180,10 @@ jobs:
           BID=com.irqus.lahza
           mkdir -p out/sizes
           for tag in se promax; do
-            DT=$(xcrun simctl list devicetypes -j | python3 -c "
+            DT=$(xcrun simctl list runtimes -j | python3 -c "
           import json,sys
-          d=json.load(sys.stdin)['devicetypes']; n=[x['name'] for x in d]
-          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
+          d=[x for x in json.load(sys.stdin)['runtimes'] if x['identifier']=='$RT'][0].get('supportedDeviceTypes',[])
+          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 17e','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
           c=[x['identifier'] for w in want for x in d if x['name']==w]
           print(c[0] if c else '')")
             [ -z "$DT" ] && { echo "no device type for $tag"; continue; }
@@ -230,10 +230,10 @@ jobs:
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
           mkdir -p out/qa
           for tag in se promax; do
-            DT=$(xcrun simctl list devicetypes -j | python3 -c "
+            DT=$(xcrun simctl list runtimes -j | python3 -c "
           import json,sys
-          d=json.load(sys.stdin)['devicetypes']
-          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
+          d=[x for x in json.load(sys.stdin)['runtimes'] if x['identifier']=='$RT'][0].get('supportedDeviceTypes',[])
+          want={'se':['iPhone SE (3rd generation)','iPhone SE (2nd generation)','iPhone 17e','iPhone 16e'],'promax':['iPhone 17 Pro Max','iPhone 16 Pro Max']}['$tag']
           c=[x['identifier'] for w in want for x in d if x['name']==w]
           print(c[0] if c else '')")
             [ -z "$DT" ] && { echo "no device type for $tag"; continue; }
