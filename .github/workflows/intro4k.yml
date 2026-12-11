@@ -26,6 +26,10 @@ on:
       nchunks:
         required: false
         default: "20"
+      maxpar:
+        description: "max parallel render jobs (leave slots for macOS uploads)"
+        required: false
+        default: "12"
 permissions:
   contents: read
 jobs:
@@ -35,6 +39,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.maxpar || '12') }}
       matrix:
         chunk: ${{ fromJSON(inputs.chunks) }}
     steps:

@@ -6,13 +6,24 @@ on:
         description: JSON list of camera ids
         required: false
         default: '["night"]'
+      samples:
+        required: false
+        default: "96"
+      pxunit:
+        description: "pixels per unit (1050 old, ~1500 HQ)"
+        required: false
+        default: "1050"
+      maxpar:
+        required: false
+        default: "6"
 jobs:
   render:
     if: github.actor == 'm0290477-collab'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 300
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.maxpar || '6') }}
       matrix:
         theme: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.themes || '["night", "coral", "mint", "lilac", "allcream", "berry"]') }}
     steps:
@@ -28,7 +39,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
-          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/realbody.py -- ${{ matrix.theme }} $PWD/out 96 1050 2>&1 | grep -v "^Fra:\|Sample\|Path Tracing\|Denois\|Updating\|Synchroniz\|Loading" | tail -60
+          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/realbody.py -- ${{ matrix.theme }} $PWD/out ${{ inputs.samples || '96' }} ${{ inputs.pxunit || '1050' }} 2>&1 | grep -v "^Fra:\|Sample\|Path Tracing\|Denois\|Updating\|Synchroniz\|Loading" | tail -60
           ls -la out
       - uses: actions/upload-artifact@v4
         if: always()
