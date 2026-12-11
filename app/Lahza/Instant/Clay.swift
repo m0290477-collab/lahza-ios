@@ -253,11 +253,12 @@ enum Art {
         return c
     }()
 
-    /// Real-body renders are 1500 px per body width; the body is never wider than the screen (portrait UI), so they
-    /// are decoded at the screen's own pixel width (+10 % for the bump / zoom), never upscaled.
+    /// Real-body renders are 1500 px per body width. Customize zooms the body to ~1.6x the screen width, so they
+    /// are decoded at 1.8x the screen's pixel width: full size on every current phone (look unchanged), smaller only
+    /// on small screens. Never upscaled.
     static let rbFactor: CGFloat = {
         let px = min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height)
-        return min(1, max(0.35, px * 1.1 / 1500))
+        return min(1, max(0.35, px * 1.8 / 1500))
     }()
 
     static func image(_ name: String) -> UIImage? {
