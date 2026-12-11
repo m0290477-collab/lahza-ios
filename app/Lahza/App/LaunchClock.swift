@@ -49,7 +49,8 @@ struct LaunchProbeView: View {
         Color.clear.frame(width: 1, height: 1)
             .accessibilityElement()
             .accessibilityIdentifier("qa.launch")
-            .accessibilityLabel("launch")
+            // the numbers in the label too: a plain element's value can come through empty to UI tests
+            .accessibilityLabel("launch screen=\(clock.screenMs) frame=\(clock.frameMs)")
             .accessibilityValue("screen=\(clock.screenMs) frame=\(clock.frameMs)")
             .allowsHitTesting(false)
     }

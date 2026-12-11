@@ -7,7 +7,10 @@ final class LaunchTests: XCTestCase {
     }
 
     private func probe(_ app: XCUIApplication) -> (Int, Int) {
-        let v = (el(app, "qa.launch").value as? String) ?? ""
+        let e = el(app, "qa.launch")
+        var v = (e.value as? String) ?? ""
+        if !v.contains("screen=") { v = e.label }
+        print("LAUNCH_METRICS_RAW value=\((e.value as? String) ?? "nil") label=\(e.label)")
         var screen = -1, frame = -1
         for part in v.split(separator: " ") {
             let kv = part.split(separator: "=")
