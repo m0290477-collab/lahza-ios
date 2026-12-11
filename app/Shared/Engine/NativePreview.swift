@@ -11,7 +11,7 @@ import UIKit
 // viewfinder crop matches the print.
 
 /// A cheap stand-in for a look: measured once per look by running its LUT on a few colour patches.
-struct LookTint: Equatable {
+struct LookOverlayTint: Equatable {
     /// The look's mid grey: drawn with .softLight (a neutral grey leaves the picture unchanged).
     let mid: Color
     /// 0 = keep colour, 1 = black and white.
@@ -19,19 +19,19 @@ struct LookTint: Equatable {
     /// Extra contrast as an overlay strength (0 = none).
     let contrast: Double
 
-    static let none = LookTint(mid: Color(white: 0.5), desaturate: 0, contrast: 0)
+    static let none = LookOverlayTint(mid: Color(white: 0.5), desaturate: 0, contrast: 0)
 
-    private static var cache: [String: LookTint] = [:]
+    private static var cache: [String: LookOverlayTint] = [:]
     private static let lock = NSLock()
 
-    static func of(_ lookID: String) -> LookTint {
+    static func of(_ lookID: String) -> LookOverlayTint {
         lock.lock(); if let t = cache[lookID] { lock.unlock(); return t }; lock.unlock()
         let t = measure(lookID)
         lock.lock(); cache[lookID] = t; lock.unlock()
         return t
     }
 
-    private static func measure(_ id: String) -> LookTint {
+    private static func measure(_ id: String) -> LookOverlayTint {
         guard id != "natural", LookLibrary.shared.makeFilter(for: id) != nil else { return .none }
         // patches: dark grey, mid grey, light grey, a saturated red, a saturated blue
         let patches: [(CGFloat, CGFloat, CGFloat)] = [(0.25, 0.25, 0.25), (0.5, 0.5, 0.5), (0.75, 0.75, 0.75), (0.8, 0.25, 0.2), (0.2, 0.35, 0.8)]
@@ -53,7 +53,7 @@ struct LookTint: Equatable {
         let outChroma = (chroma(rgb(3)) + chroma(rgb(4))) / 2
         let sat = min(1, outChroma / inChroma)
         let slope = (luma(rgb(2)) - luma(rgb(0))) / 0.5
-        return LookTint(mid: Color(.sRGB, red: m.0, green: m.1, blue: m.2, opacity: 1),
+        return LookOverlayTint(mid: Color(.sRGB, red: m.0, green: m.1, blue: m.2, opacity: 1),
                         desaturate: sat < 0.35 ? min(1, (0.35 - sat) / 0.35 + 0.5) : 0,
                         contrast: max(0, min(0.35, (slope - 1) * 0.8)))
     }
@@ -61,7 +61,7 @@ struct LookTint: Equatable {
 
 /// The look approximation drawn over the native preview (no per-frame work in the app).
 struct LookTintOverlay: View {
-    let tint: LookTint
+    let tint: LookOverlayTint
     var body: some View {
         ZStack {
             if tint.desaturate > 0 {

@@ -145,7 +145,7 @@ struct ViewfinderView: View {
                     if engine.nativePreview { NativePreview(engine: engine) }
                     if !engine.nativePreview || engine.aidsPreview { PreviewSurface(renderer: engine.renderer) }
                     // the selected look as a light overlay (the full look is baked into every photo and video)
-                    if !engine.aidsPreview { LookTintOverlay(tint: LookTint.of(model.look.id)) }
+                    if !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
                 }
                 if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
                     // neutral glass until the first live frame (owner saw a solid dark red at launch)
