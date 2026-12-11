@@ -471,7 +471,7 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(probe.waitForExistence(timeout: 20), "bench probe")
         var v = ""
         let start = Date()
-        while Date().timeIntervalSince(start) < 3600 {
+        while Date().timeIntervalSince(start) < 1500 {  // 25 min per set: one slow set never eats the whole CI job
             v = value("qa.bench")
             if v.hasPrefix("done") { break }
             sleep(5)

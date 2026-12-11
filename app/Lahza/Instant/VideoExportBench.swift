@@ -7,7 +7,7 @@ import UIKit
 
 // Build 54 (QA only, `-scene export-bench`): full-size video export runs with peak memory, on clips the size a phone
 // records (1080p and 4K, 30 / 60 fps, stored on their side like a turned clip). Never part of the app's own flow.
-// Arguments: `-bench owner,matrix,4k` picks the runs (build 54 also ran the old loop for before / after); results go to Documents/vexp_bench.txt and the
+// Arguments: `-bench owner,matrix,4k` picks the runs (build 54 also ran the old loop for before / after); results go to Documents/vexp_bench_<set>.txt and the
 // `qa.bench` probe ("running …" / "done …").
 
 enum MemProbe {
@@ -49,7 +49,11 @@ enum ExportBench {
     }
 
     private static var lines: [String] = []
-    private static let outURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("vexp_bench.txt")
+    /// One log per bench set (vexp_bench_owner-4k-hdr-matrix-rec.txt, vexp_bench_long.txt) so a later set never wipes an earlier one.
+    private static let outURL: URL = {
+        let set = (LaunchArgs.value("-bench") ?? "owner").replacingOccurrences(of: ",", with: "-")
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("vexp_bench_\(set).txt")
+    }()
 
     private static func log(_ s: String) {
         print("VEXP_ \(s)")
