@@ -230,7 +230,7 @@ struct SLaunchCard: View {
 
     var body: some View {
         SCard(title: "Launch") {
-            SRow(icon: "power", tint: STint.accent, title: "Start with") {
+            SRow(icon: "power", tint: STint.accent, title: "Start with", sub: "The camera Lahza opens on") {
                 Menu {
                     Picker("Start with", selection: Binding(get: { settings.launchCamera }, set: { v in
                         Feedback.shared.play(.toggle, intensity: 0.6)
@@ -250,7 +250,6 @@ struct SLaunchCard: View {
                 }
                 .accessibilityIdentifier("settings.launchCamera")
             }
-            SToggleRow(icon: "film.stack", tint: STint.purple, title: L("settings.introEvery"), isOn: $settings.introEveryLaunch, id: "settings.introEvery")
             Button {
                 Feedback.shared.play(.pop)
                 model.replayIntro()
@@ -633,6 +632,7 @@ struct SAboutCard: View {
 
     static let news: [(String, String, String)] = [
         ("slider.horizontal.3", "A new Settings", "Your camera at the top, tidy groups, and new options: start-up camera, saving, date stamp, storage and shortcuts."),
+        ("bolt.fill", "Straight to the camera", "After the first launch Lahza opens on your camera, ready to shoot. Replay the film any time from Settings."),
         ("theatermasks.fill", "Photo fun", "Write on your prints, shake to develop, photo booth strips and double exposures."),
         ("calendar", "Date stamp", "Add the orange film date to your prints, in three formats."),
         ("rectangle.stack.badge.plus", "A Lahza album in Photos", "Keep every print together in Photos, and keep the unframed original if you like."),
