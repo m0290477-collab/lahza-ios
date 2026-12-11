@@ -72,9 +72,14 @@ final class ProTests: XCTestCase {
             // what the purchase put on screen (diagnostics for the CI simulator)
             shot(app, "pro_03b_after_buy")
             let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            print("IAP_SCREEN app=" + app.buttons.allElementsBoundByIndex.prefix(30).map { $0.label }.joined(separator: "|")
-                  + " sb=" + sb.buttons.allElementsBoundByIndex.prefix(20).map { $0.label }.joined(separator: "|")
-                  + " alerts=" + sb.alerts.allElementsBoundByIndex.map { $0.label }.joined(separator: "|"))
+            // split up: one long concatenation timed out the type-checker on a slower CI machine
+            let appButtons: [String] = app.buttons.allElementsBoundByIndex.prefix(30).map { $0.label }
+            let sbButtons: [String] = sb.buttons.allElementsBoundByIndex.prefix(20).map { $0.label }
+            let sbAlerts: [String] = sb.alerts.allElementsBoundByIndex.map { $0.label }
+            let appList: String = appButtons.joined(separator: "|")
+            let sbList: String = sbButtons.joined(separator: "|")
+            let alertList: String = sbAlerts.joined(separator: "|")
+            print("IAP_SCREEN app=\(appList) sb=\(sbList) alerts=\(alertList)")
         }
         if confirmed {
             sleep(3)
