@@ -18,6 +18,10 @@ on:
         description: "yes = also drawer / settings / customize / roll / print"
         required: false
         default: "yes"
+      tests:
+        description: "space separated UI test names to run on the first size (empty = none)"
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -90,6 +94,20 @@ jobs:
             fi
           done
           ls out/shots | wc -l
+      - name: Tests
+        if: inputs.tests != ''
+        run: |
+          set +e
+          FIRST=$(echo ${{ inputs.sizes }} | cut -d' ' -f1); U=$(printenv U_$FIRST)
+          O=""; for t in ${{ inputs.tests }}; do O="$O -only-testing:LahzaUITests/LahzaUITests/$t"; done
+          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" \
+            -derivedDataPath build/dd -resultBundlePath out/tests.xcresult ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO $O test > /tmp/test.log 2>&1
+          echo "exit $?" | tee out/test_exit.txt
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing " /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          cat out/test_summary.txt
+          mkdir -p out/test_shots
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true
+          rm -rf out/tests.xcresult
       - uses: actions/upload-artifact@v4
         if: always()
         with:

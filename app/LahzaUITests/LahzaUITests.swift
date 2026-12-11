@@ -356,6 +356,38 @@ final class LahzaUITests: XCTestCase {
     }
 
     /// Decorate a print: sticker shop, add, move, pinch, twist, remove, save as a new print.
+    /// Build 28 editor: Auto adds an edit, a second Auto gives another variation, undo / redo walk the
+    /// history, Revert (confirmed) goes back to the photo as taken.
+    func testEditorUndoRevert() {
+        launch(["-scene", "decorate"])
+        XCTAssertTrue(el("deco.view").waitForExistence(timeout: 12), "editor opens")
+        sleep(2)
+        XCTAssertFalse(el("edit.undo").isEnabled, "nothing to undo yet")
+        XCTAssertFalse(el("edit.revert").isEnabled, "nothing to revert yet")
+        shot("e1_open")
+        tap("edit.auto"); sleep(4)
+        XCTAssertTrue(el("edit.undo").isEnabled, "auto is undoable")
+        XCTAssertTrue(el("edit.revert").isEnabled, "auto can be reverted")
+        shot("e2_auto1")
+        tap("edit.auto"); sleep(4)
+        shot("e3_auto2")
+        tap("edit.undo"); sleep(1)
+        XCTAssertTrue(el("edit.redo").isEnabled, "redo after undo")
+        XCTAssertTrue(el("edit.undo").isEnabled, "one more step to undo")
+        tap("edit.undo"); sleep(1)
+        XCTAssertFalse(el("edit.undo").isEnabled, "back at the start")
+        XCTAssertFalse(el("edit.revert").isEnabled, "undo all = original")
+        shot("e4_undone")
+        tap("edit.redo"); sleep(1)
+        XCTAssertTrue(el("edit.revert").isEnabled, "redo brings the edit back")
+        tap("edit.revert")
+        tap("edit.revert.confirm"); sleep(1)
+        XCTAssertFalse(el("edit.revert").isEnabled, "reverted to original")
+        XCTAssertTrue(el("edit.undo").isEnabled, "revert itself is undoable")
+        shot("e5_reverted")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testDecorate() {
         launch()
         tap("btn.shutter")
