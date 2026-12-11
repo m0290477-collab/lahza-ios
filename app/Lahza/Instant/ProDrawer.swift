@@ -197,18 +197,23 @@ struct ClayKnob: View {
                     .offset(y: -d / 2 - 5 * u)
                     .rotationEffect(.degrees(-135 + 270 * frac))
             }
-            Circle().fill(Clay.shadow.opacity(0.3)).frame(width: d, height: d).offset(y: 3 * u).blur(radius: 2.5 * u)
+            // build 23: a machined aluminium knob (spun finish, fine knurl, engraved accent pointer), no candy plastic
+            Circle().fill(Color.black.opacity(0.55)).frame(width: d, height: d).offset(y: 2 * u).blur(radius: 2 * u)
             ZStack {
-                fill.frame(width: d, height: d)
-                ForEach(0..<18, id: \.self) { k in
-                    Capsule().fill(Color.black.opacity(0.07)).frame(width: 2 * u, height: 6 * u)
-                        .offset(y: -d / 2 + 4.5 * u)
-                        .rotationEffect(.degrees(Double(k) * 20))
+                Circle().fill(AngularGradient(colors: [Color(white: 0.86), Color(white: 0.62), Color(white: 0.92), Color(white: 0.58),
+                                                       Color(white: 0.88), Color(white: 0.64), Color(white: 0.86)], center: .center))
+                    .frame(width: d, height: d)
+                ForEach(0..<36, id: \.self) { k in
+                    Rectangle().fill(Color.black.opacity(0.22)).frame(width: 0.8 * u, height: 3.5 * u)
+                        .offset(y: -d / 2 + 1.75 * u)
+                        .rotationEffect(.degrees(Double(k) * 10))
                 }
-                Circle().fill(Color.white.opacity(0.25)).frame(width: d * 0.55, height: d * 0.55).blur(radius: 3).offset(x: -d * 0.08, y: -d * 0.1)
-                Capsule().fill(tone == .cream ? Clay.coralDeep : Color.white)
-                    .frame(width: 3.2 * u, height: d * 0.28)
-                    .offset(y: -d * 0.27)
+                Circle().fill(RadialGradient(colors: [Color(white: 0.9), Color(white: 0.74)], center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: d * 0.4))
+                    .frame(width: d * 0.72, height: d * 0.72)
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.6))
+                Capsule().fill(Clay.pal.accentRGB.mixed(RGB(0.1, 0.1, 0.1), 0.25).color)
+                    .frame(width: 2.2 * u, height: d * 0.22)
+                    .offset(y: -d * 0.25)
             }
             .rotationEffect(.degrees(-135 + rotor.position * step))
         }
