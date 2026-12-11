@@ -33,7 +33,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lahza-testflight
+  group: lahza-testflight-${{ inputs.build }}
   cancel-in-progress: false
 jobs:
   testflight:
