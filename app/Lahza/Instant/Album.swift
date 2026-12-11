@@ -64,14 +64,17 @@ struct AlbumHeader: View {
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button(action: close) { Image(systemName: isArabicUI ? "chevron.right" : "chevron.left") }
                 .buttonStyle(ClayButtonStyle(size: 54, tone: .coral, feel: nil))
                 .accessibilityIdentifier("roll.close")
                 .accessibilityLabel(L("a11y.close"))
             Spacer()
             Text(verbatim: items.count == 1 ? L("roll.count.one") : String(format: L("roll.count"), items.count)).font(Clay.font(13, .heavy)).foregroundStyle(Color.white)
-                .padding(.horizontal, 12).frame(height: 28)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 10).frame(height: 28)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
                 .background(Capsule().fill(Color.black.opacity(0.55)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                 .accessibilityIdentifier("roll.title")
@@ -96,7 +99,7 @@ struct AlbumHeader: View {
                         ClayFill.sky(Capsule())
                         Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                     }
-                    .frame(width: 68, height: 50)
+                    .frame(width: 58, height: 50)
                     .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
                 }
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
