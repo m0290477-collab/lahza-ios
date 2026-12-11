@@ -678,7 +678,10 @@ final class CameraEngine: NSObject, ObservableObject {
         let info = ProcessInfo.processInfo
         let roomy = info.physicalMemory >= 5_500 * 1_048_576
         let calm = !info.isLowPowerModeEnabled && info.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
-        if roomy, calm, dev.supportsSessionPreset(fourK) { return fourK }
+        // build 60 (stability first after build 57's video-save crashes): 1080p by default; 4K only with the
+        // "video.4k" flag set (QA / a later Settings switch)
+        let wants4K = UserDefaults.standard.bool(forKey: "video.4k") || LaunchArgs.has("--video-4k")
+        if wants4K, roomy, calm, dev.supportsSessionPreset(fourK) { return fourK }
         return .hd1920x1080
     }
 

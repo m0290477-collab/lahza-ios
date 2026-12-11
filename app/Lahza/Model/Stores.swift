@@ -166,15 +166,64 @@ final class RollStore: ObservableObject {
         indexURL = dir.appendingPathComponent("index.json")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if LaunchArgs.has("--reset") { clearAll() }
-        if let data = try? Data(contentsOf: indexURL),
-           let list = try? JSONDecoder().decode([RollItem].self, from: data) {
-            items = list
-        }
+        if LaunchArgs.has("--qa-plant-broken") { Self.plantBroken(indexURL, dir: dir) }
+        items = Self.loadIndex(indexURL, dir: dir)
         // photo fun: re-draw the album when a time capsule opens
         capsuleSub = CapsuleClock.shared.$tick.dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
         watchCapsules()
         Self.sweepTemporary()
+    }
+
+    /// Build 60 (owner: build 57 crashed on launch right after a video save was killed): the album index is read
+    /// one print at a time, so one damaged entry never empties the album; an index that cannot be read at all is
+    /// kept aside (index-damaged-<time>.json) instead of being overwritten by the next save; a video print whose
+    /// clip is missing or empty (a save cut off mid-way) is left out of the album and its file moved to
+    /// Roll/Quarantine. Nothing here force-unwraps or throws.
+    private struct Lossy: Decodable {
+        let item: RollItem?
+        init(from decoder: Decoder) throws { item = try? RollItem(from: decoder) }
+    }
+
+    /// UI tests only (build 60): what a killed save can leave behind: an empty clip in the album, an entry that
+    /// no longer decodes and a half-written export in the temporary folder.
+    static func plantBroken(_ indexURL: URL, dir: URL) {
+        let fm = FileManager.default
+        var list = ((try? Data(contentsOf: indexURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [Any]) ?? []
+        let id = UUID().uuidString
+        fm.createFile(atPath: dir.appendingPathComponent("\(id).mp4").path, contents: Data())
+        let fmt = ISO8601DateFormatter()
+        list.insert(["id": id, "isVideo": true, "file": "\(id).mp4", "thumb": "\(id)_t.jpg",
+                     "date": Date().timeIntervalSinceReferenceDate, "lookID": "natural", "favorite": false] as [String: Any], at: 0)
+        list.insert(["broken": fmt.string(from: Date())], at: 0)
+        if let d = try? JSONSerialization.data(withJSONObject: list) { try? d.write(to: indexURL, options: .atomic) }
+        fm.createFile(atPath: fm.temporaryDirectory.appendingPathComponent("lahza-edit-\(id).mp4").path,
+                      contents: Data(repeating: 0, count: 4096))
+    }
+
+    static func loadIndex(_ indexURL: URL, dir: URL) -> [RollItem] {
+        let fm = FileManager.default
+        guard let data = try? Data(contentsOf: indexURL), !data.isEmpty else { return [] }
+        guard let raw = try? JSONDecoder().decode([Lossy].self, from: data) else {
+            let stamp = Int(Date().timeIntervalSince1970)
+            try? fm.copyItem(at: indexURL, to: dir.appendingPathComponent("index-damaged-\(stamp).json"))
+            return []
+        }
+        var keep: [RollItem] = []
+        for case let item? in raw.map({ $0.item }) {
+            if item.isVideo {
+                let u = dir.appendingPathComponent(item.file)
+                let size = (try? fm.attributesOfItem(atPath: u.path)[.size] as? NSNumber)?.int64Value ?? 0
+                if size <= 0 {
+                    let q = dir.appendingPathComponent("Quarantine", isDirectory: true)
+                    try? fm.createDirectory(at: q, withIntermediateDirectories: true)
+                    if fm.fileExists(atPath: u.path) { try? fm.moveItem(at: u, to: q.appendingPathComponent(item.file)) }
+                    continue
+                }
+            }
+            keep.append(item)
+        }
+        return keep
     }
 
     /// Health audit: leftovers of interrupted recordings, exports, sound prints and shares in the temporary folder
@@ -186,6 +235,8 @@ final class RollStore: ObservableObject {
             guard let list = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
             let cutoff = Date().addingTimeInterval(-24 * 3600)
             for u in list where u.lastPathComponent.hasPrefix("lahza-") || u.lastPathComponent == "LahzaExport" {
+                // build 60: a half-written video save (lahza-edit-*) is never in use at launch: removed right away
+                if u.lastPathComponent.hasPrefix("lahza-edit-") { try? fm.removeItem(at: u); continue }
                 let d = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
                 if d < cutoff { try? fm.removeItem(at: u) }
             }
