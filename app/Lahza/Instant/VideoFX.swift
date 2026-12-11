@@ -357,9 +357,11 @@ struct MotionOverlay: View {
     /// Build 54: held still while a save runs (the GPU and memory go to the export).
     var paused = false
     @State private var start = Date()
+    /// Also still while Lahza is not the active app (no redraws in the background or under Control Centre).
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused || scenePhase != .active)) { tl in
             let t = tl.date.timeIntervalSince(start)
             Canvas { ctx, sz in
                 let imgs = (0..<MotionStickers.spriteCount).map { ctx.resolve(Image(uiImage: MotionStickers.sprites[$0])) }
