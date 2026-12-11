@@ -23,6 +23,13 @@ enum BoardArt {
         fmt.opaque = true
         let img = UIGraphicsImageRenderer(size: design, format: fmt).image { ctx in
             draw(k, tint: tint, accent: t.rgb(.buttons), in: ctx.cgContext, size: design)
+            // build 23 (owner: "kids' app"): calm every board into a grown-up surface: 40 % less saturation and a
+            // soft graphite veil, so the prints are the brightest thing on screen
+            let c = ctx.cgContext, r = CGRect(origin: .zero, size: design)
+            c.saveGState()
+            c.setBlendMode(.saturation); c.setFillColor(UIColor(white: 0.5, alpha: 0.4).cgColor); c.fill(r)
+            c.setBlendMode(.normal); c.setFillColor(UIColor(red: 0.06, green: 0.06, blue: 0.065, alpha: 0.22).cgColor); c.fill(r)
+            c.restoreGState()
         }
         if cache.count > 8 { cache.removeAll() }
         cache[key] = img
