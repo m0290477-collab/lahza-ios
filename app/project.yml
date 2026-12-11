@@ -51,13 +51,22 @@ targets:
       - path: Shared/Resources/intro_eid.mp4
         resourceTags:
           - film_eid
+      - path: Shared/Resources/intro_energy.mp4
+        resourceTags:
+          - film_energy
       - path: Shared/Resources/intro_funny.mp4
+      - path: Shared/Resources/intro_graduation.mp4
+        resourceTags:
+          - film_graduation
       - path: Shared/Resources/intro_halloween.mp4
         resourceTags:
           - film_halloween
       - path: Shared/Resources/intro_horror.mp4
         resourceTags:
           - film_horror
+      - path: Shared/Resources/intro_kids.mp4
+        resourceTags:
+          - film_kids
       - path: Shared/Resources/intro_lilac.mp4
         resourceTags:
           - film_lilac
@@ -73,6 +82,9 @@ targets:
       - path: Shared/Resources/intro_mystery.mp4
         resourceTags:
           - film_mystery
+      - path: Shared/Resources/intro_newyear.mp4
+        resourceTags:
+          - film_newyear
       - path: Shared/Resources/intro_night.mp4
         resourceTags:
           - film_night
@@ -97,6 +109,9 @@ targets:
       - path: Shared/Resources/intro_sunny.mp4
         resourceTags:
           - film_sunny
+      - path: Shared/Resources/intro_wedding.mp4
+        resourceTags:
+          - film_wedding
       # ODR-END
     dependencies:
       - target: LahzaCapture
