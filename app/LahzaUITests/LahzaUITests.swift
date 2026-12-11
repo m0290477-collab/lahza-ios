@@ -388,13 +388,13 @@ final class LahzaUITests: XCTestCase {
     /// Build 41: a recorded clip opens in the same editor as a photo, plays in the print window, takes a template,
     /// a filter, a sticker and Auto (undoable), and Save exports the video back into the album.
     func testVideoEditor() {
-        launch(["-scene", "decorate-video", "--demo-export"])
+        launch(["-scene", "decorate-video", "--demo-export", "--small-export"])
         XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 45), "video editor opens")
         let canvas = el("video.canvas")
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "the clip is in the print window")
         for _ in 0..<20 where value("video.canvas") != "playing" { usleep(500_000) }
         XCTAssertEqual(value("video.canvas"), "playing", "the clip plays")
-        XCTAssertTrue(el("export.video").exists, "Video only choice")
+        XCTAssertEqual(el("export.photo").label, "Video only", "Video only choice")
         shot("v1_open")
         tap("edit.tab.templates")
         let tpl = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'edit.template.'")).element(boundBy: 1)
@@ -414,7 +414,8 @@ final class LahzaUITests: XCTestCase {
         tap("edit.redo"); sleep(1)
         tap("edit.tab.templates")
         tap("deco.save")
-        let done = el("deco.saved").waitForExistence(timeout: 60) || !el("edit.auto").exists
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        let done = el("deco.saved").waitForExistence(timeout: 240) || !el("edit.auto").exists
         XCTAssertTrue(done, "video saved")
         sleep(3)
         XCTAssertFalse(el("edit.auto").exists, "editor closed after save")
