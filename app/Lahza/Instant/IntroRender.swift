@@ -357,13 +357,17 @@ final class IntroRenderer {
             pr.isHidden = false
             let ek = (t - IntroTimeline.ejectStart) / (IntroTimeline.ejectEnd - IntroTimeline.ejectStart)
             // motor: in little steps with a smooth envelope
-            let step = smooth(ek) * 0.92 + 0.08 * ek
-            pr.scale = SCNVector3(1, Float(max(0.001, step)), 1)
+            let step = min(1, smooth(ek) * 0.92 + 0.08 * ek)
+            // build 27: full size, sliding down out of the slot (the occluder hides what is still inside)
+            pr.scale = SCNVector3(1, 1, 1)
             let dk = smooth((t - IntroTimeline.printDrop) / 0.7)
-            pr.position = SCNVector3(0, -1.84 - Float(dk * 0.32), cam.faceZ + 0.1 + Float(dk * 0.35))
+            let slideY = Float((1 - step) * 1.44)
+            pr.position = SCNVector3(0, -1.84 + slideY - Float(dk * 0.32), cam.faceZ + 0.1 + Float(dk * 0.35))
             pr.eulerAngles = SCNVector3(Float(-dk * 0.18), 0, Float(dk * -0.05))
+            cam.printOccluder?.isHidden = dk > 0.02
             if let veil = cam.developMat {
-                veil.transparency = CGFloat(1 - smooth((t - IntroTimeline.ejectStart - 0.8) / 2.4))
+                // develops while it comes out, so the photo shows before the end card
+                veil.transparency = CGFloat(1 - smooth((t - IntroTimeline.ejectStart - 0.3) / 1.6))
             }
         }
         // camera rig
@@ -721,11 +725,7 @@ final class IntroRenderer {
             let iw = img.size.width * k, ih = img.size.height * k
             img.draw(in: CGRect(x: photo.midX - iw / 2, y: photo.midY - ih / 2, width: iw, height: ih))
             cg.restoreGState()
-            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: pw * 0.095, weight: .heavy),
-                                                        .foregroundColor: UIColor(red: 0.31, green: 0.24, blue: 0.22, alpha: 0.9)]
-            let s = "lahza" as NSString
-            let sz = s.size(withAttributes: attrs)
-            s.draw(at: CGPoint(x: -sz.width / 2, y: photo.maxY + (r.maxY - photo.maxY - sz.height) / 2), withAttributes: attrs)
+            // build 27 (owner): no "lahza" wordmark on the print
             cg.restoreGState()
             drawCentered("An instant camera for the moment.", font: UIFont.systemFont(ofSize: W * 0.04, weight: .semibold),
                          color: UIColor(white: 1, alpha: 0.75), y: H * 0.78, width: W)

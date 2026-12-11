@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
     @Published var showSettings = false
     @Published var showRoll = false
     @Published var showIntro = false
+    /// Build 27: a launch with the intro off shows only the camera chooser.
+    var introPickerOnly = false
     /// Build 17: the intro is playing at a normal launch (already set up): no picker afterwards, the saved camera stays.
     var introReturning = false
     @Published var showWelcome = false
@@ -93,6 +95,11 @@ final class AppModel: ObservableObject {
             // build 17: every cold launch plays the next intro video (rotating through the four)
             showIntro = true
             introReturning = true
+        } else if !LaunchArgs.has("--skip-intro") && !LaunchArgs.has("--intro-demo") && !LaunchArgs.uiTesting {
+            // build 27 (owner): with the intro off, every launch opens on the camera chooser (last camera preselected)
+            showIntro = true
+            introReturning = true
+            introPickerOnly = true
         }
         if LaunchArgs.has("--intro-demo") { showIntro = true }
         wire()
@@ -546,7 +553,7 @@ final class AppModel: ObservableObject {
 
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)
-        introReturning = false
+        introReturning = false; introPickerOnly = false
         withAnimation(.easeInOut(duration: 0.45)) { showIntro = false }
         if !settings.onboarded { settings.onboarded = true }
         feel.play(.chime, intensity: 0.6)
@@ -559,7 +566,7 @@ final class AppModel: ObservableObject {
     }
 
     func replayIntro() {
-        introReturning = false
+        introReturning = false; introPickerOnly = false
         showSettings = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true }
     }

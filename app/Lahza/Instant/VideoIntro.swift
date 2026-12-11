@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import SwiftUI
 import UIKit
 
@@ -26,6 +27,20 @@ struct IntroVideoView: View {
                     .accessibilityElement()
                     .accessibilityIdentifier("intro.video")
                     .accessibilityValue(director.variant)
+                // build 27 (owner): the end card's print is a different sample every launch (own photos, each in
+                // another camera's frame with its look and decorations), laid over the print baked in the video
+                GeometryReader { g in
+                    IntroSamplePrint(sample: director.sample, width: g.size.width * 0.70)
+                        .rotationEffect(.radians(-0.05))
+                        .position(x: g.size.width / 2, y: g.size.height * 0.47)
+                        .opacity(director.endCard ? 1 : 0)
+                        .scaleEffect(director.endCard ? 1 : 0.96)
+                        .animation(.easeOut(duration: 0.45), value: director.endCard)
+                }
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("intro.sample")
+                .accessibilityValue(director.sample.photo)
             } else {
                 CameraPicker(director: director)
                     .transition(.opacity)
@@ -38,7 +53,7 @@ struct IntroVideoView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("intro.view")
         .onAppear {
-            director.appear(replay: model.settings.onboarded, returning: model.introReturning) { theme in model.introFinished(theme: theme) }
+            director.appear(replay: model.settings.onboarded, returning: model.introReturning, pickerOnly: model.introPickerOnly) { theme in model.introFinished(theme: theme) }
         }
         .onDisappear { director.teardown() }
     }
@@ -51,6 +66,9 @@ final class VideoIntroDirector: ObservableObject {
     @Published var fade: Double = 1
     @Published var themeID: String
     @Published var bump: CGFloat = 1
+    /// Build 27: the end card is on screen (the live sample print covers the baked one).
+    @Published var endCard = false
+    let sample = IntroSample.next()
     let player = AVPlayer()
     let store: ThemeStore
     private(set) var variant = "funny"
@@ -95,7 +113,7 @@ final class VideoIntroDirector: ObservableObject {
 
     private var returning = false
 
-    func appear(replay: Bool, returning: Bool = false, done: @escaping (CameraTheme) -> Void) {
+    func appear(replay: Bool, returning: Bool = false, pickerOnly: Bool = false, done: @escaping (CameraTheme) -> Void) {
         onDone = done
         self.returning = returning
         appearT = CACurrentMediaTime()
@@ -109,14 +127,18 @@ final class VideoIntroDirector: ObservableObject {
         } else {
             variant = Self.nextVariant(vids) ?? "funny"
         }
-        // a returning launch keeps the saved camera (the video only plays, no picker afterwards)
+        // build 27 (owner): every launch ends on the camera chooser, a returning launch with its saved camera preselected
         if returning {
-            chosen = ThemeStore.shared.theme
+            setChoice(ThemeStore.shared.theme, sound: false)
         } else if let m = Mood(rawValue: variant) { setChoice(m.theme, sound: false) }
+        if pickerOnly {
+            phase = .choose
+            return
+        }
         log.append(["t": 0, "variant": variant, "feel": Feedback.shared.status])
         guard let url = Bundle.main.url(forResource: "intro_\(variant)", withExtension: "mp4") else {
             // no video in this build: straight to the picker (or the camera on a returning launch)
-            if returning { finishReturning() } else { phase = .choose }
+            phase = .choose
             return
         }
         let item = AVPlayerItem(url: url)
@@ -168,6 +190,12 @@ final class VideoIntroDirector: ObservableObject {
         }
         player.play()
         withAnimation(.easeOut(duration: 0.25)) { videoShown = true }
+        let o = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
+            guard let self else { return }
+            let on = t.seconds >= IntroTimeline.endCard + 0.1
+            if on != self.endCard { self.endCard = on }
+        }
+        observers.append(o)
     }
 
     private func videoEnded() {
@@ -179,7 +207,6 @@ final class VideoIntroDirector: ObservableObject {
         log.append(["t": CACurrentMediaTime() - appearT, "event": "finished"])
         writeLog()
         Feedback.shared.wake()
-        if returning { finishReturning(); return }
         withAnimation(.easeInOut(duration: 0.25)) { phase = .choose } // cross-fade <= 250 ms
         Feedback.shared.play(.chime, intensity: 0.6)
         // heat/memory: the picker does not show the video, so free the decoder once the cross-fade is done
@@ -435,3 +462,75 @@ struct CameraPicker: View {
     }
 }
 
+
+
+// MARK: - build 27: rotating sample print on the intro's end card
+
+/// One showcase print: an original sample photo in a camera's frame, with that camera's look and decorations.
+struct IntroSample {
+    let photo: String
+    let theme: String
+    let look: String
+    let stickers: [(StickerKind, CGPoint, CGFloat, Double)]
+
+    static let pool: [IntroSample] = [
+        IntroSample(photo: "sample_birthday", theme: "birthday", look: "frosting",
+                    stickers: [(.art("partyhat"), CGPoint(x: 0.82, y: 0.16), 0.9, 14), (.emoji("🎈"), CGPoint(x: 0.2, y: 0.905), 0.6, -8), (.emoji("🎉"), CGPoint(x: 0.8, y: 0.905), 0.6, 8)]),
+        IntroSample(photo: "sample_lantern", theme: "ramadan", look: "lantern_glow",
+                    stickers: [(.emoji("🌙"), CGPoint(x: 0.2, y: 0.905), 0.6, -10), (.art("sparkles"), CGPoint(x: 0.5, y: 0.905), 0.55, 0), (.emoji("⭐️"), CGPoint(x: 0.8, y: 0.905), 0.55, 8)]),
+        IntroSample(photo: "sample_puppy", theme: "funny", look: "desert_gold",
+                    stickers: [(.art("crown"), CGPoint(x: 0.5, y: 0.2), 0.9, -6), (.art("sparkles"), CGPoint(x: 0.2, y: 0.905), 0.55, 0), (.emoji("🐶"), CGPoint(x: 0.8, y: 0.905), 0.6, 8)]),
+        IntroSample(photo: "sample_fireworks", theme: "newyear", look: "midnight_spark",
+                    stickers: [(.emoji("🥂"), CGPoint(x: 0.2, y: 0.905), 0.6, -8), (.emoji("🎆"), CGPoint(x: 0.5, y: 0.905), 0.55, 0), (.art("sparkles"), CGPoint(x: 0.8, y: 0.905), 0.55, 8)]),
+        IntroSample(photo: "sample_cafe", theme: "love", look: "basra_haze",
+                    stickers: [(.art("heart"), CGPoint(x: 0.2, y: 0.905), 0.6, -10), (.art("hearts3"), CGPoint(x: 0.5, y: 0.905), 0.6, 0), (.art("heartpink"), CGPoint(x: 0.8, y: 0.905), 0.55, 10)]),
+        IntroSample(photo: "sample_beach", theme: "chill", look: "palm_grove",
+                    stickers: [(.emoji("☀️"), CGPoint(x: 0.82, y: 0.14), 0.7, 0), (.emoji("🌴"), CGPoint(x: 0.2, y: 0.905), 0.6, -8), (.emoji("🌊"), CGPoint(x: 0.8, y: 0.905), 0.6, 8)]),
+    ]
+
+    /// The next sample: a different one every launch, never the same twice in a row.
+    static func next() -> IntroSample {
+        let d = UserDefaults.standard
+        let last = d.integer(forKey: "intro.lastSample")
+        var i = (last + 1 + Int.random(in: 0..<(pool.count - 1))) % pool.count
+        if i == last { i = (i + 1) % pool.count }
+        d.set(i, forKey: "intro.lastSample")
+        return pool[i]
+    }
+
+    var frame: PrintFrame {
+        CameraTheme.presets.first(where: { $0.id == theme }).map { PrintFrame.forTheme($0) } ?? .classic
+    }
+
+    /// The sample photo with its look (rendered once).
+    func image() -> UIImage? {
+        guard let url = Bundle.main.url(forResource: photo, withExtension: "jpg"), let ui = UIImage(contentsOfFile: url.path),
+              let cg = ui.cgImage else { return nil }
+        let out = LookLibrary.shared.apply(CIImage(cgImage: cg), lookID: look)
+        guard let r = SharedCI.context.createCGImage(out, from: out.extent) else { return ui }
+        return UIImage(cgImage: r)
+    }
+}
+
+/// The sample as a print: a straight, full instant-film card in the camera's frame (no wordmark), its decorations.
+struct IntroSamplePrint: View {
+    let sample: IntroSample
+    let width: CGFloat
+    @State private var img: UIImage?
+
+    var body: some View {
+        let h = width * PrintGeo.heightK
+        ZStack {
+            PrintCard(image: img, develop: 1, width: width, frame: sample.frame)
+            ForEach(Array(sample.stickers.enumerated()), id: \.offset) { _, st in
+                StickerArt(kind: st.0, s: width * 0.2)
+                    .scaleEffect(st.2)
+                    .rotationEffect(.degrees(st.3))
+                    .position(x: st.1.x * width, y: st.1.y * h)
+            }
+        }
+        .frame(width: width, height: h)
+        .shadow(color: Color.black.opacity(0.55), radius: 18, y: 12)
+        .onAppear { if img == nil { img = sample.image() } }
+    }
+}

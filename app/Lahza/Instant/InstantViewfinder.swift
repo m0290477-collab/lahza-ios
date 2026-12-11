@@ -184,10 +184,7 @@ struct ViewfinderView: View {
                 }
                 .onEnded { v in
                     if !coachSeen { coachSeen = true }
-                    if dragAxis == 2 {
-                        let dx = abs(v.predictedEndTranslation.width) > abs(v.translation.width) ? v.predictedEndTranslation.width : v.translation.width
-                        if abs(dx) > 50 * u { model.switchCamera(dx < 0 ? 1 : -1) }
-                    }
+                    // build 27 (owner): cameras are no longer switched from the viewfinder
                     dragAxis = 0
                     lastSteps = 0
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { model.scrub = nil }
@@ -546,22 +543,6 @@ struct GestureHints: View {
             .accessibilityLabel(L("scrub.exposure"))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.leading, 4 * u)
-            // camera switch (bottom, horizontal swipe)
-            HStack(spacing: 5 * u) {
-                Image(systemName: "chevron.left")
-                Text(verbatim: theme.theme.name).lineLimit(1)
-                Image(systemName: "chevron.right")
-            }
-            .font(Clay.font(9 * u, .heavy))
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 9 * u).frame(height: 20 * u)
-            .background(Capsule().fill(Color.black.opacity(0.38)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 30 * u)
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityIdentifier("vf.hint.swipe")
             if showCoach {
                 // build 17 (owner: the coach never went away): a real button, fits its text, keeps clear of the EV
                 // chip on the left, hides when the PRO panel opens, after 4 s, or on any touch on the glass; seen once ever
