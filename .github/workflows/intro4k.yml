@@ -26,6 +26,10 @@ on:
       nchunks:
         required: false
         default: "20"
+      variants:
+        description: "JSON list of cameras for one batch run (overrides variant; no assemble job)"
+        required: false
+        default: ""
       fstart:
         description: "first frame (per-camera tails start after the shared opening)"
         required: false
@@ -49,6 +53,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.maxpar || '12') }}
       matrix:
+        variant: ${{ fromJSON(inputs.variants != '' && inputs.variants || format('["{0}"]', inputs.variant)) }}
         chunk: ${{ fromJSON(inputs.chunks) }}
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +79,7 @@ jobs:
           mkdir -p out
           if [ $S -gt $E ]; then echo "empty chunk"; touch out/empty; exit 0; fi
           W=${{ inputs.res }}; H=${W#*x}; W=${W%x*}
-          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ inputs.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP ${{ inputs.thresh || '0.04' }} 2>&1 \
+          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ matrix.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP ${{ inputs.thresh || '0.04' }} 2>&1 \
             | grep -E "^(RENDER|FRAME)|Error|error|Traceback|File \"|line [0-9]" | tail -400
           ls out | wc -l
       - name: Encode chunk
@@ -95,11 +100,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: chunk-${{ inputs.variant }}-${{ matrix.chunk }}
+          name: chunk-${{ matrix.variant }}-${{ matrix.chunk }}
           path: art
           retention-days: 2
   assemble:
-    if: always() && inputs.step == '1'
+    if: always() && inputs.step == '1' && inputs.variants == ''
     needs: render
     runs-on: ubuntu-latest
     steps:
