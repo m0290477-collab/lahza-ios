@@ -26,6 +26,14 @@ on:
       nchunks:
         required: false
         default: "20"
+      fstart:
+        description: "first frame (per-camera tails start after the shared opening)"
+        required: false
+        default: "1"
+      thresh:
+        description: "adaptive noise threshold"
+        required: false
+        default: "0.04"
       maxpar:
         description: "max parallel render jobs (leave slots for macOS uploads)"
         required: false
@@ -58,14 +66,15 @@ jobs:
         run: |
           set -o pipefail
           N=${{ inputs.nchunks }}; K=${{ matrix.chunk }}; TOT=690; STEP=${{ inputs.step }}
-          PER=$(( (TOT + N - 1) / N )); S=$(( K * PER + 1 )); E=$(( S + PER - 1 )); [ $E -gt $TOT ] && E=$TOT
+          F0=${{ inputs.fstart || '1' }}; SPAN=$(( TOT - F0 + 1 ))
+          PER=$(( (SPAN + N - 1) / N )); S=$(( F0 + K * PER )); E=$(( S + PER - 1 )); [ $E -gt $TOT ] && E=$TOT
           # align the first frame to the step grid so previews from several chunks interleave cleanly
-          S=$(( ( (S - 1 + STEP - 1) / STEP ) * STEP + 1 ))
+          S=$(( F0 + ( (S - F0 + STEP - 1) / STEP ) * STEP ))
           echo "chunk $K frames $S-$E step $STEP"; echo "$S $E" > range.txt
           mkdir -p out
           if [ $S -gt $E ]; then echo "empty chunk"; touch out/empty; exit 0; fi
           W=${{ inputs.res }}; H=${W#*x}; W=${W%x*}
-          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ inputs.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP 2>&1 \
+          ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ inputs.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP ${{ inputs.thresh || '0.04' }} 2>&1 \
             | grep -E "^(RENDER|FRAME)|Error|error|Traceback|File \"|line [0-9]" | tail -400
           ls out | wc -l
       - name: Encode chunk

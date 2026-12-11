@@ -14,6 +14,7 @@ OUT = A[1] if len(A) > 1 else "/tmp/intro"
 W, H = (int(A[2]), int(A[3])) if len(A) > 3 else (540, 960)
 SAMPLES = int(A[4]) if len(A) > 4 else 16
 F0, F1, FS = (int(A[5]), int(A[6]), int(A[7])) if len(A) > 7 else (1, 690, 30)
+ADAPT = float(A[8]) if len(A) > 8 else 0.04   # Cycles adaptive noise threshold; OIDN cleans the rest
 FPS = 30
 DURATION = 23.0
 NFRAMES = int(DURATION * FPS)
@@ -548,9 +549,12 @@ area("macro", (1.1, -1.2, 0.3), 0.6, 60, (1.0, 0.97, 0.93), tgt=(0.5, 0.08, -0.9
 # ---------------------------------------------------------------- render settings
 r = sc.render
 r.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = SAMPLES
-sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.04
+sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = ADAPT
 sc.cycles.use_denoising = True
 try: sc.cycles.denoiser = "OPENIMAGEDENOISE"
+except Exception: pass
+try:
+    sc.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"; sc.cycles.denoising_prefilter = "ACCURATE"
 except Exception: pass
 sc.cycles.max_bounces = 5; sc.cycles.transmission_bounces = 6; sc.cycles.glossy_bounces = 3; sc.cycles.diffuse_bounces = 2
 sc.cycles.caustics_reflective = False; sc.cycles.caustics_refractive = False; sc.cycles.blur_glossy = 1.0
