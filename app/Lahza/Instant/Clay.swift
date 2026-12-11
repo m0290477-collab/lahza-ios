@@ -169,6 +169,11 @@ struct ClayButtonStyle: ButtonStyle {
             }
         }
         .frame(width: size, height: size)
+        // health audit: small clay buttons (30-40 pt) take touches in at least 44 x 44 pt; the look and the
+        // layout stay exactly the same
+        .padding(max(0, (44 - size) / 2))
+        .contentShape(Rectangle())
+        .padding(-max(0, (44 - size) / 2))
         .scaleEffect(down ? 0.92 : 1)
         .offset(y: down ? 1.5 : 0)
         .animation(.spring(response: 0.18, dampingFraction: 0.55), value: down)
