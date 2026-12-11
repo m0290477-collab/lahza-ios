@@ -6,7 +6,7 @@ import UIKit
 
 // Build 54 (QA only, `-scene export-bench`): full-size video export runs with peak memory, on clips the size a phone
 // records (1080p and 4K, 30 / 60 fps, stored on their side like a turned clip). Never part of the app's own flow.
-// Arguments: `-bench owner,matrix,4k,legacy` picks the runs; results go to Documents/vexp_bench.txt and the
+// Arguments: `-bench owner,matrix,4k` picks the runs (build 54 also ran the old loop for before / after); results go to Documents/vexp_bench.txt and the
 // `qa.bench` probe ("running …" / "done …").
 
 enum MemProbe {
@@ -78,15 +78,12 @@ enum ExportBench {
         status("running making clips")
         DispatchQueue.global(qos: .userInitiated).async {
             var cases: [Case] = []
-            let compare = args.contains("legacy")
             log("start mem \(Int(MemProbe.footprintMB())) MB args \(args.joined(separator: ","))")
             if args.contains("owner") {
                 let t = Date()
                 guard let c1080 = makeClip(w: 1920, h: 1080, fps: 60, seconds: 10, audio: true) else { log("clip 1080p60 FAILED"); finishAll(); return }
                 log(String(format: "clip 1080x1920 60fps 10s made in %.1fs", Date().timeIntervalSince(t)))
-                for legacy in compare ? [true, false] : [false] {
-                    cases.append(Case(name: "owner_slow_snow_dev_mono_videoonly_1080p60_10s", clip: c1080, recipe: ownerRecipe(), withFrame: false, legacy: legacy))
-                }
+                cases.append(Case(name: "owner_slow_snow_dev_mono_videoonly_1080p60_10s", clip: c1080, recipe: ownerRecipe(), withFrame: false, legacy: false))
                 cases.append(Case(name: "owner_withframe_1080p60_10s", clip: c1080, recipe: ownerRecipe(), withFrame: true, legacy: false))
                 var n = ownerRecipe(); n.speed = nil
                 cases.append(Case(name: "owner_normal_sound_1080p60_10s", clip: c1080, recipe: n, withFrame: false, legacy: false))
@@ -161,7 +158,6 @@ enum ExportBench {
         let job = VideoEditExporter.Job(source: c.clip, recipe: c.recipe, withFrame: c.withFrame)
         let layers = DispatchQueue.main.sync { MainActor.assumeIsolated { VideoEditExporter.layers(job, video: g.size) } }
         let ex = VideoEditExporter()
-        VideoEditExporter.useLegacy = c.legacy
         let t = Date()
         let sem = DispatchSemaphore(value: 0)
         var out: URL?
@@ -169,7 +165,6 @@ enum ExportBench {
         // `done` arrives on main: wait off main
         let waited = sem.wait(timeout: .now() + 1200)
         let secs = Date().timeIntervalSince(t)
-        VideoEditExporter.useLegacy = false
         sampler.cancel()
         lock.lock(); let pk = peak; lock.unlock()
         var detail = ""
