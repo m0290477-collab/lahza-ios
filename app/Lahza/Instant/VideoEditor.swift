@@ -205,15 +205,18 @@ final class VideoEditExporter: @unchecked Sendable {
     }
 
     /// Output size of the print export: 1080 wide (1080 x 1242), smaller for a small clip.
+    /// UI tests on CI simulators render on the CPU: a small export keeps them short.
+    static var testScale: CGFloat { LaunchArgs.has("--small-export") ? 0.35 : 1 }
+
     static func printSize(for video: CGSize) -> CGSize {
         let minSide = min(video.width, video.height)
-        let w = max(540, min(1080, (minSide / PrintGeo.windowK / 2).rounded() * 2))
+        let w = (max(540, min(1080, (minSide / PrintGeo.windowK / 2).rounded() * 2)) * testScale / 2).rounded() * 2
         return CGSize(width: w, height: (w * PrintGeo.heightK / 2).rounded() * 2)
     }
 
     static func clipSize(for video: CGSize) -> CGSize {
         let long = max(video.width, video.height)
-        let k = min(1, 1920 / max(1, long))
+        let k = min(1, 1920 / max(1, long)) * testScale
         return CGSize(width: max(2, (video.width * k / 2).rounded() * 2), height: max(2, (video.height * k / 2).rounded() * 2))
     }
 
@@ -434,7 +437,7 @@ final class VideoEditExporter: @unchecked Sendable {
 // MARK: - demo clip (simulator / UI tests: no camera)
 
 enum DemoVideo {
-    /// A 2 s clip of the bundled demo scene, stored on its side with a 90° transform (as a phone stores a turned
+    /// A 1.2 s clip of the bundled demo scene, stored on its side with a 90° transform (as a phone stores a turned
     /// clip), so the editor's orientation handling is exercised. A white ball moves across so it visibly plays.
     static func make(_ done: @escaping (URL?) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -458,9 +461,9 @@ enum DemoVideo {
             guard w.startWriting() else { DispatchQueue.main.async { done(nil) }; return }
             w.startSession(atSourceTime: .zero)
             let ctx = SharedCI.context
-            for i in 0..<60 {
+            for i in 0..<36 {
                 while !vin.isReadyForMoreMediaData { usleep(2000) }
-                let x = 80 + CGFloat(i) / 59 * (uw - 160)
+                let x = 80 + CGFloat(i) / 35 * (uw - 160)
                 let dot = CIFilter(name: "CIRadialGradient", parameters: [
                     "inputCenter": CIVector(x: x, y: uh * 0.78), "inputRadius0": 36, "inputRadius1": 40,
                     "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1), "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 0),
