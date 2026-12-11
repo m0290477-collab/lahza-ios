@@ -68,6 +68,14 @@ final class ProTests: XCTestCase {
             if !confirmed { usleep(500_000) }
         }
         print("IAP_STOREKIT_UI \(confirmed)")
+        if !confirmed {
+            // what the purchase put on screen (diagnostics for the CI simulator)
+            shot(app, "pro_03b_after_buy")
+            let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            print("IAP_SCREEN app=" + app.buttons.allElementsBoundByIndex.prefix(30).map { $0.label }.joined(separator: "|")
+                  + " sb=" + sb.buttons.allElementsBoundByIndex.prefix(20).map { $0.label }.joined(separator: "|")
+                  + " alerts=" + sb.alerts.allElementsBoundByIndex.map { $0.label }.joined(separator: "|"))
+        }
         if confirmed {
             sleep(3)
             for name in ["OK", "Done"] { let b = app.alerts.buttons[name]; if b.exists { b.tap() } }

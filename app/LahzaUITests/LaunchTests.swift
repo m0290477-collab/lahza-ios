@@ -14,7 +14,7 @@ final class LaunchTests: XCTestCase {
         var screen = -1, frame = -1
         for part in v.split(separator: " ") {
             let kv = part.split(separator: "=")
-            guard kv.count == 2, let n = Int(kv[1]) else { continue }
+            guard kv.count == 2, let n = Int(kv[1].replacingOccurrences(of: ",", with: "")) else { continue } // "3,105" (grouped)
             if kv[0] == "screen" { screen = n } else if kv[0] == "frame" { frame = n }
         }
         return (screen, frame)
