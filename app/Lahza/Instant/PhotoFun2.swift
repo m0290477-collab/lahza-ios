@@ -144,12 +144,15 @@ enum TimeCapsule {
         return d > now
     }
 
-    static func dateText(_ d: Date) -> String {
+    /// Health audit: one formatter (a new DateFormatter was made for every sealed card on every redraw).
+    private static let dayFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US")
         f.dateFormat = "MMM d, yyyy"
-        return f.string(from: d)
-    }
+        return f
+    }()
+
+    static func dateText(_ d: Date) -> String { dayFormat.string(from: d) }
 
     /// Opening time for a day: 9 am that day.
     static func opening(on day: Date) -> Date {
@@ -382,6 +385,9 @@ struct MemoryWall: View {
                                 let ny: Double = min(1 - halfH, max(halfH, s[1] + Double(v.translation.height / H)))
                                 let top: Double = (spots.values.map { $0.count > 3 ? $0[3] : 0 }.max() ?? 0) + 1
                                 spots[it.id.uuidString] = [nx, ny, s[2], top]
+                                // health audit: forget the spots of deleted prints (the saved map only ever grew)
+                                let live = Set(roll.items.map { $0.id.uuidString })
+                                spots = spots.filter { live.contains($0.key) }
                                 WallStore.save(spots)
                                 drag = nil
                                 Feedback.shared.play(fridge ? .snap : .knob, intensity: 0.7)
