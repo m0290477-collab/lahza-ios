@@ -774,25 +774,29 @@ struct DecorateView: View {
 
     private var panel: some View {
         VStack(spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(EditTab.allCases) { t in
-                        Button {
-                            Feedback.shared.play(.toggle, intensity: 0.5)
-                            tab = t
-                        } label: {
-                            Label(t.title, systemImage: t.icon)
-                                .font(Clay.font(14, .heavy))
-                                .foregroundStyle(tab == t ? Clay.onAccent : Clay.ink)
-                                .padding(.horizontal, 12).frame(height: 34)
-                                .background(Capsule().fill(tab == t ? Clay.accent : Clay.creamDeep))
+            // build 28: all five tabs fit on every width (equal columns, icon over a short label)
+            HStack(spacing: 4) {
+                ForEach(EditTab.allCases) { t in
+                    Button {
+                        Feedback.shared.play(.toggle, intensity: 0.5)
+                        tab = t
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: t.icon).font(.system(size: 15, weight: .semibold))
+                            Text(verbatim: t.title).font(Clay.font(11, .heavy)).lineLimit(1).minimumScaleFactor(0.75)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("edit.tab.\(t.rawValue)")
+                        .foregroundStyle(tab == t ? Clay.onAccent : Clay.ink)
+                        .frame(maxWidth: .infinity).frame(height: 46)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(tab == t ? Clay.accent : Clay.creamDeep))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("edit.tab.\(t.rawValue)")
+                    .accessibilityLabel(t.title)
                 }
-                .padding(.horizontal, 16)
             }
+            .padding(.horizontal, 16)
             Group {
                 switch tab {
                 case .templates: templatesPane

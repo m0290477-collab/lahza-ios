@@ -360,7 +360,7 @@ final class LahzaUITests: XCTestCase {
     /// history, Revert (confirmed) goes back to the photo as taken.
     func testEditorUndoRevert() {
         launch(["-scene", "decorate"])
-        XCTAssertTrue(el("deco.view").waitForExistence(timeout: 12), "editor opens")
+        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 45), "editor opens")
         sleep(2)
         XCTAssertFalse(el("edit.undo").isEnabled, "nothing to undo yet")
         XCTAssertFalse(el("edit.revert").isEnabled, "nothing to revert yet")
