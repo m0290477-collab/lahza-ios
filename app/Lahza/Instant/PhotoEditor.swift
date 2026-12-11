@@ -451,6 +451,12 @@ struct DecorateView: View {
     @State private var dragFrom: CGPoint?
     @State private var lastCanvas: CGSize = .zero
     @State private var previewToken = 0
+    // build 41: the same editor for a video (the clip plays in the print window; Save exports an MP4)
+    @StateObject private var video = VideoEditPlayer()
+    @State private var videoURL: URL?
+    @State private var exporter: VideoEditExporter?
+    @State private var exportProgress: Double?
+    private var isVideo: Bool { item.isVideo }
 
     var body: some View {
         ZStack {
@@ -468,6 +474,9 @@ struct DecorateView: View {
                 toolRow
                 panel
             }
+            if let p = exportProgress, !saved {
+                exportOverlay(p)
+            }
             if saved {
                 Label(L("deco.saved"), systemImage: "checkmark.circle.fill")
                     .font(Clay.font(17, .heavy)).foregroundStyle(.white)
@@ -482,12 +491,18 @@ struct DecorateView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("deco.view")
         .onAppear(perform: load)
+        .onDisappear {
+            exporter?.cancel()
+            video.stop()
+        }
         .onChange(of: colourKey) { _, _ in refreshPreview() }
+        .onChange(of: recipe) { _, r in if isVideo { video.setRecipe(r) } }
         .confirmationDialog("Revert to original?", isPresented: $confirmRevert, titleVisibility: .visible) {
             Button("Revert to original", role: .destructive) { change { $0 = original } }
                 .accessibilityIdentifier("edit.revert.confirm")
         } message: {
-            Text(verbatim: "Every edit goes, and the photo is back exactly as it was taken. You can still undo this.")
+            Text(verbatim: isVideo ? "Every edit goes, and the video is back exactly as it was recorded. You can still undo this."
+                                   : "Every edit goes, and the photo is back exactly as it was taken. You can still undo this.")
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: saved)
     }
@@ -495,6 +510,7 @@ struct DecorateView: View {
     // MARK: load
 
     private func load() {
+        if isVideo { loadVideo(); return }
         let side = EditSidecar.load(roll, item.id)
         var origImage: UIImage?
         if let s = side { origImage = UIImage(contentsOfFile: roll.dir.appendingPathComponent(s.file).path) }
@@ -529,11 +545,44 @@ struct DecorateView: View {
             }
         }
         if LaunchArgs.has("--demo-auto") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { runAuto() } }
+        baseReady()
+    }
+
+    /// The preview and the filter / template thumbnails, once the base picture is known.
+    private func baseReady() {
         refreshPreview()
         if let b = basePhoto {
             DispatchQueue.global(qos: .userInitiated).async {
                 let t = EditFilters.scaled(b, maxPx: 220).flatMap { EditFilters.render($0) }
                 DispatchQueue.main.async { thumbBase = t; buildThumbs() }
+            }
+        }
+    }
+
+    /// A video: the original clip (kept beside the print after the first save) plays in the window; a still from
+    /// it stands in for thumbnails, Auto and the moment before the player starts.
+    private func loadVideo() {
+        let side = EditSidecar.load(roll, item.id)
+        let src = side.map { roll.dir.appendingPathComponent($0.file) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            ?? roll.url(item)
+        videoURL = src
+        basePhoto = roll.thumbnail(item)
+        var o = EditRecipe()
+        o.frame = side?.frameSpec ?? item.frameSpec ?? .classic
+        original = o
+        let start = EditSidecar.recipe(roll, item.id) ?? o
+        recipe = start
+        initial = start
+        history = [start]
+        cursor = 0
+        video.setRecipe(start)
+        video.load(src)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let poster = VideoEditPlayer.poster(src)
+            DispatchQueue.main.async {
+                if let poster { basePhoto = poster }
+                baseReady()
+                if LaunchArgs.has("--demo-auto") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { runAuto() } }
             }
         }
     }
@@ -693,11 +742,13 @@ struct DecorateView: View {
     private func canvas(size: CGSize) -> some View {
         ZStack {
             EditedPrint(photo: preview ?? basePhoto, frame: recipe.frame, width: size.width)
+            if isVideo { videoWindow(size: size) }
             ForEach(recipe.stickers) { st in
                 stickerNode(st, size: size)
             }
         }
         .frame(width: size.width, height: size.height)
+        .overlay(alignment: .topTrailing) { if isVideo { muteButton } }
         .contentShape(Rectangle())
         .onTapGesture { selected = nil }
         .simultaneousGesture(MagnifyGesture()
@@ -716,6 +767,68 @@ struct DecorateView: View {
             })
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("deco.canvas")
+    }
+
+    /// The clip in the print's picture area (aspect fill), exactly where the export puts it.
+    private func videoWindow(size: CGSize) -> some View {
+        let w = size.width
+        let pr = recipe.photoRect
+        return VideoLayerView(player: video.player)
+            .frame(width: pr.width * w, height: pr.height * w)
+            .clipShape(RoundedRectangle(cornerRadius: recipe.frame == nil ? w * 0.025 : 0, style: .continuous))
+            .position(x: pr.midX * w, y: pr.midY * w)
+            .opacity(video.ready ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityIdentifier("video.canvas")
+            .accessibilityValue(video.ready ? "playing" : "loading")
+    }
+
+    private var muteButton: some View {
+        Button {
+            Feedback.shared.play(.toggle, intensity: 0.5)
+            video.muted.toggle()
+        } label: {
+            Image(systemName: video.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.black.opacity(0.55)))
+        }
+        .buttonStyle(.plain)
+        .padding(8)
+        .accessibilityIdentifier("video.mute")
+        .accessibilityLabel(video.muted ? "Sound on" : "Sound off")
+    }
+
+    private func exportOverlay(_ p: Double) -> some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 7)
+                    Circle().trim(from: 0, to: max(0.02, p)).stroke(Clay.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.linear(duration: 0.2), value: p)
+                    Text(verbatim: "\(Int((p * 100).rounded()))%").font(Clay.font(17, .heavy)).foregroundStyle(.white)
+                }
+                .frame(width: 84, height: 84)
+                Text(verbatim: "Saving video…").font(Clay.font(16, .heavy)).foregroundStyle(.white)
+                Button {
+                    Feedback.shared.play(.button)
+                    exporter?.cancel()
+                } label: {
+                    Text(verbatim: "Cancel").font(Clay.font(14, .heavy)).foregroundStyle(Clay.ink)
+                        .padding(.horizontal, 18).frame(height: 38)
+                        .background(Capsule().fill(Clay.creamDeep))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("video.export.cancel")
+            }
+            .padding(26)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.black.opacity(0.75)))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("video.saving")
     }
 
     private func stickerNode(_ st: PlacedSticker, size: CGSize) -> some View {
@@ -809,7 +922,7 @@ struct DecorateView: View {
             }
             .frame(height: 178)
             if tab != .stickers {
-                FrameChoice(withFrame: $settings.printFrame, compact: true)
+                FrameChoice(withFrame: $settings.printFrame, compact: true, video: isVideo)
             }
         }
         .padding(.top, 12)
@@ -1032,7 +1145,9 @@ struct DecorateView: View {
         let cached = analysis
         let base = recipe
         DispatchQueue.global(qos: .userInitiated).async {
-            let a = cached ?? AutoEditor.analyse(photo)
+            var a = cached ?? AutoEditor.analyse(photo)
+            // a clip moves: no hat or glasses pinned to where a face was in one still
+            if isVideo { a.faces = []; a.eyes = [] }
             DispatchQueue.main.async {
                 analysis = a
                 let r = AutoEditor.make(base: base, theme: theme, photo: photo, a: a, variation: v)
@@ -1059,6 +1174,7 @@ struct DecorateView: View {
 
     /// Writes the edited print to the album (and Photos), keeping the original + recipe beside it.
     @MainActor private func save() {
+        if isVideo { saveVideo(); return }
         guard let base = basePhoto, !saving else { return }
         saving = true
         selected = nil
@@ -1117,6 +1233,62 @@ struct DecorateView: View {
             }
         }
         finishSave()
+    }
+
+    /// Exports the edited clip (off the main thread, with progress) and puts it in the album and Photos; the original
+    /// clip and the recipe stay beside it so the edit can change again later.
+    @MainActor private func saveVideo() {
+        guard let src = videoURL, let geom = video.geom, !saving else { return }
+        saving = true
+        selected = nil
+        // back to exactly the original: the original clip goes back and the edit is forgotten
+        if recipe == original, let side = EditSidecar.load(roll, item.id) {
+            let orig = roll.dir.appendingPathComponent(side.file)
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-orig-\(UUID().uuidString).\((side.file as NSString).pathExtension)")
+            if (try? FileManager.default.copyItem(at: orig, to: tmp)) != nil {
+                _ = roll.replaceVideo(item.id, with: tmp, thumbnail: Recorder.thumbnail(for: tmp), framed: false, frameSpec: side.frameSpec, noFrame: false)
+                EditSidecar.remove(roll, item.id)
+                try? FileManager.default.removeItem(at: tmp)
+                finishSave()
+                return
+            }
+        }
+        guard EditSidecar.ensure(roll, item) != nil else { saving = false; return }
+        let withFrame = settings.printFrame
+        let r = recipe
+        let job = VideoEditExporter.Job(source: src, recipe: r, withFrame: withFrame)
+        let layers = VideoEditExporter.layers(job, video: geom.size)
+        let ex = VideoEditExporter()
+        exporter = ex
+        exportProgress = 0
+        video.pause()
+        ex.run(job, layers: layers, geom: geom, progress: { p in exportProgress = p }) { url in
+            exporter = nil
+            guard let url else {
+                // cancelled or failed: back to editing
+                exportProgress = nil
+                saving = false
+                video.resume()
+                if !ex.isCancelled { Feedback.shared.play(.button) }
+                return
+            }
+            exportProgress = 1
+            if let j = try? JSONEncoder().encode(r) { try? j.write(to: EditSidecar.recipeURL(roll, item.id)) }
+            if LaunchArgs.has("--demo-export"), let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                let d = docs.appendingPathComponent("export_video.mp4")
+                try? FileManager.default.removeItem(at: d)
+                try? FileManager.default.copyItem(at: url, to: d)
+            }
+            let thumb = Recorder.thumbnail(for: url)
+            let framedPrint = withFrame
+            _ = roll.replaceVideo(item.id, with: url, thumbnail: thumb, framed: framedPrint, frameSpec: r.frame ?? item.frameSpec,
+                                  noFrame: framedPrint && r.frame == nil)
+            let media = CapturedMedia(kind: .video, data: nil, fileURL: url, rawURL: nil, fileExtension: "mp4", lookID: item.lookID, thumbnail: thumb)
+            PhotoSaver.save(media) { _ in
+                DispatchQueue.main.async { try? FileManager.default.removeItem(at: url) }
+            }
+            finishSave()
+        }
     }
 
     private func finishSave() {

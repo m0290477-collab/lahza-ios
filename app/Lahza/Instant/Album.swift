@@ -286,7 +286,10 @@ struct DetailPage: View {
         GeometryReader { g in
             Group {
                 if item.isVideo {
-                    VideoPlayer(player: AVPlayer(url: roll.url(item)))
+                    // the live record: an edited clip has a new file under the same id (build 41)
+                    let live = roll.items.first(where: { $0.id == item.id }) ?? item
+                    VideoPlayer(player: AVPlayer(url: roll.url(live)))
+                        .id(live.file)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .padding(.vertical, 90)
                         .padding(.horizontal, 16)
@@ -354,8 +357,8 @@ struct DetailActions: View {
                         .accessibilityIdentifier("roll.write")
                         .accessibilityLabel("Write on the print")
                 }
-                if !it.isVideo && it.strip != true {
-                    // decorate: the sticker shop (emoji, hearts, funny bits, words), all free
+                if it.strip != true {
+                    // decorate: the editor (photos, and videos since build 41)
                     Button { decorate = true } label: { Image(systemName: "face.smiling.inverse") }
                         .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.decorate")

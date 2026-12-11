@@ -1,0 +1,483 @@
+import AVFoundation
+import CoreImage
+import SwiftUI
+import UIKit
+
+// Build 41 (owner): videos recorded in Lahza get the same editor as photos: Templates | Frames | Filters | Adjust |
+// Stickers, Auto, Undo / Redo / Revert, "With frame" / "Video only" and Save, which burns every edit into an MP4
+// (audio kept) for the album and Photos. The preview plays the clip in a loop with the colour edits applied by
+// AVFoundation's own Core Image pass (off the main thread); the frame and stickers are ordinary views above it.
+// The export reads the original frames with AVAssetReader, so its orientation never depends on a player.
+
+// MARK: - orientation
+
+/// A video track's upright geometry, from its natural size and preferred transform.
+struct VideoGeom {
+    let natural: CGSize
+    let orientation: CGImagePropertyOrientation
+    /// The upright size (what a player shows).
+    let size: CGSize
+
+    init(natural: CGSize, transform t: CGAffineTransform) {
+        self.natural = natural
+        let a = t.a.rounded(), b = t.b.rounded(), c = t.c.rounded(), d = t.d.rounded()
+        let o: CGImagePropertyOrientation
+        switch (a, b, c, d) {
+        case (0, 1, -1, 0): o = .right
+        case (0, -1, 1, 0): o = .left
+        case (-1, 0, 0, -1): o = .down
+        case (-1, 0, 0, 1): o = .upMirrored
+        case (1, 0, 0, -1): o = .downMirrored
+        case (0, 1, 1, 0): o = .leftMirrored
+        case (0, -1, -1, 0): o = .rightMirrored
+        default: o = .up
+        }
+        orientation = o
+        size = VideoGeom.swaps(o) ? CGSize(width: natural.height, height: natural.width) : natural
+    }
+
+    static func swaps(_ o: CGImagePropertyOrientation) -> Bool {
+        [.left, .right, .leftMirrored, .rightMirrored].contains(o)
+    }
+
+    /// A raw frame (as stored in the file) turned upright, origin at zero.
+    func upright(raw img: CIImage) -> CIImage {
+        let r = orientation == .up ? img : img.oriented(orientation)
+        return r.transformed(by: CGAffineTransform(translationX: -r.extent.minX, y: -r.extent.minY))
+    }
+
+    /// A frame handed over by a Core Image video composition: AVFoundation already turns frames upright for those
+    /// (its render size respects the preferred transform); turn it only when it plainly still lies on its side.
+    func uprightComposited(_ img: CIImage) -> CIImage {
+        let e = img.extent
+        let lying = VideoGeom.swaps(orientation) && abs(e.width - natural.width) < 2 && abs(e.height - natural.height) < 2
+            && abs(natural.width - natural.height) > 2
+        let r = lying ? img.oriented(orientation) : img
+        return r.transformed(by: CGAffineTransform(translationX: -r.extent.minX, y: -r.extent.minY))
+    }
+}
+
+/// The edit recipe, readable from AVFoundation's render thread while the editor changes it.
+final class VideoRecipeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var r = EditRecipe()
+    var recipe: EditRecipe {
+        get { lock.lock(); defer { lock.unlock() }; return r }
+        set { lock.lock(); r = newValue; lock.unlock() }
+    }
+}
+
+// MARK: - preview player
+
+/// Plays the clip in a loop (muted by default) with the recipe's colour edits.
+final class VideoEditPlayer: ObservableObject {
+    let player = AVPlayer()
+    let box = VideoRecipeBox()
+    @Published private(set) var ready = false
+    @Published private(set) var geom: VideoGeom?
+    @Published private(set) var duration: Double = 0
+    @Published var muted = true { didSet { player.isMuted = muted } }
+    private var endObserver: NSObjectProtocol?
+    private var loadedURL: URL?
+
+    func load(_ url: URL) {
+        guard loadedURL != url else { return }
+        loadedURL = url
+        let box = self.box
+        Task { [weak self] in
+            let asset = AVURLAsset(url: url)
+            guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+                  let nt = try? await track.load(.naturalSize, .preferredTransform) else { return }
+            let nat = nt.0, t = nt.1
+            let dur = (try? await asset.load(.duration))?.seconds ?? 0
+            let g = VideoGeom(natural: nat, transform: t)
+            guard let comp = try? await AVMutableVideoComposition.videoComposition(with: asset, applyingCIFiltersWithHandler: { req in
+                let src = g.uprightComposited(req.sourceImage)
+                let rs = req.renderSize
+                var img = src
+                let k = min(rs.width / max(1, src.extent.width), rs.height / max(1, src.extent.height))
+                if abs(k - 1) > 0.01 { img = img.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+                let r = box.recipe
+                if r.hasColourEdit { img = EditFilters.apply(img, r) }
+                req.finish(with: img.cropped(to: CGRect(origin: .zero, size: rs)), context: nil)
+            }) else { return }
+            // the preview never needs more than about three screen points per pixel of the print window
+            let long = max(g.size.width, g.size.height)
+            let k = min(1, 1280 / max(1, long))
+            comp.renderSize = CGSize(width: (g.size.width * k / 2).rounded() * 2, height: (g.size.height * k / 2).rounded() * 2)
+            let item = AVPlayerItem(asset: asset)
+            item.videoComposition = comp
+            await MainActor.run {
+                guard let self else { return }
+                self.geom = g
+                self.duration = dur
+                self.player.isMuted = self.muted
+                self.player.actionAtItemEnd = .none
+                self.player.replaceCurrentItem(with: item)
+                if let o = self.endObserver { NotificationCenter.default.removeObserver(o) }
+                self.endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                    self?.player.seek(to: .zero)
+                    self?.player.play()
+                }
+                self.player.play()
+                self.ready = true
+            }
+        }
+    }
+
+    func setRecipe(_ r: EditRecipe) { box.recipe = r }
+
+    func pause() { player.pause() }
+    func resume() { if ready { player.play() } }
+
+    func stop() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        if let o = endObserver { NotificationCenter.default.removeObserver(o) }
+        endObserver = nil
+    }
+
+    deinit { if let o = endObserver { NotificationCenter.default.removeObserver(o) } }
+
+    /// The upright frame at `seconds` (for thumbnails and Auto).
+    static func poster(_ url: URL, at seconds: Double = 0.4, maxPx: CGFloat = 1600) -> UIImage? {
+        let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        gen.appliesPreferredTrackTransform = true
+        gen.maximumSize = CGSize(width: maxPx, height: maxPx)
+        gen.requestedTimeToleranceBefore = CMTime(seconds: 0.3, preferredTimescale: 600)
+        gen.requestedTimeToleranceAfter = CMTime(seconds: 0.3, preferredTimescale: 600)
+        if let cg = try? gen.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600), actualTime: nil) {
+            return UIImage(cgImage: cg)
+        }
+        if let cg = try? gen.copyCGImage(at: .zero, actualTime: nil) { return UIImage(cgImage: cg) }
+        return nil
+    }
+}
+
+/// An AVPlayerLayer as a view (aspect fill).
+struct VideoLayerView: UIViewRepresentable {
+    let player: AVPlayer
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let v = PlayerView()
+        v.playerLayer.videoGravity = .resizeAspectFill
+        v.playerLayer.player = player
+        v.backgroundColor = .clear
+        v.isUserInteractionEnabled = false
+        return v
+    }
+
+    func updateUIView(_ v: PlayerView, context: Context) {
+        if v.playerLayer.player !== player { v.playerLayer.player = player }
+    }
+}
+
+// MARK: - export
+
+/// Burns a recipe into an MP4: frame, colour edits and stickers, audio kept, upright.
+final class VideoEditExporter: @unchecked Sendable {
+    struct Job {
+        let source: URL
+        let recipe: EditRecipe
+        /// true: the whole print (frame or the no-frame print); false: the clip only, at its own shape.
+        let withFrame: Bool
+    }
+
+    private let queue = DispatchQueue(label: "lahza.video.export", qos: .userInitiated)
+    private var reader: AVAssetReader?
+    private var writer: AVAssetWriter?
+    private var cancelled = false
+    private let lock = NSLock()
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    func cancel() {
+        lock.lock(); cancelled = true; lock.unlock()
+        queue.async { [self] in
+            reader?.cancelReading()
+            writer?.cancelWriting()
+        }
+    }
+
+    /// Output size of the print export: 1080 wide (1080 x 1242), smaller for a small clip.
+    static func printSize(for video: CGSize) -> CGSize {
+        let minSide = min(video.width, video.height)
+        let w = max(540, min(1080, (minSide / PrintGeo.windowK / 2).rounded() * 2))
+        return CGSize(width: w, height: (w * PrintGeo.heightK / 2).rounded() * 2)
+    }
+
+    static func clipSize(for video: CGSize) -> CGSize {
+        let long = max(video.width, video.height)
+        let k = min(1, 1920 / max(1, long))
+        return CGSize(width: max(2, (video.width * k / 2).rounded() * 2), height: max(2, (video.height * k / 2).rounded() * 2))
+    }
+
+    /// The still layers (frame card, stickers), drawn once on the main thread before the frames run.
+    struct Layers {
+        var background: CIImage?
+        var overlay: CIImage?
+        var out: CGSize
+        /// Where the clip goes, in Core Image coordinates (origin bottom-left) of the output.
+        var window: CGRect
+    }
+
+    @MainActor static func layers(_ job: Job, video: CGSize) -> Layers {
+        let r = job.recipe
+        let list = r.stickers.map { st -> PlacedSticker in var c = st; c.pos = StickerMath.clamped(st.pos, st); return c }
+        if job.withFrame {
+            let out = printSize(for: video)
+            let w = out.width
+            var bg: CIImage?
+            let fmt = UIGraphicsImageRendererFormat()
+            fmt.scale = 1
+            fmt.opaque = true
+            let card = UIGraphicsImageRenderer(size: out, format: fmt).image { ctx in
+                let c = ctx.cgContext
+                if let f = r.frame {
+                    UIColor.white.setFill()
+                    c.fill(CGRect(origin: .zero, size: out))
+                    PrintFrameArt.draw(f, in: c, size: out)
+                } else {
+                    UIColor.black.setFill()
+                    c.fill(CGRect(origin: .zero, size: out))
+                }
+            }
+            if let cg = card.cgImage { bg = CIImage(cgImage: cg) }
+            let pr = r.photoRect
+            let win = CGRect(x: pr.minX * w, y: pr.minY * w, width: pr.width * w, height: pr.height * w)
+            let ciWin = CGRect(x: win.minX, y: out.height - win.maxY, width: win.width, height: win.height).integral
+                .intersection(CGRect(origin: .zero, size: out))
+            var ov: CIImage?
+            if !list.isEmpty {
+                let v = ZStack {
+                    ForEach(list) { st in
+                        StickerArt(kind: st.kind, s: w * 0.2)
+                            .scaleEffect(st.scale)
+                            .rotationEffect(.degrees(st.angle))
+                            .position(x: st.pos.x * w, y: st.pos.y * out.height)
+                    }
+                }
+                .frame(width: out.width, height: out.height)
+                .environment(\.layoutDirection, .leftToRight)
+                let ir = ImageRenderer(content: v)
+                ir.scale = 1
+                ir.isOpaque = false
+                if let cg = ir.cgImage { ov = CIImage(cgImage: cg) }
+            }
+            return Layers(background: bg, overlay: ov, out: out, window: ciWin)
+        }
+        // the clip only: stickers that sit on the picture move with it, those on the frame margin stay off
+        let out = clipSize(for: video)
+        let area = r.photoRect
+        let k = max(area.width / max(1, video.width), area.height / max(1, video.height))
+        let ox = area.minX + (area.width - video.width * k) / 2, oy = area.minY + (area.height - video.height * k) / 2
+        let s = out.width / max(1, video.width)
+        var placed: [(PlacedSticker, CGPoint)] = []
+        for st in list {
+            let p = CGPoint(x: st.pos.x, y: st.pos.y * PrintGeo.heightK)
+            guard area.contains(p) else { continue }
+            let vx = (p.x - ox) / k * s, vy = (p.y - oy) / k * s
+            placed.append((st, CGPoint(x: vx, y: vy)))
+        }
+        var ov: CIImage?
+        if !placed.isEmpty {
+            let base = 0.2 / k * s
+            let v = ZStack {
+                ForEach(placed, id: \.0.id) { st, p in
+                    StickerArt(kind: st.kind, s: base)
+                        .scaleEffect(st.scale)
+                        .rotationEffect(.degrees(st.angle))
+                        .position(x: p.x, y: p.y)
+                }
+            }
+            .frame(width: out.width, height: out.height)
+            .environment(\.layoutDirection, .leftToRight)
+            let ir = ImageRenderer(content: v)
+            ir.scale = 1
+            ir.isOpaque = false
+            if let cg = ir.cgImage { ov = CIImage(cgImage: cg) }
+        }
+        return Layers(background: nil, overlay: ov, out: out, window: CGRect(origin: .zero, size: out))
+    }
+
+    /// One output frame from an upright source frame.
+    static func compose(_ src: CIImage, recipe r: EditRecipe, layers L: Layers) -> CIImage {
+        let win = L.window
+        let k = max(win.width / max(1, src.extent.width), win.height / max(1, src.extent.height))
+        let w = src.extent.width * k, h = src.extent.height * k
+        var img = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
+        img = img.transformed(by: CGAffineTransform(translationX: win.midX - w / 2 - img.extent.minX, y: win.midY - h / 2 - img.extent.minY))
+        img = img.cropped(to: win)
+        if r.hasColourEdit { img = EditFilters.apply(img, r) }
+        if let bg = L.background { img = img.composited(over: bg) }
+        if let ov = L.overlay { img = ov.composited(over: img) }
+        return img.cropped(to: CGRect(origin: .zero, size: L.out))
+    }
+
+    /// Runs the export off the main thread. `progress` and `done` arrive on the main queue.
+    func run(_ job: Job, layers: Layers, geom: VideoGeom, progress: @escaping (Double) -> Void, done: @escaping (URL?) -> Void) {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-edit-\(UUID().uuidString).mp4")
+        queue.async { [self] in
+            let finish: (URL?) -> Void = { u in DispatchQueue.main.async { done(u) } }
+            let asset = AVURLAsset(url: job.source)
+            let sem = DispatchSemaphore(value: 0)
+            var vTrack: AVAssetTrack?, aTrack: AVAssetTrack?, duration = CMTime.zero
+            var aFormat: CMFormatDescription?
+            Task {
+                vTrack = try? await asset.loadTracks(withMediaType: .video).first
+                aTrack = try? await asset.loadTracks(withMediaType: .audio).first
+                duration = (try? await asset.load(.duration)) ?? .zero
+                if let a = aTrack { aFormat = (try? await a.load(.formatDescriptions))?.first }
+                sem.signal()
+            }
+            sem.wait()
+            guard let vt = vTrack, !isCancelled,
+                  let rd = try? AVAssetReader(asset: asset),
+                  let wr = try? AVAssetWriter(outputURL: out, fileType: .mp4) else { finish(nil); return }
+            reader = rd
+            writer = wr
+            let vOut = AVAssetReaderTrackOutput(track: vt, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            vOut.alwaysCopiesSampleData = false
+            guard rd.canAdd(vOut) else { finish(nil); return }
+            rd.add(vOut)
+            let size = layers.out
+            let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: Int(size.width),
+                AVVideoHeightKey: Int(size.height),
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(6_000_000, Int(size.width * size.height * 7)),
+                                                  AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
+            ])
+            vIn.expectsMediaDataInRealTime = false
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vIn, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: Int(size.width),
+                kCVPixelBufferHeightKey as String: Int(size.height),
+            ])
+            guard wr.canAdd(vIn) else { finish(nil); return }
+            wr.add(vIn)
+            // audio: decoded and encoded again as AAC (an MP4 takes AAC whatever the clip was recorded with)
+            var aOut: AVAssetReaderTrackOutput?, aIn: AVAssetWriterInput?
+            if let at = aTrack, let fd = aFormat, let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
+                let o = AVAssetReaderTrackOutput(track: at, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+                let ch = max(1, min(2, Int(asbd.mChannelsPerFrame)))
+                let rate = asbd.mSampleRate > 0 ? asbd.mSampleRate : 44_100
+                let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: ch, AVSampleRateKey: rate,
+                    AVEncoderBitRateKey: ch == 1 ? 96_000 : 160_000,
+                ])
+                i.expectsMediaDataInRealTime = false
+                if rd.canAdd(o), wr.canAdd(i) { rd.add(o); wr.add(i); aOut = o; aIn = i }
+            }
+            guard rd.startReading(), wr.startWriting() else { finish(nil); return }
+            wr.startSession(atSourceTime: .zero)
+            let total = max(0.1, duration.seconds)
+            let group = DispatchGroup()
+            let ctx = SharedCI.context
+            let cs = CGColorSpace(name: CGColorSpace.sRGB)
+            var lastReport = -1.0
+            group.enter()
+            let vq = DispatchQueue(label: "lahza.video.export.v", qos: .userInitiated)
+            var vDone = false
+            vIn.requestMediaDataWhenReady(on: vq) { [self] in
+                while vIn.isReadyForMoreMediaData && !vDone {
+                    if isCancelled { vDone = true; vIn.markAsFinished(); group.leave(); return }
+                    guard let sb = vOut.copyNextSampleBuffer() else { vDone = true; vIn.markAsFinished(); group.leave(); return }
+                    guard let px = CMSampleBufferGetImageBuffer(sb) else { continue }
+                    let t = CMSampleBufferGetPresentationTimeStamp(sb)
+                    autoreleasepool {
+                        let src = geom.upright(raw: CIImage(cvPixelBuffer: px))
+                        let frame = VideoEditExporter.compose(src, recipe: job.recipe, layers: layers)
+                        var ob: CVPixelBuffer?
+                        if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &ob) }
+                        if let ob {
+                            ctx.render(frame, to: ob, bounds: CGRect(origin: .zero, size: size), colorSpace: cs)
+                            adaptor.append(ob, withPresentationTime: t)
+                        }
+                    }
+                    let p = min(1, t.seconds / total)
+                    if p - lastReport > 0.02 { lastReport = p; DispatchQueue.main.async { progress(p) } }
+                }
+            }
+            if let aOut, let aIn {
+                group.enter()
+                let aq = DispatchQueue(label: "lahza.video.export.a", qos: .userInitiated)
+                var aDone = false
+                aIn.requestMediaDataWhenReady(on: aq) { [self] in
+                    while aIn.isReadyForMoreMediaData && !aDone {
+                        if isCancelled { aDone = true; aIn.markAsFinished(); group.leave(); return }
+                        guard let sb = aOut.copyNextSampleBuffer() else { aDone = true; aIn.markAsFinished(); group.leave(); return }
+                        aIn.append(sb)
+                    }
+                }
+            }
+            group.notify(queue: queue) { [self] in
+                if isCancelled || rd.status == .failed {
+                    wr.cancelWriting()
+                    try? FileManager.default.removeItem(at: out)
+                    finish(nil)
+                    return
+                }
+                wr.finishWriting {
+                    finish(wr.status == .completed ? out : nil)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - demo clip (simulator / UI tests: no camera)
+
+enum DemoVideo {
+    /// A 2 s clip of the bundled demo scene, stored on its side with a 90° transform (as a phone stores a turned
+    /// clip), so the editor's orientation handling is exercised. A white ball moves across so it visibly plays.
+    static func make(_ done: @escaping (URL?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-demo-\(UUID().uuidString).mov")
+            guard let src = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg").flatMap({ CIImage(contentsOf: $0) }),
+                  let w = try? AVAssetWriter(outputURL: url, fileType: .mov) else { DispatchQueue.main.async { done(nil) }; return }
+            let uw: CGFloat = 720, uh: CGFloat = 1280   // upright
+            let k = max(uw / src.extent.width, uh / src.extent.height)
+            var up = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
+            up = up.transformed(by: CGAffineTransform(translationX: -up.extent.minX - (up.extent.width - uw) / 2, y: -up.extent.minY - (up.extent.height - uh) / 2))
+                .cropped(to: CGRect(x: 0, y: 0, width: uw, height: uh))
+            let vin = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(uh), AVVideoHeightKey: Int(uw),
+            ])
+            vin.transform = CGAffineTransform(rotationAngle: .pi / 2)
+            let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vin, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: Int(uh), kCVPixelBufferHeightKey as String: Int(uw),
+            ])
+            w.add(vin)
+            guard w.startWriting() else { DispatchQueue.main.async { done(nil) }; return }
+            w.startSession(atSourceTime: .zero)
+            let ctx = SharedCI.context
+            for i in 0..<60 {
+                while !vin.isReadyForMoreMediaData { usleep(2000) }
+                let x = 80 + CGFloat(i) / 59 * (uw - 160)
+                let dot = CIFilter(name: "CIRadialGradient", parameters: [
+                    "inputCenter": CIVector(x: x, y: uh * 0.78), "inputRadius0": 36, "inputRadius1": 40,
+                    "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1), "inputColor1": CIColor(red: 1, green: 1, blue: 1, alpha: 0),
+                ])?.outputImage?.cropped(to: CGRect(x: 0, y: 0, width: uw, height: uh))
+                var frame = up
+                if let dot { frame = dot.composited(over: frame) }
+                // stored on its side: the transform turns it upright again
+                let raw = frame.oriented(.left)
+                let r = raw.transformed(by: CGAffineTransform(translationX: -raw.extent.minX, y: -raw.extent.minY))
+                var pb: CVPixelBuffer?
+                if let pool = ad.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb) }
+                guard let pb else { continue }
+                ctx.render(r, to: pb, bounds: CGRect(x: 0, y: 0, width: uh, height: uw), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+                ad.append(pb, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30))
+            }
+            vin.markAsFinished()
+            w.finishWriting { DispatchQueue.main.async { done(w.status == .completed ? url : nil) } }
+        }
+    }
+}

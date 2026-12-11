@@ -91,6 +91,7 @@
 "drawer.title" = "Pro drawer";
 "export.frame" = "With frame";
 "export.photo" = "Photo only";
+"export.video" = "Video only";
 "flip.back" = "Back camera";
 "flip.selfie" = "Selfie camera";
 "guide.album" = "Album";

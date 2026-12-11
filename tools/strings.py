@@ -48,6 +48,7 @@ S = {
  "a11y.timer": ("Self-timer", "المؤقّت الذاتي"),
  "export.frame": ("With frame", "مع الإطار"),
  "export.photo": ("Photo only", "الصورة فقط"),
+ "export.video": ("Video only", "الفيديو فقط"),
  "cap.frame": ("Print frame", "إطار الصورة الفورية"),
  "cap.frame.t": ("Save and share with the print frame", ""),
  "cap.frame.theme": ("Frame matches your camera", ""),
