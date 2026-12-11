@@ -584,14 +584,14 @@ final class LahzaUITests: XCTestCase {
 
     /// Drag the settings list until the element is on screen (a swipe down at the top would close the sheet).
     private func scrollHub(to id: String) {
+        // swipe the list itself (a press-and-drag could land as a tap on a row and open it)
         let e = el(id)
-        for _ in 0..<10 {
+        let list = app.scrollViews.firstMatch
+        for _ in 0..<12 {
             if e.exists && e.isHittable { return }
-            let win = app.windows.firstMatch
-            let c = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let dy: CGFloat = e.exists ? max(-320, min(320, (win.frame.midY - e.frame.midY) * 0.9)) : -320
-            c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy)))
-            usleep(700_000)
+            let win = app.windows.firstMatch.frame
+            if e.exists && e.frame.midY < win.midY { list.swipeDown(velocity: 700) } else { list.swipeUp(velocity: 700) }
+            usleep(600_000)
         }
     }
 
@@ -642,16 +642,8 @@ final class LahzaUITests: XCTestCase {
         tap("hub.achievements")
         shot("08e_achievements")
         tap("hub.back")
-        // bring Replay intro on screen by dragging the hub's list (a swipe down at the top closed the sheet)
-        let replay = el("settings.replay")
-        XCTAssertTrue(replay.waitForExistence(timeout: 5), "missing settings.replay")
-        for _ in 0..<3 where replay.exists && !replay.isHittable {
-            let win = app.windows.firstMatch
-            let dy = win.frame.midY - replay.frame.midY
-            let c = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy * 0.9)))
-            usleep(800_000)
-        }
+        // bring Replay intro on screen
+        scrollHub(to: "settings.replay")
         tap("settings.replay")
         XCTAssertTrue(el("intro.view").waitForExistence(timeout: 5), "Replay intro should open the intro")
         XCTAssertFalse(el("intro.skip").exists, "no skip button")
