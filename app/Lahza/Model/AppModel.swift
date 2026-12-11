@@ -104,22 +104,34 @@ final class AppModel: ObservableObject {
         if !s.onboarded {
             if LaunchArgs.has("--skip-intro") { showWelcome = true } else { showIntro = true }
         }
-        else if s.introEveryLaunch && !LaunchArgs.has("--skip-intro") && !LaunchArgs.has("--intro-demo")
-                    && (!LaunchArgs.uiTesting || LaunchArgs.has("--intro-every")) {
-            // build 17: every cold launch plays the next intro video (rotating through the four)
-            showIntro = true
-            introReturning = true
-        } else if !LaunchArgs.has("--skip-intro") && !LaunchArgs.has("--intro-demo") && !LaunchArgs.uiTesting {
-            // build 27 (owner): with the intro off, every launch opens on the camera chooser (last camera preselected)
-            showIntro = true
-            introReturning = true
-            introPickerOnly = true
-        }
+        // launch build (owner 2026-12-11): the intro film plays only on the first launch (and from Settings ›
+        // Replay). Every later launch opens straight on the camera with the saved camera body, ready to shoot
+        // (no film, no chooser in front of it). The "intro at every launch" toggle no longer gates launches.
+        if LaunchArgs.has("--intro-demo") { showIntro = true }
         if LaunchArgs.has("--intro-demo") { showIntro = true }
         wire()
         applySettings()
         refreshKnobs()
         watchOrientation()
+        // launch speed: decode the saved camera body off the main thread before the first frame asks for it,
+        // and start the capture session now (it configures on its own queue while SwiftUI builds the screen)
+        if !showIntro { RealSkin.prepare(ThemeStore.shared.theme, urgent: true) }
+        if s.onboarded && !showIntro && !showWelcome && !LaunchArgs.has("--render-intros") {
+            engine.start()
+            startedEarly = true
+        }
+    }
+
+    /// The capture session was started from init (RootView does not start it a second time).
+    var startedEarly = false
+
+    /// Lock Screen / Control Center / Action button / Siri: open on a ready camera, whatever was showing.
+    func openToCamera() {
+        guard settings.onboarded else { return }
+        if showIntro { introReturning = false; introPickerOnly = false; withAnimation(.easeInOut(duration: 0.2)) { showIntro = false } }
+        showSettings = false; showCustomize = false; showRoll = false
+        if drawerOpen { setDrawer(false) }
+        if !engine.running { engine.start() }
     }
 
     private func watchOrientation() {
@@ -154,6 +166,9 @@ final class AppModel: ObservableObject {
         engine.onCaptured = { [weak self] m in self?.captured(m) }
         engine.onShutterFired = { [weak self] in self?.shutterFired() }
         engine.onLookFromControl = { [weak self] i in self?.selectLook(i, animated: true, sound: false) }
+        NotificationCenter.default.addObserver(forName: .lahzaOpenCamera, object: nil, queue: .main) { [weak self] _ in
+            self?.openToCamera()
+        }
         // build 19: an occasion camera brings its own look
         NotificationCenter.default.addObserver(forName: ThemeStore.occasionLook, object: nil, queue: .main) { [weak self] n in
             if let tag = n.object as? String, tag.hasPrefix("leave:") {

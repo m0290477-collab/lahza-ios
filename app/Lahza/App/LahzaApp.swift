@@ -1,4 +1,5 @@
 import AVKit
+import LockedCameraCapture
 import SwiftUI
 
 @main
@@ -47,8 +48,13 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             if LaunchArgs.uiTesting { FeelProbeView() }
         }
+        .overlay(alignment: .bottomLeading) {
+            if LaunchArgs.uiTesting { LaunchProbeView() }
+        }
         .statusBarHidden(true)
         .onAppear(perform: launch)
+        // launch build: the Lock Screen camera's "open Lahza" and the capture control land on a ready camera
+        .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in model.openToCamera() }
         .onChange(of: phase) { _, p in
             guard didLaunch, settings.onboarded else { return }
             if p == .active {
@@ -71,7 +77,7 @@ struct RootView: View {
         }
         model.feel.prepare()
         // build 17: not while an intro plays at launch (introFinished starts it)
-        if settings.onboarded && !LaunchArgs.has("--intro-demo") && !model.showIntro { model.engine.start() }
+        if settings.onboarded && !LaunchArgs.has("--intro-demo") && !model.showIntro && !model.startedEarly { model.engine.start() }
         applyScene()
     }
 

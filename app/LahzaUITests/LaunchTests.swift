@@ -1,0 +1,50 @@
+import XCTest
+
+/// Launch build: later launches open straight on a ready camera (no film, no chooser) and fast.
+final class LaunchTests: XCTestCase {
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func probe(_ app: XCUIApplication) -> (Int, Int) {
+        let v = (el(app, "qa.launch").value as? String) ?? ""
+        var screen = -1, frame = -1
+        for part in v.split(separator: " ") {
+            let kv = part.split(separator: "=")
+            guard kv.count == 2, let n = Int(kv[1]) else { continue }
+            if kv[0] == "screen" { screen = n } else if kv[0] == "frame" { frame = n }
+        }
+        return (screen, frame)
+    }
+
+    /// A returning launch: camera at once, no intro film, no chooser; logs time to shutter and first frame.
+    func testLaunchStraightToCamera() {
+        let app = XCUIApplication()
+        // a real returning launch: "--intro-every" would have played a film before this build
+        app.launchArguments = ["--ui-testing", "--demo", "--onboarded", "--intro-every", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        var samples: [(Int, Int)] = []
+        for run in 0..<3 {
+            app.launch()
+            XCTAssertTrue(el(app, "btn.shutter").waitForExistence(timeout: 10), "shutter on a returning launch (run \(run))")
+            XCTAssertFalse(el(app, "intro.view").exists, "no intro film on a later launch")
+            XCTAssertFalse(el(app, "intro.confirm").exists, "no camera chooser on a later launch")
+            let p = el(app, "qa.launch")
+            XCTAssertTrue(p.waitForExistence(timeout: 5))
+            let deadline = Date().addingTimeInterval(8)
+            while probe(app).1 < 0 && Date() < deadline { usleep(200_000) }
+            samples.append(probe(app))
+            app.terminate()
+        }
+        let line = samples.map { "screen=\($0.0)ms frame=\($0.1)ms" }.joined(separator: " | ")
+        print("LAUNCH_METRICS " + line)
+        let a = XCTAttachment(string: line); a.name = "launch_metrics"; a.lifetime = .keepAlways; add(a)
+        // warm launches on the CI simulator (software rendering, shared runner): generous bound
+        if let best = samples.map({ $0.0 }).filter({ $0 > 0 }).min() { XCTAssertLessThan(best, 4000, "camera screen shown") }
+        // the shutter works right away
+        app.launch()
+        let shutter = el(app, "btn.shutter")
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10))
+        shutter.tap()
+        XCTAssertTrue(el(app, "print.out").waitForExistence(timeout: 6), "first shot right after launch")
+    }
+}
