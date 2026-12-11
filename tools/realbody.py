@@ -31,9 +31,9 @@ THEMES = {
     # Night: deep black pebbled leatherette (darker than build 22), gunmetal frame, burnt-orange anodised parts
     "night": th(0x0B0B0C, "leather", GUN, 0xB5521F, 0xB5521F, "N\u00B017  NIGHT", 0xD06A2A, strap=0x221710, plate=0x101012, ink="light"),
     "coral": th(0xC27866, "paint", ALU, 0x4E6B86, 0xD9D7D2, "N\u00B013  CORAL", 0xA8432F, shape="classic", strap=0x5E3D2A),
-    "mint": th(0x8DB09C, "paint", CHAMP, 0xA65A47, 0xDCD8CE, "N\u00B014  SAGE", 0x9A4A38, shape="pebble", strap=0x5A4030),
+    "mint": th(0x8DB09C, "paint", CHAMP, 0xA65A47, 0xDCD8CE, "N\u00B014  MINT", 0x9A4A38, shape="pebble", strap=0x5A4030),
     "lilac": th(0x978BB0, "paint", ALU, BRASS, BRASS, "N\u00B015  LILAC", 0x8A6A2A, shape="pebble", strap=0x3E3046),
-    "allcream": th(0xD9CEB8, "leather", ALU, 0x9C7D5C, 0xD9D7D2, "N\u00B018  BONE", 0x9C4A32, shape="classic", strap=0x7A5A3C),
+    "allcream": th(0xD9CEB8, "leather", ALU, 0x9C7D5C, 0xD9D7D2, "N\u00B018  CREAM", 0x9C4A32, shape="classic", strap=0x7A5A3C),
     "berry": th(0x7E2A3E, "paint", ROSEG, 0xC99098, ROSEG, "N\u00B019  BERRY", 0xD8A0A8, shape="pebble", strap=0x3E1820, ink="light"),
     # moods
     "funny": th(0xD9AE32, "paint", ALU, 0xC8642A, 0xE8E6E0, "N\u00B001  FUNNY", 0x2A7FA8, shape="pebble",
@@ -56,7 +56,7 @@ THEMES = {
                 pattern="waves", top=["sun"], pins=[None, "leaf"]),
     "mystery": th(0x241E36, "velvet", GUN, 0x5E5191, 0x9E92D8, "N\u00B010  MYSTERY", 0x9E92D8, shape="classic", ink="light",
                   pattern="night_stars", pins=["qmark", "qmark"], bezel="glow"),
-    "sad": th(0x7D90A4, "paint", SILVER, 0x3F5266, 0xD6DDE4, "N\u00B011  BLUE", 0x3F5266, shape="classic", ink="light",
+    "sad": th(0x7D90A4, "paint", SILVER, 0x3F5266, 0xD6DDE4, "N\u00B011  RAINY", 0x3F5266, shape="classic", ink="light",
               pattern="rain", top=["cloud"], pins=[None, "drop"]),
     "energy": th(0xB5D83A, "paint", 0x1A1A1A, 0x161616, 0xE0452A, "N\u00B012  ENERGY", 0xE0452A,
                  pattern="hazard", pins=["bolt", "bolt"], top=["bolt_top"], frame_kind="black"),
