@@ -11,6 +11,8 @@ struct PrintOut: Identifiable, Equatable {
     var isVideo: Bool
     /// Build 18: the selected camera's frame.
     var frame: PrintFrame = PrintFrame.current
+    /// Photo fun: a photo-booth strip (tall, four shots).
+    var strip = false
     static func == (a: PrintOut, b: PrintOut) -> Bool { a.id == b.id && a.image === b.image }
 }
 
@@ -66,6 +68,18 @@ final class AppModel: ObservableObject {
     @Published var iconAngle: Double = 0
     /// Album deep link for screenshots ("decorate" opens the first print in the sticker editor).
     var albumRoute: String?
+
+    // MARK: photo fun state
+    /// What one press of the shutter makes (single print, photo booth, double exposure). Starts as single each launch.
+    @Published var shotMode: ShotMode = ShotMode(rawValue: LaunchArgs.value("-shotMode") ?? "") ?? .single {
+        didSet { if oldValue != shotMode { resetFun() } }
+    }
+    /// Shots taken so far in the current booth / double-exposure sequence.
+    @Published var funStep = 0
+    /// Double exposure: the first shot, faint over the viewfinder while you line up the second.
+    @Published var doubleGhost: UIImage?
+    private var funShots: [Data] = []
+    private var boothRunning = false
 
     let looks = LookLibrary.shared.looks
     let lookRotor: DetentRotor
@@ -410,6 +424,7 @@ final class AppModel: ObservableObject {
 
     func fireShutter() {
         if countdown != nil { cancelCountdown(); return }
+        if boothRunning { cancelBooth(); return }
         if engine.mode == .video {
             let starting = !engine.isRecording
             feel.play(starting ? .recStart : .recStop)
@@ -418,8 +433,109 @@ final class AppModel: ObservableObject {
             if !starting { frameCount += 1 }
             return
         }
+        if shotMode == .booth { startBooth(); return }
         if settings.timer > 0 { startCountdown(settings.timer); return }
         engine.capturePhoto()
+    }
+
+    // MARK: photo fun: booth + double exposure
+
+    func cycleShotMode() {
+        guard !engine.isRecording else { feel.play(.endStop); return }
+        if countdown != nil { cancelCountdown() }
+        let next = shotMode.next
+        feel.play(next == .single ? .toggle : .snap, intensity: 0.8)
+        if next != .single && engine.mode == .video { setMode(.photo) }
+        shotMode = next
+        lookToast = next.title
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [weak self] in
+            if self?.lookToast == next.title { self?.lookToast = nil }
+        }
+    }
+
+    private func resetFun() {
+        boothRunning = false
+        funShots = []
+        funStep = 0
+        doubleGhost = nil
+    }
+
+    private func startBooth() {
+        guard !boothRunning, !engine.capturing else { return }
+        resetFun()
+        boothRunning = true
+        startCountdown(3)
+    }
+
+    private func cancelBooth() {
+        resetFun()
+        feel.play(.endStop, intensity: 0.6)
+    }
+
+    /// True while this shot is one step of a sequence (no print of its own).
+    private var interimShot: Bool {
+        (shotMode == .booth && boothRunning && funShots.count < ShotMode.booth.shots - 1)
+            || (shotMode == .double && funShots.isEmpty)
+    }
+
+    private func boothCaptured(_ m: CapturedMedia, _ d: Data) {
+        if let r = m.rawURL { try? FileManager.default.removeItem(at: r) }
+        funShots.append(d)
+        funStep = funShots.count
+        feel.play(.counterTick)
+        if funShots.count < ShotMode.booth.shots {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self, self.boothRunning, self.countdown == nil else { return }
+                self.startCountdown(2)
+            }
+            return
+        }
+        boothRunning = false
+        let shots = funShots
+        funShots = []
+        let frame = PrintFrame.current
+        let look = m.lookID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let jpeg = FunCompose.strip(shots, frame: frame).flatMap { PrintExport.jpeg($0) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.funStep = 0
+                guard let jpeg else { self.printOut = nil; return }
+                let media = CapturedMedia(kind: .photo, data: jpeg, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                          lookID: look, thumbnail: FrameProcessor.thumbnail(from: jpeg))
+                self.finishCapture(media, strip: true, frame: frame)
+            }
+        }
+    }
+
+    /// Returns after taking the shot over (the first exposure waits for the second).
+    private func doubleCaptured(_ m: CapturedMedia, _ d: Data) {
+        if let r = m.rawURL { try? FileManager.default.removeItem(at: r) }
+        if funShots.isEmpty {
+            funShots = [d]
+            funStep = 1
+            feel.play(.counterTick)
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let g = Self.downsample(d, maxPixel: 700)
+                DispatchQueue.main.async { if self?.funShots.isEmpty == false { self?.doubleGhost = g } }
+            }
+            return
+        }
+        let first = funShots[0]
+        resetFun()
+        let look = m.lookID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let out = FunCompose.double(first, d)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let out {
+                    self.finishCapture(CapturedMedia(kind: .photo, data: out, fileURL: nil, rawURL: nil, fileExtension: "jpg",
+                                                     lookID: look, thumbnail: FrameProcessor.thumbnail(from: out)))
+                } else {
+                    self.finishCapture(m)
+                }
+            }
+        }
     }
 
     private func startCountdown(_ s: Int) {
@@ -442,6 +558,7 @@ final class AppModel: ObservableObject {
     private func cancelCountdown() {
         countdownTimer?.invalidate()
         countdown = nil
+        if boothRunning { resetFun() }
         feel.play(.endStop, intensity: 0.6)
     }
 
@@ -449,9 +566,12 @@ final class AppModel: ObservableObject {
         feel.play(.clack)
         if engine.flash != .off { feel.play(.pop, intensity: 0.7) }
         flashBurst &+= 1
+        // photo fun: a booth / double-exposure step makes no print of its own
+        if interimShot { return }
         frameCount += 1
         // the print starts to come out right away; its picture arrives a moment later
-        let p = PrintOut(image: nil, isVideo: false)
+        var p = PrintOut(image: nil, isVideo: false)
+        p.strip = shotMode == .booth && boothRunning
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             guard let self else { return }
             self.feel.play(.whirr)
@@ -460,18 +580,27 @@ final class AppModel: ObservableObject {
     }
 
     private func captured(_ m0: CapturedMedia) {
+        if m0.kind == .photo, let d = m0.data {
+            if shotMode == .booth && boothRunning { boothCaptured(m0, d); return }
+            if shotMode == .double { doubleCaptured(m0, d); return }
+        }
+        finishCapture(m0)
+    }
+
+    private func finishCapture(_ m0: CapturedMedia, strip: Bool = false, frame frame0: PrintFrame? = nil) {
         var m = m0
         if m.kind == .photo, settings.embedLocation, let loc = location.last, let d = m.data, let tagged = GeoTag.add(loc, to: d) {
             m = CapturedMedia(kind: m.kind, data: tagged, fileURL: m.fileURL, rawURL: m.rawURL, fileExtension: m.fileExtension,
                               lookID: m.lookID, thumbnail: m.thumbnail)
         }
         stats.recordShot(look: m.lookID, video: m.kind == .video, front: isFront)
-        let frame = PrintFrame.current
-        let item = roll.add(m, frame: frame)
+        let frame = frame0 ?? PrintFrame.current
+        let item = roll.add(m, framed: strip, frame: frame)
+        if strip, let item { roll.markStrip(item.id) }
         if m.kind == .photo, let d = m.data {
             DispatchQueue.global(qos: .userInitiated).async {
-                let img = Self.downsample(d, maxPixel: 1000) ?? m.thumbnail
-                DispatchQueue.main.async { self.setPrintImage(img) }
+                let img = Self.downsample(d, maxPixel: strip ? 1800 : 1000) ?? m.thumbnail
+                DispatchQueue.main.async { self.setPrintImage(img, strip: strip) }
             }
         } else if m.kind == .video {
             feel.play(.whirr)
@@ -481,7 +610,7 @@ final class AppModel: ObservableObject {
         // exactly one Photos add per shot (PhotoSaver skips the library itself in demo runs)
         // Photos gets the whole print with its white frame (Settings > Capture > Print frame, default on).
         // RAW shots keep the original so the RAW pair stays intact.
-        if settings.printFrame, m.kind == .photo, m.rawURL == nil {
+        if settings.printFrame, m.kind == .photo, m.rawURL == nil, !strip {
             let loc = settings.embedLocation ? location.last : nil
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 var out = PrintExport.framedMedia(m, frame: frame) ?? m
@@ -504,12 +633,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func setPrintImage(_ img: UIImage?) {
+    private func setPrintImage(_ img: UIImage?, strip: Bool = false) {
         if var p = printOut, p.image == nil {
             p.image = img
+            p.strip = strip
             printOut = p
         } else {
-            printOut = PrintOut(image: img, isVideo: false)
+            var p = PrintOut(image: img, isVideo: false)
+            p.strip = strip
+            printOut = p
         }
     }
 

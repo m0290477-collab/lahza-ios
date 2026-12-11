@@ -220,6 +220,18 @@ struct ViewfinderHUD: View {
 
     var body: some View {
         ZStack {
+            // photo fun: double exposure shows the first shot faintly while you line up the second
+            if let g = model.doubleGhost, model.shotMode == .double {
+                GeometryReader { gg in
+                    Image(uiImage: g).resizable().scaledToFill()
+                        .frame(width: gg.size.width, height: gg.size.height).clipped()
+                        .opacity(0.38)
+                        .blendMode(.screen)
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .accessibilityIdentifier("vf.doubleGhost")
+            }
             VStack(spacing: 6 * u) {
                 if engine.isRecording {
                     RecordTime(seconds: engine.recordSeconds, u: u)
@@ -238,6 +250,14 @@ struct ViewfinderHUD: View {
                 .padding(.bottom, 8 * u)
             }
             .padding(9 * u)
+            if model.shotMode != .single && engine.mode == .photo && !engine.isRecording {
+                VStack {
+                    Spacer()
+                    FunModeBadge(u: u)
+                }
+                .padding(.bottom, 14 * u)
+                .allowsHitTesting(false)
+            }
             if let s = model.scrub { ScrubScale(param: s, u: u) }
             // build 15: the viewfinder's gestures are visible (they were only found by touching it)
             if !engine.isRecording && model.countdown == nil { GestureHints(u: u) }
@@ -267,6 +287,7 @@ struct ViewfinderHUD: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: model.countdown)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: model.lookToast)
         .animation(.easeOut(duration: 0.2), value: model.scrub)
+        .animation(.easeOut(duration: 0.25), value: model.doubleGhost != nil)
     }
 }
 

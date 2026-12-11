@@ -28,9 +28,12 @@ struct PrintFlight: View {
     /// → presented (lifts up and grows into full view, whole card on screen on every size) → flying (into the album)
     enum Phase { case inside, ejecting, released, presented, flying }
     @State private var phase: Phase = .inside
-    @State private var develop: Double = 0
     @State private var developStarted = false
     @State private var wiggle = false
+    @State private var flown = false
+    /// Photo fun: develops from white; shaking the phone speeds it up.
+    @StateObject private var dev = ShakeDeveloper()
+    private var develop: Double { dev.develop }
 
     private var hold: Bool { LaunchArgs.has("--hold-print") }
 
@@ -74,8 +77,25 @@ struct PrintFlight: View {
             }
         }()
         let scale: CGFloat = phase == .flying ? 0.14 : (phase == .presented ? fitK : 1)
-        let card = PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo, frame: print.frame)
-        card
+        Group {
+            if print.strip {
+                StripCard(image: print.image, develop: develop, width: w)
+            } else {
+                PrintCard(image: print.image, develop: develop, width: w, isVideo: print.isVideo, frame: print.frame)
+            }
+        }
+        .overlay {
+            // photo fun: a small hint on the white print while it develops (shake to bring it up faster)
+            if phase == .presented && develop < 0.85 && model.settings.shakeDevelop && !hold {
+                Label { Text(verbatim: dev.shaking ? "Developing…" : "Shake it") } icon: { Image(systemName: "iphone.radiowaves.left.and.right") }
+                    .font(Clay.font(12, .heavy))
+                    .foregroundStyle(Color.black.opacity(0.45 * (1 - develop)))
+                    .offset(y: print.strip ? 0 : -h * 0.06)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("print.shakeHint")
+            }
+        }
             .mask(alignment: .top) {
                 Rectangle().padding(.top, hidden)
             }
@@ -112,11 +132,9 @@ struct PrintFlight: View {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.74)) { phase = .presented }
             if print.image != nil || model.printOut?.image != nil { startDevelop() }
             guard !hold else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4.1) {
-                model.feel.play(.pop)
-                withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { model.printDone(print.id) }
-            }
+            // the print flies to the album a moment after it has developed (sooner when shaken); a print whose
+            // picture never arrives still leaves after 8 s
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) { fly() }
         }
     }
 
@@ -124,13 +142,27 @@ struct PrintFlight: View {
         guard !developStarted else { return }
         developStarted = true
         if hold {
-            withAnimation(.easeOut(duration: 1.6)) { develop = 0.62 }
+            dev.start(duration: 1.6, target: 0.38, shake: false)
             return
         }
-        withAnimation(.easeOut(duration: 3.2)) { develop = 1 }
+        dev.onDone = {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { fly() }
+        }
+        dev.start(duration: 3.6, shake: model.settings.shakeDevelop)
+    }
+
+    private func fly() {
+        guard !flown, !hold else { return }
+        flown = true
+        dev.stop()
+        model.feel.play(.pop)
+        withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { model.printDone(print.id) }
     }
 
     private func openAlbum() {
+        flown = true
+        dev.stop()
         model.feel.play(.printSlide)
         model.printDone(print.id)
         model.showRoll = true
@@ -161,8 +193,8 @@ struct PrintCard: View {
                         .saturation(0.15 + 0.85 * develop)
                         .contrast(0.7 + 0.3 * develop)
                 }
-                // undeveloped chemistry: milky cream with a faint blue cast, fading away
-                LinearGradient(colors: [Color(red: 0.93, green: 0.92, blue: 0.86), Color(red: 0.84, green: 0.88, blue: 0.90)],
+                // undeveloped chemistry: milky white with a faint blue cast, fading away (photo fun: from white)
+                LinearGradient(colors: [Color(red: 0.97, green: 0.97, blue: 0.95), Color(red: 0.90, green: 0.93, blue: 0.94)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                     .opacity(1 - develop)
                 if isVideo {

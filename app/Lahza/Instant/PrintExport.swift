@@ -57,15 +57,18 @@ enum PrintExport {
     static func jpeg(_ img: UIImage) -> Data? { img.jpegData(compressionQuality: 0.92) }
 
     /// Writes the export of a roll file to a temporary JPEG and returns its URL.
-    static func write(source: URL, sourceFramed: Bool, frame: Bool, name: String, spec: PrintFrame = .classic) throws -> URL {
+    static func write(source: URL, sourceFramed: Bool, frame: Bool, name: String, spec: PrintFrame = .classic,
+                      ink: [InkStroke] = []) throws -> URL {
         guard let img = UIImage(contentsOfFile: source.path) else { throw CocoaError(.fileReadCorruptFile) }
-        let out: UIImage
+        var out: UIImage
         switch (sourceFramed, frame) {
         case (true, true): out = img
         case (true, false): out = photoOnly(fromFramed: img)
         case (false, true): out = framed(img, frame: spec)
         case (false, false): out = img
         }
+        // photo fun: the handwriting on the border goes out with the whole print ("With frame")
+        if frame && !ink.isEmpty { out = InkArt.burn(out, ink) }
         guard let data = jpeg(out) else { throw CocoaError(.fileWriteUnknown) }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("LahzaExport", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -92,19 +95,26 @@ struct SharedPrint: Transferable {
     let frame: Bool
     let name: String
     var spec: PrintFrame = .classic
+    var ink: [InkStroke] = []
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .jpeg) { p in
-            SentTransferredFile(try PrintExport.write(source: p.source, sourceFramed: p.sourceFramed, frame: p.frame, name: p.name, spec: p.spec))
+            SentTransferredFile(try PrintExport.write(source: p.source, sourceFramed: p.sourceFramed, frame: p.frame, name: p.name, spec: p.spec, ink: p.ink))
         }
     }
 }
 
 extension RollStore {
     func shared(_ item: RollItem, frame: Bool) -> SharedPrint {
+        // photo fun: a booth strip always goes out as the strip it is
+        if item.strip == true {
+            return SharedPrint(source: url(item), sourceFramed: true, frame: true,
+                               name: "Lahza-Booth-" + String(item.id.uuidString.prefix(8)), spec: item.frameSpec ?? .classic)
+        }
         // build 28: a no-frame print is already "photo only" as it is
-        SharedPrint(source: url(item), sourceFramed: item.framed == true && item.noFrame != true, frame: frame,
-                    name: "Lahza-" + String(item.id.uuidString.prefix(8)), spec: item.frameSpec ?? .classic)
+        return SharedPrint(source: url(item), sourceFramed: item.framed == true && item.noFrame != true, frame: frame,
+                           name: "Lahza-" + String(item.id.uuidString.prefix(8)), spec: item.frameSpec ?? .classic,
+                           ink: item.ink ?? [])
     }
 }
 
@@ -114,8 +124,26 @@ struct RollPrint: View {
     let item: RollItem
     let image: UIImage?
     let width: CGFloat
+    /// Photo fun: draw the handwriting on the border (off inside the writing editor, which draws its own).
+    var showInk = true
 
     var body: some View {
+        if item.strip == true {
+            StripCard(image: image, width: width)
+        } else {
+            card
+                .overlay(alignment: .topLeading) {
+                    if showInk, let ink = item.ink, !ink.isEmpty {
+                        InkLayer(strokes: ink, width: width)
+                            .accessibilityElement()
+                            .accessibilityIdentifier("print.ink")
+                            .accessibilityValue("\(ink.count)")
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder private var card: some View {
         if item.framed == true, let img = image {
             Image(uiImage: img).resizable()
                 .frame(width: width, height: PrintCard.height(for: width))

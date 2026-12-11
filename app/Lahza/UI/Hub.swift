@@ -242,6 +242,12 @@ struct CaptureSettingsView: View {
                     Text(verbatim: L("cap.frame.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }
                 CreamPanel {
+                    // photo fun (owner-approved set): English-only strings
+                    PanelTitle(key: "Prints")
+                    SettingToggle(key: "Shake to develop", isOn: $settings.shakeDevelop, id: "toggle.shake")
+                    Text(verbatim: "Shake your phone while a fresh print develops to bring it up faster.").font(.footnote).foregroundStyle(Warm.inkSoft)
+                }
+                CreamPanel {
                     PanelTitle(key: "cap.data")
                     SettingToggle(key: "cap.location", isOn: Binding(get: { settings.embedLocation }, set: { v in
                         settings.embedLocation = v

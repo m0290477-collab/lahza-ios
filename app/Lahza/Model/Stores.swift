@@ -28,6 +28,8 @@ final class AppSettings: ObservableObject {
     @Published var introEveryLaunch: Bool { didSet { d.set(introEveryLaunch, forKey: "introEveryLaunch") } }
     /// Build 18: prints take the selected camera's frame (off: the plain white frame).
     @Published var themedFrames: Bool { didSet { d.set(themedFrames, forKey: "themedFrames") } }
+    /// Photo fun: shaking the phone speeds up a developing print (light haptics while you shake).
+    @Published var shakeDevelop: Bool { didSet { d.set(shakeDevelop, forKey: "shakeDevelop") } }
 
     init() {
         if LaunchArgs.has("--reset"), let bid = Bundle.main.bundleIdentifier {
@@ -36,7 +38,8 @@ final class AppSettings: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true, "themedFrames": true])
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true, "introEveryLaunch": true, "themedFrames": true,
+                              "shakeDevelop": true])
         // Build 8: the viewfinder aids start clean once (grid, histogram, zebra and focus peaking were left on)
         if !d.bool(forKey: "b8.aidsReset") {
             for k in ["grid", "histogram", "zebra", "peaking"] { d.set(false, forKey: k) }
@@ -61,6 +64,7 @@ final class AppSettings: ObservableObject {
         printFrame = d.bool(forKey: "printFrame")
         introEveryLaunch = d.bool(forKey: "introEveryLaunch")
         themedFrames = d.bool(forKey: "themedFrames")
+        shakeDevelop = d.bool(forKey: "shakeDevelop")
         if LaunchArgs.has("--photo-only") { printFrame = false }
         if LaunchArgs.has("--onboarded") { onboarded = true }
         if LaunchArgs.has("--no-onboard") { onboarded = false }
@@ -83,6 +87,10 @@ struct RollItem: Codable, Identifiable, Equatable {
     var frameSpec: PrintFrame? = nil
     /// Build 28: a whole-print file with no frame (the edited photo fills the print).
     var noFrame: Bool? = nil
+    /// Photo fun: handwriting on the bottom border (fractions of the card width).
+    var ink: [InkStroke]? = nil
+    /// Photo fun: a photo-booth strip (the file is the whole tall strip, drawn as it is).
+    var strip: Bool? = nil
 }
 
 /// The in-app roll: copies of what you shot with Lahza (your library keeps its own copy).
@@ -166,9 +174,27 @@ final class RollStore: ObservableObject {
         let item = RollItem(id: nid, isVideo: false, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
                             favorite: old.favorite, assetID: nil, framed: framed ? true : nil, frameSpec: frameSpec ?? old.frameSpec,
                             noFrame: noFrame ? true : nil)
-        items[i] = item
+        var kept = item
+        // photo fun: the handwriting stays with the print when it is decorated / edited
+        kept.ink = old.ink
+        kept.strip = old.strip
+        items[i] = kept
         save()
-        return item
+        return kept
+    }
+
+    /// Photo fun: the handwriting on a print's bottom border (empty clears it).
+    func setInk(_ id: UUID, _ strokes: [InkStroke]) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].ink = strokes.isEmpty ? nil : strokes
+        save()
+    }
+
+    func markStrip(_ id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].strip = true
+        items[i].noFrame = true
+        save()
     }
 
     func setAsset(_ id: UUID, _ asset: String?) {

@@ -183,6 +183,7 @@ struct PrintDetail: View {
     @State private var current: UUID?
     @State private var confirmDelete = false
     @State private var decorating = false
+    @State private var writing = false
 
     var body: some View {
         ZStack {
@@ -217,7 +218,7 @@ struct PrintDetail: View {
                 // build 14: the bar only shows with a print to act on (it showed as a blank cream pill when the
                 // viewer lost its print after a decorate)
                 if currentItem != nil {
-                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating)
+                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing)
                 }
             }
             .padding(16)
@@ -241,6 +242,13 @@ struct PrintDetail: View {
                     .qaProbe()
                     .environmentObject(roll)
                     .environmentObject(settings)
+                    .statusBarHidden(true)
+            }
+        }
+        .fullScreenCover(isPresented: $writing) {
+            if let it = currentItem {
+                InkEditor(item: it) { writing = false }
+                    .environmentObject(roll)
                     .statusBarHidden(true)
             }
         }
@@ -317,14 +325,15 @@ struct DetailActions: View {
     let item: RollItem?
     @Binding var confirmDelete: Bool
     @Binding var decorate: Bool
+    @Binding var write: Bool
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 10) {
             if let it = item {
                 Button { roll.toggleFavorite(it.id) } label: { Image(systemName: it.favorite ? "heart.fill" : "heart") }
-                    .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, lit: it.favorite, feel: .pop))
+                    .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, lit: it.favorite, feel: .pop))
                     .accessibilityIdentifier("roll.fav")
                     .accessibilityLabel(L("roll.favorites"))
                 Group {
@@ -338,21 +347,28 @@ struct DetailActions: View {
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
                 .accessibilityIdentifier("roll.share")
                 .accessibilityLabel(L("roll.share"))
-                if !it.isVideo {
+                if !it.isVideo && it.strip != true {
+                    // photo fun: write on the print's bottom border with a marker
+                    Button { write = true } label: { Image(systemName: "pencil.tip") }
+                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
+                        .accessibilityIdentifier("roll.write")
+                        .accessibilityLabel("Write on the print")
+                }
+                if !it.isVideo && it.strip != true {
                     // decorate: the sticker shop (emoji, hearts, funny bits, words), all free
                     Button { decorate = true } label: { Image(systemName: "face.smiling.inverse") }
-                        .buttonStyle(ClayButtonStyle(size: 54, tone: .cream, feel: .pop))
+                        .buttonStyle(ClayButtonStyle(size: 48, tone: .cream, feel: .pop))
                         .accessibilityIdentifier("roll.decorate")
                         .accessibilityLabel(L("roll.decorate"))
                 }
                 Button { confirmDelete = true } label: { Image(systemName: "trash") }
-                    .buttonStyle(ClayButtonStyle(size: 54, tone: .coral, feel: .button))
+                    .buttonStyle(ClayButtonStyle(size: 48, tone: .coral, feel: .button))
                     .accessibilityIdentifier("roll.delete")
                     .accessibilityLabel(L("roll.delete"))
             }
         }
-        .padding(.horizontal, 22)
-        .frame(height: 78)
+        .padding(.horizontal, 16)
+        .frame(height: 74)
         .background(Capsule().fill(Clay.creamLight.opacity(0.9)).shadow(color: Clay.shadow.opacity(0.2), radius: 8, y: 4))
     }
 
@@ -361,7 +377,7 @@ struct DetailActions: View {
             ClayFill.sky(Circle())
             Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
         }
-        .frame(width: 62, height: 62)
+        .frame(width: 58, height: 58)
         .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
     }
 }

@@ -668,4 +668,88 @@ final class LahzaUITests: XCTestCase {
         tap("roll.close")
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    // MARK: photo fun (write on the print, photo booth, double exposure)
+
+    func testWriteOnPrint() {
+        launch()
+        tap("btn.shutter")
+        sleep(8)
+        tap("btn.roll")
+        tap("roll.item.0")
+        tap("roll.write")
+        let canvas = el("ink.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5), "writing editor opens")
+        tapIfPresent("ink.color.1")
+        // a stroke across the bottom border (the print's thick bottom margin is the last ~16% of its height)
+        let a = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.92))
+        let b = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.9))
+        a.press(forDuration: 0.1, thenDragTo: b)
+        usleep(400_000)
+        XCTAssertEqual(value("ink.canvas"), "1", "one stroke on the border")
+        // a stroke on the photo itself is ignored
+        let c = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
+        let d = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4))
+        c.press(forDuration: 0.1, thenDragTo: d)
+        usleep(400_000)
+        XCTAssertEqual(value("ink.canvas"), "1", "no ink on the photo")
+        a.press(forDuration: 0.1, thenDragTo: b)
+        tap("ink.undo")
+        XCTAssertEqual(value("ink.canvas"), "1", "undo removes the last stroke")
+        shot("50_ink_editor")
+        tap("ink.done")
+        sleep(1)
+        XCTAssertTrue(el("print.ink").waitForExistence(timeout: 4), "the handwriting shows on the print")
+        shot("51_ink_print")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testPhotoBooth() {
+        launch(["-shotMode", "booth"])
+        let start = Int(value("btn.roll")) ?? 0
+        XCTAssertTrue(el("vf.funBadge").waitForExistence(timeout: 4), "booth badge on the glass")
+        tap("btn.shutter")
+        XCTAssertTrue(el("vf.countdown").waitForExistence(timeout: 2), "booth counts down")
+        sleep(6)
+        shot("52_booth_mid")
+        XCTAssertEqual(Int(value("btn.roll")), start, "no print until the strip is done")
+        sleep(10)
+        XCTAssertEqual(Int(value("btn.roll")), start + 1, "four shots make one strip print")
+        shot("53_booth_strip")
+        sleep(6)
+        tap("btn.roll")
+        tap("roll.item.0")
+        sleep(1)
+        shot("54_booth_detail")
+        XCTAssertFalse(el("roll.write").exists, "no writing on a strip")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testDoubleExposure() {
+        launch(["-shotMode", "double"])
+        let start = Int(value("btn.roll")) ?? 0
+        tap("btn.shutter")
+        sleep(2)
+        XCTAssertEqual(Int(value("btn.roll")), start, "the first exposure makes no print")
+        XCTAssertEqual(value("vf.funBadge"), "1/2", "waiting for the second exposure")
+        shot("55_double_ghost")
+        tap("btn.shutter")
+        sleep(2)
+        XCTAssertEqual(Int(value("btn.roll")), start + 1, "two exposures make one print")
+        shot("56_double_print")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testShotModeCycle() {
+        launch()
+        openDrawer()
+        tap("btn.shotMode")
+        XCTAssertEqual(value("btn.shotMode"), "booth")
+        tap("btn.shotMode")
+        XCTAssertEqual(value("btn.shotMode"), "double")
+        shot("57_mode_double")
+        tap("btn.shotMode")
+        XCTAssertEqual(value("btn.shotMode"), "single")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
 }

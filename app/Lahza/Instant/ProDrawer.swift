@@ -367,6 +367,8 @@ struct LensRow: View {
                 }
             }
             Spacer(minLength: 4 * u)
+            // photo fun: single print / photo booth / double exposure
+            ShotModeButton(u: u)
             Button { model.cycleTimer() } label: {
                 HStack(spacing: 5 * u) {
                     Image(systemName: "timer").font(.system(size: 14 * u, weight: .bold))
