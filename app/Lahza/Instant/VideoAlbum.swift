@@ -39,7 +39,9 @@ final class LiveLoopPlayer: ObservableObject {
         item.preferredForwardBufferDuration = 1
         looper = AVPlayerLooper(player: player, templateItem: item)
         obs = player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
-            if p.timeControlStatus == .playing { DispatchQueue.main.async { self?.ready = true } }
+            // build 60: shown a moment after it starts playing (the layer may not have its first frame yet;
+            // the card with its poster stays underneath, so no white or blank tile)
+            if p.timeControlStatus == .playing { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if self?.looper != nil { self?.ready = true } } }
         }
         player.play()
     }

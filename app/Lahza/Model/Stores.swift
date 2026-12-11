@@ -260,9 +260,35 @@ final class RollStore: ObservableObject {
 
     func thumbnail(_ item: RollItem) -> UIImage? {
         if let t = thumbs.object(forKey: item.id as NSUUID) { return t }
-        let img = UIImage(contentsOfFile: dir.appendingPathComponent(item.thumb).path)
+        let img = Self.decodeThumb(dir.appendingPathComponent(item.thumb))
         cacheThumb(img, item.id)
         return img
+    }
+
+    /// Build 60 (owner: album tiles went white and re-drew on every grid / wall switch): a thumbnail is decoded
+    /// once, downsampled to 600 px and fully decoded up front (CGImageSourceCreateThumbnailAtIndex), so the board
+    /// never draws a lazily decoded JPEG. Thread safe (NSCache), so the album warms its cache off the main thread.
+    static func decodeThumb(_ url: URL, maxPixel: Int = 600) -> UIImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceShouldCacheImmediately: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
+    /// Build 60: decodes the album's thumbnails off the main thread before the board draws them.
+    func warmThumbnails(_ list: [RollItem]) {
+        let todo = list.prefix(40).filter { thumbs.object(forKey: $0.id as NSUUID) == nil }
+        guard !todo.isEmpty else { return }
+        let base = dir
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            for it in todo {
+                guard let self, self.thumbs.object(forKey: it.id as NSUUID) == nil else { continue }
+                if let img = Self.decodeThumb(base.appendingPathComponent(it.thumb)) { self.cacheThumb(img, it.id) }
+            }
+        }
     }
 
     func image(_ item: RollItem) -> UIImage? {

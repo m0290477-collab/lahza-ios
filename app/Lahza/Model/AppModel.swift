@@ -961,6 +961,10 @@ final class AppModel: ObservableObject {
                     list.append(CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
                                               lookID: id, thumbnail: FrameProcessor.thumbnail(from: data)))
                 }
+                // build 60 (QA): -demo-roll N fills the album with N prints (album open timing)
+                let want = Int(LaunchArgs.value("-demo-roll") ?? "") ?? list.count
+                let base = list
+                while !base.isEmpty, list.count < min(want, 60) { list.append(base[list.count % base.count]) }
             }
             DispatchQueue.main.async {
                 for m in list { self.roll.add(m, frame: PrintFrame.current) }

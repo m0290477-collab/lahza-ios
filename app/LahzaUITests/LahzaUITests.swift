@@ -488,6 +488,42 @@ final class LahzaUITests: XCTestCase {
         shot("f2_saved_\(name)")
     }
 
+    /// Build 60 (owner recording, build 59: toggling grid <-> wall turned tiles white and swapped them): the album
+    /// with 20 prints keeps the same order and a picture on every tile across 5 round trips; album open timing.
+    func testAlbumToggleStable() {
+        launch(["-scene", "roll", "-demo-roll", "20"])
+        XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 240), "album opens with the demo roll")
+        sleep(2)
+        func grid() -> [String] {
+            (0..<6).compactMap { i -> String? in let e = el("roll.item.\(i)"); return e.exists ? (e.value as? String ?? "") : nil }
+        }
+        let first = grid()
+        XCTAssertGreaterThanOrEqual(first.count, 3, "grid tiles visible")
+        XCTAssertFalse(first.contains { $0.hasSuffix(":none") }, "no blank tile after the first load: \(first)")
+        for round in 1...5 {
+            tap("roll.wallToggle")
+            XCTAssertTrue(el("wall.item.0").waitForExistence(timeout: 10), "wall shows (round \(round))")
+            let w0 = el("wall.item.0").value as? String ?? ""
+            XCTAssertEqual(w0, first.first, "wall starts with the same print (round \(round))")
+            tap("roll.wallToggle")
+            XCTAssertTrue(el("roll.item.0").waitForExistence(timeout: 10), "grid back (round \(round))")
+            let again = grid()
+            XCTAssertEqual(again, first, "grid order and pictures unchanged after round \(round)")
+        }
+        shot("a1_grid_after_toggles")
+        // album open timing: close, reopen, time to the first tile with its picture
+        tap("roll.close")
+        XCTAssertTrue(el("btn.roll").waitForExistence(timeout: 20))
+        let t0 = Date()
+        tap("btn.roll")
+        let e = el("roll.item.0")
+        _ = e.waitForExistence(timeout: 30)
+        while Date().timeIntervalSince(t0) < 30, !((e.value as? String ?? "").hasSuffix(":img")) { usleep(50_000) }
+        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        print("PERF_METRICS album_open_ms=\(ms) prints=20")
+        XCTAssertLessThan(ms, 8000, "album opens in time")
+    }
+
     /// Build 60 (owner: build 57 crashed on launch right after a killed video save): a framed full-size save is
     /// killed mid-way, then Lahza opens again (album kept, plus a planted empty clip, an unreadable index entry and
     /// a half-written export): the camera comes up, the album opens and the earlier prints are still there.

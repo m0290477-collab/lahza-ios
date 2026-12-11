@@ -399,6 +399,7 @@ struct MemoryWall: View {
                             })
                         .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier("wall.item.\(i)")
+                        .accessibilityValue(PinnedPrint.probe(it, roll))
                         .accessibilityLabel(L("a11y.frame") + " \(i + 1)")
                         .accessibilityAddTraits(.isButton)
                 }

@@ -50,6 +50,7 @@ struct AlbumView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: selected?.id)
         .environment(\.colorScheme, .dark)
         .onAppear {
+            roll.warmThumbnails(items)
             // screenshot deep link: open the first print straight into the sticker editor
             if model.albumRoute == "decorate" || model.albumRoute == "write", let first = items.first { selected = first }
             // build 54 screenshots: open the first video / photo print in the viewer
@@ -133,6 +134,7 @@ struct AlbumEmpty: View {
 }
 
 struct PinBoard: View {
+    @EnvironmentObject var roll: RollStore
     let items: [RollItem]
     var live = true
     let open: (RollItem) -> Void
@@ -149,6 +151,7 @@ struct PinBoard: View {
                             .onTapGesture { open(it) }
                             .accessibilityElement(children: .ignore)
                             .accessibilityIdentifier("roll.item.\(i)")
+                            .accessibilityValue(PinnedPrint.probe(it, roll))
                             .accessibilityLabel(L("a11y.frame") + " \(i + 1)")
                             .accessibilityAddTraits(.isButton)
                     }
@@ -163,6 +166,10 @@ struct PinBoard: View {
 }
 
 struct PinnedPrint: View {
+    /// UI tests (build 60): "<id prefix>:<img|none>" so a test can check order and that no tile is blank.
+    static func probe(_ it: RollItem, _ roll: RollStore) -> String {
+        LaunchArgs.uiTesting ? "\(it.id.uuidString.prefix(8)):\(roll.thumbnail(it) == nil ? "none" : "img")" : ""
+    }
     let item: RollItem
     let index: Int
     let width: CGFloat
@@ -176,6 +183,16 @@ struct PinnedPrint: View {
             RollPrint(item: item, image: roll.thumbnail(item), width: width)
                 // build 42: a video print plays silently in a loop as the card
                 .overlay { if item.isVideo && live { LivePrintLayer(item: item, width: width) } }
+                // build 60 (owner): the play mark stays on a video print in the grid too (the loop covered it)
+                .overlay {
+                    if item.isVideo && live && item.unlockAt.map({ $0 <= Date() }) ?? true {
+                        let r = item.framed == true ? CGRect(x: 0, y: 0, width: width, height: PrintCard.height(for: width)) : PrintGeo.window(width)
+                        Image(systemName: "play.circle.fill").font(.system(size: width * 0.88 * 0.2))
+                            .foregroundStyle(Color.white.opacity(0.85)).shadow(color: .black.opacity(0.25), radius: 2)
+                            .position(x: r.midX, y: r.midY)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 // build 18: a contact shadow plus a soft lifted shadow (the print curls off the board a little)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.4), radius: 1, x: 0, y: 1)
