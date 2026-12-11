@@ -50,7 +50,7 @@ struct AlbumView: View {
         .environment(\.colorScheme, .dark)
         .onAppear {
             // screenshot deep link: open the first print straight into the sticker editor
-            if model.albumRoute == "decorate", let first = items.first { selected = first }
+            if model.albumRoute == "decorate" || model.albumRoute == "write", let first = items.first { selected = first }
         }
     }
 }
@@ -256,6 +256,10 @@ struct PrintDetail: View {
             if model.albumRoute == "decorate" {
                 model.albumRoute = nil
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { decorating = true }
+            }
+            if model.albumRoute == "write" {
+                model.albumRoute = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { writing = true }
             }
         }
         .fullScreenCover(isPresented: $decorating) {

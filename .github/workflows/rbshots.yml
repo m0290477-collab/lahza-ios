@@ -96,6 +96,11 @@ jobs:
               for th in ${{ inputs.themes }}; do shoot "chooser_$th" chooser 10 -chooser-pick $th --locked; done
               continue
             fi
+            if [ "${{ inputs.ui }}" = ink ]; then
+              # ink bar v2: Write on the print with demo handwriting (gold, bold picked)
+              for th in ${{ inputs.themes }}; do shoot "ink_$th" ink 12 -theme $th; done
+              continue
+            fi
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
             for th in $(echo ${{ inputs.themes }} | cut -d' ' -f1-3); do shoot "${th}_drawn" none 7 -theme $th --drawnBody; done
             if [ "${{ inputs.ui }}" = yes ]; then

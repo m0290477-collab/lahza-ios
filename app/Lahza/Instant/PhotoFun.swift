@@ -221,12 +221,29 @@ struct StripCard: View {
 
 /// One marker stroke. Points are fractions of the print's width (x 0...1, y 0...1.15), so they land in the same
 /// place on screen, in the album and in the exported file.
+/// Ink bar v2: `rgba` (0...1) and `width` (nib as a fraction of the card width) are optional, so prints saved by
+/// earlier builds (palette index only) decode unchanged and draw with their old ink and the old medium nib.
+/// `color` is still written (nearest of the five original inks) so an older build can read newer prints.
 struct InkStroke: Codable, Equatable {
     var color: Int
     var points: [CGPoint]
+    var rgba: [Double]? = nil
+    var width: Double? = nil
+}
+
+/// One ink in the bar.
+struct InkSwatch: Equatable {
+    let name: String
+    let rgba: [Double]
+    /// The nearest of the five original inks (what an older build draws).
+    let legacy: Int
+    /// Gold and silver: the swatch is drawn with a metallic sheen.
+    var metal = false
+    var ui: UIColor { InkArt.ui(rgba) }
 }
 
 enum InkArt {
+    /// The five original inks (palette index of prints saved before ink bar v2). Never reorder.
     static let colors: [UIColor] = [
         UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1),
         UIColor(red: 0.13, green: 0.27, blue: 0.66, alpha: 1),
@@ -235,13 +252,71 @@ enum InkArt {
         UIColor(red: 0.98, green: 0.97, blue: 0.94, alpha: 1),
     ]
     static let names = ["Black", "Blue", "Red", "Green", "White"]
-    /// Marker nib, as a fraction of the print's width.
+
+    /// The curated inks, in bar order (the original five keep their exact colours).
+    static let palette: [InkSwatch] = [
+        InkSwatch(name: "Black", rgba: [0.10, 0.10, 0.12, 1], legacy: 0),
+        InkSwatch(name: "White", rgba: [0.98, 0.97, 0.94, 1], legacy: 4),
+        InkSwatch(name: "Red", rgba: [0.80, 0.14, 0.18, 1], legacy: 2),
+        InkSwatch(name: "Orange", rgba: [0.95, 0.48, 0.12, 1], legacy: 2),
+        InkSwatch(name: "Yellow", rgba: [0.98, 0.80, 0.16, 1], legacy: 4),
+        InkSwatch(name: "Green", rgba: [0.10, 0.46, 0.27, 1], legacy: 3),
+        InkSwatch(name: "Teal", rgba: [0.05, 0.55, 0.58, 1], legacy: 3),
+        InkSwatch(name: "Blue", rgba: [0.13, 0.27, 0.66, 1], legacy: 1),
+        InkSwatch(name: "Purple", rgba: [0.45, 0.22, 0.68, 1], legacy: 1),
+        InkSwatch(name: "Pink", rgba: [0.93, 0.36, 0.62, 1], legacy: 2),
+        InkSwatch(name: "Brown", rgba: [0.45, 0.28, 0.16, 1], legacy: 0),
+        InkSwatch(name: "Gold", rgba: [0.80, 0.63, 0.25, 1], legacy: 0, metal: true),
+        InkSwatch(name: "Silver", rgba: [0.72, 0.74, 0.77, 1], legacy: 4, metal: true),
+    ]
+    /// Pen thicknesses (nib as a fraction of the print's width); medium is the nib of every earlier stroke.
+    static let widths: [(name: String, nib: Double)] = [("Fine", 0.0065), ("Medium", 0.011), ("Bold", 0.018)]
+    /// Marker nib of strokes saved before ink bar v2.
     static let nib: CGFloat = 0.011
     /// The writable band: the thick bottom margin under the picture window.
     static let top: CGFloat = PrintGeo.inset + PrintGeo.windowK + 0.008
     static let bottom: CGFloat = PrintGeo.heightK - 0.012
 
     static func color(_ i: Int) -> UIColor { colors[max(0, min(colors.count - 1, i))] }
+
+    static func ui(_ c: [Double]) -> UIColor {
+        guard c.count == 4 else { return colors[0] }
+        return UIColor(red: c[0], green: c[1], blue: c[2], alpha: c[3])
+    }
+
+    /// The ink a stroke is drawn with: its own RGBA, or the original palette colour for older prints.
+    static func color(of s: InkStroke) -> UIColor {
+        if let c = s.rgba, c.count == 4 { return ui(c) }
+        return color(s.color)
+    }
+
+    /// The stroke's line width on a card `w` wide.
+    static func lineWidth(of s: InkStroke, width w: CGFloat) -> CGFloat {
+        let n = CGFloat(s.width ?? Double(nib))
+        return max(1, min(0.04, max(0.002, n)) * w)
+    }
+
+    static func rgba(_ c: UIColor) -> [Double] {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        if !c.getRed(&r, green: &g, blue: &b, alpha: &a) {
+            let s = c.cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)
+            let k = s?.components ?? [0, 0, 0, 1]
+            if k.count >= 4 { r = k[0]; g = k[1]; b = k[2]; a = k[3] } else { r = k[0]; g = k[0]; b = k[0]; a = k.last ?? 1 }
+        }
+        let f = { (v: CGFloat) in (Double(min(1, max(0, v))) * 1000).rounded() / 1000 }
+        return [f(r), f(g), f(b), 1]
+    }
+
+    /// The nearest of the five original inks (for older builds reading a new print).
+    static func legacy(_ c: [Double]) -> Int {
+        var best = 0, d = Double.greatestFiniteMagnitude
+        for (i, u) in colors.enumerated() {
+            let k = rgba(u)
+            let e = zip(c.prefix(3), k.prefix(3)).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
+            if e < d { d = e; best = i }
+        }
+        return best
+    }
 
     static func path(_ s: InkStroke, width w: CGFloat) -> CGPath {
         let p = CGMutablePath()
@@ -268,8 +343,8 @@ enum InkArt {
         c.setLineJoin(.round)
         for s in strokes {
             c.addPath(path(s, width: w))
-            c.setStrokeColor(color(s.color).withAlphaComponent(0.94).cgColor)
-            c.setLineWidth(max(1, nib * w))
+            c.setStrokeColor(color(of: s).withAlphaComponent(0.94).cgColor)
+            c.setLineWidth(lineWidth(of: s, width: w))
             c.strokePath()
         }
         c.restoreGState()
@@ -286,6 +361,22 @@ enum InkArt {
             draw(strokes, in: r.cgContext, width: img.size.width)
         }
     }
+
+    /// Screenshots (-scene ink): a short line of handwriting in a few inks and nibs.
+    static func demoStrokes() -> [InkStroke] {
+        func wave(_ x0: Double, _ x1: Double, _ y: Double, _ amp: Double, _ cycles: Double) -> [CGPoint] {
+            (0...36).map { i in
+                let t = Double(i) / 36
+                return CGPoint(x: x0 + (x1 - x0) * t, y: y + amp * sin(t * .pi * 2 * cycles))
+            }
+        }
+        let y = Double(top + bottom) / 2
+        let picks: [(Int, Int, Double, Double)] = [(8, 2, 0.08, 0.34), (11, 1, 0.38, 0.64), (9, 0, 0.68, 0.92)]
+        return picks.map { p in
+            let sw = palette[p.0]
+            return InkStroke(color: sw.legacy, points: wave(p.2, p.3, y, 0.022, 2.5), rgba: sw.rgba, width: widths[p.1].nib)
+        }
+    }
 }
 
 /// The strokes over a print card `width` wide.
@@ -296,8 +387,8 @@ struct InkLayer: View {
     var body: some View {
         Canvas { ctx, _ in
             for s in strokes {
-                ctx.stroke(Path(InkArt.path(s, width: width)), with: .color(Color(uiColor: InkArt.color(s.color)).opacity(0.94)),
-                           style: StrokeStyle(lineWidth: max(1, InkArt.nib * width), lineCap: .round, lineJoin: .round))
+                ctx.stroke(Path(InkArt.path(s, width: width)), with: .color(Color(uiColor: InkArt.color(of: s)).opacity(0.94)),
+                           style: StrokeStyle(lineWidth: InkArt.lineWidth(of: s, width: width), lineCap: .round, lineJoin: .round))
             }
         }
         .frame(width: width, height: PrintCard.height(for: width))
@@ -305,19 +396,33 @@ struct InkLayer: View {
     }
 }
 
-/// Write on the print with a finger: a marker on the bottom border, a few inks, undo.
+/// Write on the print with a finger: a marker on the bottom border, curated inks + any colour, three nibs, undo.
 struct InkEditor: View {
     let item: RollItem
     let done: () -> Void
     @EnvironmentObject var roll: RollStore
     @State private var strokes: [InkStroke] = []
     @State private var current: InkStroke?
-    @State private var color = 0
+    /// The picked ink: a palette index, or -1 for the custom colour.
+    @State private var pick = 0
+    @State private var nib = 1
     @State private var loaded = false
+    /// The last custom colour ("r,g,b"), kept as the custom swatch for next time.
+    @AppStorage("ink.custom") private var customStore = ""
+
+    private var custom: [Double]? {
+        let v = customStore.split(separator: ",").compactMap { Double($0) }
+        return v.count == 3 ? v + [1] : nil
+    }
+    private var inkRGBA: [Double] {
+        if pick < 0, let c = custom { return c }
+        return InkArt.palette[max(0, min(InkArt.palette.count - 1, pick))].rgba
+    }
+    private var inkColor: Color { Color(uiColor: InkArt.ui(inkRGBA)) }
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - 32, (g.size.height - 260) / PrintGeo.heightK)
+            let w = min(g.size.width - 32, (g.size.height - 316) / PrintGeo.heightK)
             ZStack {
                 Clay.backdrop.ignoresSafeArea()
                 VStack(spacing: 18) {
@@ -361,51 +466,172 @@ struct InkEditor: View {
                     .accessibilityIdentifier("ink.canvas")
                     .accessibilityValue("\(strokes.count)")
                     Spacer(minLength: 0)
-                    HStack(spacing: 12) {
-                        ForEach(0..<InkArt.colors.count, id: \.self) { i in
-                            Button {
-                                Feedback.shared.play(.pop, intensity: 0.5)
-                                color = i
-                            } label: {
-                                Circle().fill(Color(uiColor: InkArt.colors[i]))
-                                    .frame(width: 30, height: 30)
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: color == i ? 3 : 1))
-                                    .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5))
-                                    .scaleEffect(color == i ? 1.15 : 1)
-                                    .shadow(color: .black.opacity(0.3), radius: 2, y: 2)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("ink.color.\(i)")
-                            .accessibilityLabel(InkArt.names[i])
-                            .accessibilityAddTraits(color == i ? .isSelected : [])
-                        }
-                        Spacer(minLength: 6)
-                        Button {
-                            guard !strokes.isEmpty else { Feedback.shared.play(.endStop, intensity: 0.5); return }
-                            Feedback.shared.play(.button)
-                            strokes.removeLast()
-                        } label: { Image(systemName: "arrow.uturn.backward") }
-                            .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, feel: nil))
-                            .accessibilityIdentifier("ink.undo")
-                            .accessibilityLabel("Undo")
-                            .opacity(strokes.isEmpty ? 0.45 : 1)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(Capsule().fill(Clay.creamLight.opacity(0.9)))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                    inkBar
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 10)
                 }
                 .padding(.top, 10)
-                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: color)
             }
+        }
+        .overlay(alignment: .topLeading) {
+            // UI tests: the ink and nib of the last stroke ("r,g,b nib")
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("ink.last")
+                .accessibilityLabel("last stroke")
+                .accessibilityValue(strokes.last.map { s in
+                    (s.rgba ?? InkArt.rgba(InkArt.color(s.color))).prefix(3).map { String(format: "%.2f", $0) }.joined(separator: ",")
+                        + " " + String(format: "%.4f", s.width ?? Double(InkArt.nib)) } ?? "none")
+                .allowsHitTesting(false)
         }
         .onAppear {
             guard !loaded else { return }
             loaded = true
             strokes = roll.items.first(where: { $0.id == item.id })?.ink ?? item.ink ?? []
-            if let pf = roll.items.first(where: { $0.id == item.id })?.frameSpec ?? item.frameSpec, pf.isDark { color = 4 }
+            if let pf = roll.items.first(where: { $0.id == item.id })?.frameSpec ?? item.frameSpec, pf.isDark { pick = 1 }
+            if LaunchArgs.value("-scene") == "ink" {
+                // screenshots: a line of handwriting, gold bold picked
+                if strokes.isEmpty { strokes = InkArt.demoStrokes() }
+                pick = 11
+                nib = 2
+            }
         }
+    }
+
+    // MARK: ink bar
+
+    private var inkBar: some View {
+        VStack(spacing: 8) {
+            ScrollViewReader { sv in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(InkArt.palette.indices, id: \.self) { i in
+                            let sw = InkArt.palette[i]
+                            Button { choose(i) } label: { swatch(fill: swatchStyle(sw), selected: pick == i) }
+                                .buttonStyle(.plain)
+                                .id(i)
+                                .accessibilityIdentifier("ink.color.\(i)")
+                                .accessibilityLabel(sw.name)
+                                .accessibilityAddTraits(pick == i ? .isSelected : [])
+                        }
+                        if let c = custom {
+                            Button { choose(-1) } label: { swatch(fill: AnyShapeStyle(Color(uiColor: InkArt.ui(c))), selected: pick == -1) }
+                                .buttonStyle(.plain)
+                                .id(-1)
+                                .accessibilityIdentifier("ink.custom")
+                                .accessibilityLabel("Your colour")
+                                .accessibilityAddTraits(pick == -1 ? .isSelected : [])
+                        }
+                        rainbow.id(-2)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                }
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.035),
+                                             .init(color: .black, location: 0.965), .init(color: .clear, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .accessibilityIdentifier("ink.palette")
+                .onAppear { DispatchQueue.main.async { sv.scrollTo(pick, anchor: .center) } }
+            }
+            HStack(spacing: 10) {
+                nibControl
+                Spacer(minLength: 4)
+                Button {
+                    guard !strokes.isEmpty else { Feedback.shared.play(.endStop, intensity: 0.5); return }
+                    Feedback.shared.play(.button)
+                    strokes.removeLast()
+                } label: { Image(systemName: "arrow.uturn.backward") }
+                    .buttonStyle(ClayButtonStyle(size: 40, tone: .cream, feel: nil))
+                    .accessibilityIdentifier("ink.undo")
+                    .accessibilityLabel("Undo")
+                    .opacity(strokes.isEmpty ? 0.45 : 1)
+            }
+            .padding(.horizontal, 12)
+        }
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Clay.creamLight.opacity(0.92)))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: pick)
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: nib)
+    }
+
+    private func swatchStyle(_ s: InkSwatch) -> AnyShapeStyle {
+        guard s.metal else { return AnyShapeStyle(Color(uiColor: s.ui)) }
+        let c = s.rgba
+        let lift = { (k: Double) in Color(red: min(1, c[0] * k), green: min(1, c[1] * k), blue: min(1, c[2] * k)) }
+        return AnyShapeStyle(LinearGradient(stops: [.init(color: lift(1.28), location: 0), .init(color: lift(0.92), location: 0.45),
+                                                    .init(color: lift(1.18), location: 0.62), .init(color: lift(0.72), location: 1)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+
+    private func swatch(fill: AnyShapeStyle, selected: Bool) -> some View {
+        Circle().fill(fill)
+            .frame(width: 28, height: 28)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
+            .padding(5)
+            .overlay(Circle().strokeBorder(Color.white, lineWidth: selected ? 2.5 : 0).opacity(selected ? 1 : 0))
+            .scaleEffect(selected ? 1.06 : 1)
+            .contentShape(Circle())
+    }
+
+    /// Any colour: Apple's colour picker behind a rainbow swatch; the pick becomes the custom swatch.
+    private var rainbow: some View {
+        let bind = Binding<Color>(
+            get: { inkColor },
+            set: { c in
+                let v = InkArt.rgba(UIColor(c))
+                customStore = v.prefix(3).map { String(format: "%.3f", $0) }.joined(separator: ",")
+                if pick != -1 { Feedback.shared.hapticOnly(.focusTick, intensity: 0.5); pick = -1 }
+            })
+        return ZStack {
+            Circle()
+                .fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .cyan, .blue, .purple, .pink, .red], center: .center))
+                .frame(width: 28, height: 28)
+                .overlay(Circle().fill(Color.white).frame(width: 9, height: 9).overlay(Image(systemName: "plus").font(.system(size: 6, weight: .black)).foregroundStyle(Color.black.opacity(0.7))))
+                .padding(5)
+                .allowsHitTesting(false)
+            ColorPicker(selection: bind, supportsOpacity: false) { Text(verbatim: "Any colour") }
+                .labelsHidden()
+                .scaleEffect(1.3)
+                .opacity(0.02)
+        }
+        .frame(width: 38, height: 38)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ink.picker")
+        .accessibilityLabel("Any colour")
+    }
+
+    private var nibControl: some View {
+        HStack(spacing: 2) {
+            ForEach(InkArt.widths.indices, id: \.self) { i in
+                Button {
+                    guard nib != i else { return }
+                    Feedback.shared.hapticOnly(.focusTick, intensity: 0.45)
+                    nib = i
+                } label: {
+                    Capsule().fill(inkColor)
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5))
+                        .frame(width: 22, height: ([2.5, 4.5, 8] as [CGFloat])[i])
+                        .frame(width: 42, height: 32)
+                        .background(Capsule().fill(Color.white.opacity(nib == i ? 0.16 : 0)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(nib == i ? 0.55 : 0), lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ink.width.\(i)")
+                .accessibilityLabel(InkArt.widths[i].name)
+                .accessibilityAddTraits(nib == i ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.black.opacity(0.28)))
+    }
+
+    private func choose(_ i: Int) {
+        guard pick != i else { return }
+        Feedback.shared.hapticOnly(.focusTick, intensity: 0.5)
+        pick = i
     }
 
     private func drag(_ p: CGPoint, w: CGFloat) {
@@ -414,7 +640,9 @@ struct InkEditor: View {
             // a stroke starts only on the bottom border (a little grace above it)
             guard y >= InkArt.top - 0.03, y <= PrintGeo.heightK else { return }
             Feedback.shared.hapticOnly(.focusTick, intensity: 0.35)
-            current = InkStroke(color: color, points: [])
+            let c = inkRGBA
+            current = InkStroke(color: pick >= 0 ? InkArt.palette[pick].legacy : InkArt.legacy(c), points: [],
+                                rgba: c, width: InkArt.widths[nib].nib)
         }
         let q = CGPoint(x: min(0.98, max(0.02, x)), y: min(InkArt.bottom, max(InkArt.top, y)))
         if let last = current?.points.last, hypot(last.x - q.x, last.y - q.y) < 0.003 { return }

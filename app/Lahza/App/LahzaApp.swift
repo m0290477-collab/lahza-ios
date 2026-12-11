@@ -136,6 +136,12 @@ struct RootView: View {
                     model.albumRoute = "decorate"
                     model.showRoll = true
                 }
+            case "ink":
+                // ink bar v2 screenshots: the first demo print open in Write on the print
+                model.seedDemoRoll {
+                    model.albumRoute = "write"
+                    model.showRoll = true
+                }
             case "decorate-video":
                 // build 41: a demo clip (stored on its side, as phones store turned clips) opened in the video editor
                 DemoVideo.make { url in
