@@ -312,7 +312,7 @@ enum InkArt {
         var best = 0, d = Double.greatestFiniteMagnitude
         for (i, u) in colors.enumerated() {
             let k = rgba(u)
-            let e = zip(c.prefix(3), k.prefix(3)).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
+            let e = zip(c.prefix(3), k.prefix(3)).reduce(0.0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
             if e < d { d = e; best = i }
         }
         return best
