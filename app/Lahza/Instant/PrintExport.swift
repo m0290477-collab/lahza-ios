@@ -1,4 +1,5 @@
 import CoreTransferable
+import ImageIO
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -60,7 +61,9 @@ enum PrintExport {
     /// Writes the export of a roll file to a temporary JPEG and returns its URL.
     static func write(source: URL, sourceFramed: Bool, frame: Bool, name: String, spec: PrintFrame = .classic,
                       ink: [InkStroke] = [], stamp: Date? = nil) throws -> URL {
-        guard let img = UIImage(contentsOfFile: source.path) else { throw CocoaError(.fileReadCorruptFile) }
+        // health audit: a plain photo that gets its frame is decoded only as large as the print uses
+        let small = !sourceFramed && frame ? decodeForPrint(nil, url: source) : nil
+        guard let img = small ?? UIImage(contentsOfFile: source.path) else { throw CocoaError(.fileReadCorruptFile) }
         var out: UIImage
         switch (sourceFramed, frame) {
         case (true, true): out = img
@@ -79,9 +82,31 @@ enum PrintExport {
         return url
     }
 
+    /// Health audit: the photo decoded only as large as the print can use (its short side fills a 4000 px print's
+    /// window). A 48 MP shot was decoded whole (~190 MB) next to the 4000 px print (~70 MB) on every framed save,
+    /// enough to get Lahza ended for memory on a 6 GB phone. Same output size as before.
+    static func decodeForPrint(_ data: Data?, url: URL? = nil, maxWidth: CGFloat = 4000) -> UIImage? {
+        let src: CGImageSource? = data.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+            ?? url.flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
+        guard let src, let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+              let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue, w > 0, h > 0 else { return nil }
+        let short = min(w, h), long = max(w, h)
+        let needShort = Double(maxWidth * PrintGeo.windowK)
+        let maxPx = short > needShort ? Int((long * needShort / short).rounded(.up)) : Int(long)
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPx,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
     /// A captured photo with the white frame drawn around it (for Photos), or nil when it can't be made.
     static func framedMedia(_ m: CapturedMedia, frame: PrintFrame = .classic, stamp: Date? = nil) -> CapturedMedia? {
-        guard m.kind == .photo, let d = m.data, let img = UIImage(data: d) else { return nil }
+        guard m.kind == .photo, let d = m.data, let img = decodeForPrint(d) ?? UIImage(data: d) else { return nil }
         let out = framed(img, frame: frame, stamp: stamp)
         guard let data = jpeg(out) else { return nil }
         return CapturedMedia(kind: .photo, data: data, fileURL: nil, rawURL: nil, fileExtension: "jpg",
