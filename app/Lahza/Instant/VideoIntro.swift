@@ -154,7 +154,9 @@ final class VideoIntroDirector: ObservableObject {
         }
         // build 27 (owner): every launch ends on the camera chooser, a returning launch with its saved camera preselected
         if returning {
-            setChoice(ThemeStore.shared.theme, sound: false)
+            // build 54: screenshots can open the chooser on a given (possibly locked) camera
+            let pick = LaunchArgs.uiTesting ? LaunchArgs.value("-chooser-pick") : nil
+            setChoice(CameraTheme.presets.first(where: { $0.id == pick }) ?? ThemeStore.shared.theme, sound: false)
         } else if let t = CameraTheme.presets.first(where: { $0.id == variant }) { setChoice(t, sound: false)
         } else if let m = Mood(rawValue: variant) { setChoice(m.theme, sound: false) }
         if pickerOnly {
@@ -409,9 +411,14 @@ struct CameraPicker: View {
             let lay = BodyLayout(size: full, insets: .zero, shape: theme.shape, topper: theme.topper)
             ZStack(alignment: .top) {
                 Color.black
-                RadialGradient(colors: [theme.color(.body).opacity(0.45), .clear], center: .center, startRadius: 0, endRadius: full.width * 0.7)
-                    .frame(width: full.width, height: previewH)
-                    .offset(y: top + 60)
+                // build 54: an elliptical glow that fades out before its own edges (the old radial one was cut by
+                // its frame and read as a dark box behind the camera)
+                EllipticalGradient(colors: [theme.color(.body).opacity(0.40), theme.color(.body).opacity(0.12), .clear],
+                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                    .frame(width: full.width * 1.2, height: previewH * 1.1)
+                    .frame(width: full.width)
+                    .offset(y: top + 50 - previewH * 0.05)
+                    .allowsHitTesting(false)
                     .animation(.easeInOut(duration: 0.25), value: director.shownID)
                 VStack(spacing: 0) {
                     Text(verbatim: L("intro.choose"))

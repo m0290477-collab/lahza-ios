@@ -398,14 +398,18 @@ struct GlossPlastic<S: InsettableShape>: View {
 /// Soft light pool behind the camera and its contact shadow on the backdrop.
 struct BackdropGlow: View {
     @EnvironmentObject var themeStore: ThemeStore
+    @Environment(\.lahzaNoBackdrop) private var noBackdrop
     let lay: BodyLayout
     var body: some View {
         let b = lay.body
         let dark = true // build 15: the backdrop is always near-black
         ZStack(alignment: .topLeading) {
+            // build 54: in the chooser the light pool is the chooser's own (this one's frame edge showed as a box)
+            if !noBackdrop {
             RadialGradient(colors: [Color.white.opacity(dark ? 0.10 : 0.8), .clear], center: .center, startRadius: 0, endRadius: max(b.width, b.height) * 0.7)
                 .frame(width: b.width * 1.8, height: b.height * 1.3)
                 .position(x: b.midX, y: b.midY - b.height * 0.06)
+            }
             Ellipse().fill((dark ? Color.black : Clay.shadow).opacity(dark ? 0.55 : 0.32))
                 .frame(width: b.width * 0.9, height: 26 * lay.u)
                 .blur(radius: 16 * lay.u)

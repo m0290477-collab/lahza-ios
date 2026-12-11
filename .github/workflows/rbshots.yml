@@ -93,7 +93,7 @@ jobs:
               sleep "$wait"; xcrun simctl io "$U" screenshot "out/shots/${s}_${name}.png" > /dev/null 2>&1 && echo "shot ${s}_${name}"; }
             if [ "${{ inputs.ui }}" = chooser ]; then
               # build 54: Settings > Change camera (drawer left open first), locked build
-              for th in ${{ inputs.themes }}; do shoot "chooser_$th" chooser 10 -theme $th --locked; done
+              for th in ${{ inputs.themes }}; do shoot "chooser_$th" chooser 10 -chooser-pick $th --locked; done
               continue
             fi
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
