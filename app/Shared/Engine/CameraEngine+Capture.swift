@@ -17,7 +17,10 @@ extension CameraEngine {
         let flashMode = flash
         let raw = rawEnabled
         let suppress = soundsOn
-        let angle = rotation?.videoRotationAngleForHorizonLevelCapture ?? 90
+        // build 58: the angle follows how the phone is held (portrait is certain for both cameras); the
+        // coordinator only settles sideways / flat (selfie held upright came out landscape in build 57)
+        let angle = CaptureAngle.capture(coordinator: rotation?.videoRotationAngleForHorizonLevelCapture,
+                                         orientation: UIDevice.current.orientation, front: device?.position == .front)
         sessionQueue.async {
             let settings = self.makeSettings(flash: flashMode, raw: raw, heif: heif, suppressSound: suppress)
             if let c = self.photoOutput.connection(with: .video) {
@@ -31,6 +34,7 @@ extension CameraEngine {
             }
             let id = settings.uniqueID
             let delegate = PhotoCaptureDelegate(lookID: look, heif: heif, processor: self.processor)
+            delegate.angle = angle
             delegate.willCapture = { [weak self] in
                 DispatchQueue.main.async { self?.onShutterFired?() }
             }
@@ -96,7 +100,8 @@ extension CameraEngine {
 
     private func startRecording() {
         guard mode == .video, !isRecording else { return }
-        let angle = rotation?.videoRotationAngleForHorizonLevelCapture ?? 90
+        let angle = CaptureAngle.capture(coordinator: rotation?.videoRotationAngleForHorizonLevelCapture,
+                                         orientation: UIDevice.current.orientation, front: device?.position == .front)
         let rad = CGFloat((angle - previewAngle) * .pi / 180)
         let audio: [String: Any]? = (isDemo || audioInput == nil) ? nil
             : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
@@ -145,6 +150,8 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     let processor: FrameProcessor
     var willCapture: (() -> Void)?
     var completion: ((CapturedMedia?) -> Void)?
+    /// The rotation asked of the photo connection (a still that still lands sideways is turned upright).
+    var angle: CGFloat = 90
     private var processed: Data?
     private var rawURL: URL?
 
@@ -175,8 +182,10 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         let data = self.processed
         let raw = self.rawURL
         let done = self.completion
+        let angle = self.angle
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let original = data else { done?(nil); return }
+            guard let shot = data else { done?(nil); return }
+            let original = FrameProcessor.uprightStill(data: shot, angle: angle, context: proc.stillContext) ?? shot
             let baked = proc.renderStill(data: original, lookID: look, heif: useHeif) ?? original
             let ext = useHeif ? "heic" : "jpg"
             let media = CapturedMedia(kind: .photo, data: baked, fileURL: nil, rawURL: raw, fileExtension: ext,

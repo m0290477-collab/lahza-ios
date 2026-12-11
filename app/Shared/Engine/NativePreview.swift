@@ -88,10 +88,15 @@ final class NativePreviewUIView: UIView {
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     weak var engine: CameraEngine?
 
-    func applyRotation() {
+    /// Build 58 (owner: selfie viewfinder lying sideways in build 57): a camera switch gives the layer a new
+    /// connection that starts at angle 0 (landscape), and it can form after the one turn made right after the
+    /// switch. `force` sets the angle even when the connection already reports it (a selfie connection has been
+    /// seen to report a rotation it did not apply); the engine calls it again on each sign the new camera is live.
+    func applyRotation(force: Bool = false) {
         guard let c = previewLayer.connection, let e = engine else { return }
         let a = e.previewAngle
-        if c.isVideoRotationAngleSupported(a), c.videoRotationAngle != a { c.videoRotationAngle = a }
+        guard c.isVideoRotationAngleSupported(a) else { return }
+        if force || c.videoRotationAngle != a { c.videoRotationAngle = a }
     }
 
     override func layoutSubviews() {

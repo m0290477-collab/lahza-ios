@@ -253,7 +253,16 @@ final class CameraEngine: NSObject, ObservableObject {
     var nativeOnScreen: Bool { nativeViews.contains { $0.v?.window != nil } }
 
     /// Main: the session changed cameras or rotation: turn the native preview to match.
-    func refreshNativeRotation() { nativeViews.forEach { $0.v?.applyRotation() } }
+    func refreshNativeRotation(force: Bool = false) { nativeViews.forEach { $0.v?.applyRotation(force: force) } }
+
+    /// Main, after a camera / mode change: turn the native preview now and again while the new connection settles
+    /// (build 58: the selfie viewfinder stayed sideways when the layer's new connection formed after the one turn).
+    func settleNativeRotation() {
+        refreshNativeRotation(force: true)
+        for d in [0.15, 0.4, 1.0, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in self?.refreshNativeRotation(force: true) }
+        }
+    }
 
     /// Caps the frame rate (min frame duration) to `fps` when the active format allows it. Longer frames for
     /// low light stay possible (the max duration is left alone). Call with the device locked.
@@ -495,6 +504,7 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     func endSwitch() {
+        refreshNativeRotation(force: true) // the new camera's first upright frame: its preview connection is live
         guard switching else { return }
         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
             switching = false
@@ -634,7 +644,7 @@ final class CameraEngine: NSObject, ObservableObject {
         }
         let flashOK = video ? dev.hasTorch : !photoOutput.supportedFlashModes.filter { $0 != .off }.isEmpty
         DispatchQueue.main.async {
-            self.refreshNativeRotation()
+            self.settleNativeRotation()
             self.rawSupported = rawOK
             if !rawOK { self.rawEnabled = false }
             self.flashAvailable = flashOK
@@ -808,6 +818,10 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
 extension CameraEngine {
     func observeSession() {
         let nc = NotificationCenter.default
+        // build 58: the preview connection is (re)formed when the session starts: turn it upright again
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: .main) { [weak self] _ in
+            self?.settleNativeRotation()
+        })
         sessionObservers.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
             let err = n.userInfo?[AVCaptureSessionErrorKey] as? AVError
             self?.sessionQueue.async { self?.sessionFailed(err) }

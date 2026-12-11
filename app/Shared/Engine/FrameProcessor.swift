@@ -159,6 +159,38 @@ final class FrameProcessor {
         return out as Data
     }
 
+    /// Build 58 (selfie sideways): a still meant to stand upright that would still display landscape (the
+    /// connection reported the rotation but did not apply it) is turned upright and saved with orientation 1.
+    /// Returns nil when the still is already right (the usual case: the camera's file is kept untouched).
+    static func uprightStill(data: Data, angle: CGFloat, context: CIContext) -> Data? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(src),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any] else { return nil }
+        let w = props[kCGImagePropertyPixelWidth as String] as? Int ?? 0
+        let h = props[kCGImagePropertyPixelHeight as String] as? Int ?? 0
+        let o = props[kCGImagePropertyOrientation as String] as? Int ?? 1
+        guard CaptureAngle.isSideways(width: w, height: h, exifOrientation: o, angle: angle),
+              let shown = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return nil }
+        var img = shown.oriented(CaptureAngle.uprightTurn(angle: angle))
+        img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        let cs = shown.colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        guard let cg = context.createCGImage(img, from: img.extent, format: .RGBA8, colorSpace: cs) else { return nil }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out as CFMutableData, type, 1, nil) else { return nil }
+        var p = props
+        p[kCGImagePropertyOrientation as String] = 1
+        p[kCGImagePropertyPixelWidth as String] = cg.width
+        p[kCGImagePropertyPixelHeight as String] = cg.height
+        if var tiff = p[kCGImagePropertyTIFFDictionary as String] as? [String: Any] {
+            tiff[kCGImagePropertyTIFFOrientation as String] = 1
+            p[kCGImagePropertyTIFFDictionary as String] = tiff
+        }
+        p[kCGImageDestinationLossyCompressionQuality as String] = 0.95
+        CGImageDestinationAddImage(dest, cg, p as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return out as Data
+    }
+
     static func thumbnail(from data: Data, maxPixel: Int = 360) -> UIImage? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let opts: [CFString: Any] = [

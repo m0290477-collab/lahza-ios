@@ -190,6 +190,7 @@ targets:
     platform: iOS
     sources:
       - path: LahzaUITests
+      - path: Shared/Engine/CaptureAngle.swift
     dependencies:
       - target: Lahza
     settings:
