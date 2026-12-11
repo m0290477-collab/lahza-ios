@@ -1,9 +1,11 @@
 name: realbody
 on:
-  push:
-    branches: [realbody]
-    paths: [tools/realbody.py, .github/workflows/realbody.yml]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: JSON list of camera ids
+        required: false
+        default: '["night"]'
 jobs:
   render:
     if: github.actor == 'm0290477-collab'
@@ -12,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        theme: [night, coral, mint, lilac, allcream, berry, funny, love, rage, luxury, royal, horror, party, nostalgia, chill, mystery, sad, energy, christmas, halloween, ramadan, birthday, eid, wedding, newyear, kids, graduation, engagement]
+        theme: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.themes || '["night", "coral", "mint", "lilac", "allcream", "berry"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Blender

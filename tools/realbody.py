@@ -174,13 +174,15 @@ def leather(name, col):
 
 def paint(name, col):
     # satin paint over metal: fine orange-peel + a clear coat
+    if THEME != "sunny":
+        c = srgb(col); col = (c[0] * 0.72, c[1] * 0.72, c[2] * 0.72, 1)
     return mat(name, col, rough=0.38, coat=0.35, noise=(700, 0.05))
 
 def velvet(name, col):
     # soft-touch rubberised paint: matte with a faint sheen and a very fine grain
     m, nt, b = node_mat(name)
-    b.inputs["Base Color"].default_value = srgb(col); b.inputs["Roughness"].default_value = 0.68
-    setin(b, ("Sheen Weight", "Sheen"), 0.6); setin(b, ("Sheen Roughness",), 0.4)
+    c = srgb(col); b.inputs["Base Color"].default_value = (c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 1); b.inputs["Roughness"].default_value = 0.6
+    setin(b, ("Sheen Weight", "Sheen"), 0.12); setin(b, ("Sheen Roughness",), 0.5)
     n = nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 1600; setin(n, ("Detail",), 6)
     bump(nt, b, n.outputs["Fac"], 0.06)
     return m
@@ -212,7 +214,7 @@ def tint(c, k):
 
 if T["face_kind"] == "leather":
     face_m = leather("face", T["face"])
-    if THEME == "night":
+    if (T["face"] >> 16) + ((T["face"] >> 8) & 255) + (T["face"] & 255) < 120:
         # build 23: a deeper, less glossy leatherette (build 22 rendered a little grey)
         b_ = face_m.node_tree.nodes["Principled BSDF"]; b_.inputs["Roughness"].default_value = 0.74
         setin(b_, ("Coat Weight", "Clearcoat"), 0.02); setin(b_, ("Specular IOR Level", "Specular"), 0.3)
@@ -816,17 +818,19 @@ def top(kind):
             r_ = 0.075 - k * 0.011
             tube("arc", L, em(c), [(0.2 + r_ * math.cos(math.pi * i / 40), 0.01 - r_ * math.sin(math.pi * i / 40), F - 0.006) for i in range(41)], 0.0052)
     elif kind == "mortarboard":
-        # build 26: a bigger cap (owner said it was too small), with its tassel
-        cx_, cy_ = 0.15, -0.055
-        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.05, depth=0.05, location=(cx_, F - 0.05, -(cy_ + 0.032)))
-        o = bpy.context.object; bpy.ops.object.shade_smooth(); put(o, L, mat("capb", 0x141824, rough=0.6))
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(cx_, F - 0.05, -cy_), rotation=(math.radians(68), 0, math.radians(45)))
-        o = bpy.context.object; o.scale = (0.13, 0.13, 0.008); bpy.ops.object.transform_apply(scale=True)
-        mod = o.modifiers.new("bev", "BEVEL"); mod.width = 0.002; mod.segments = 2
-        put(o, L, mat("board", 0x181C2A, rough=0.55, noise=(800, 0.1)))
-        sphere("button", L, M["gold"], cx_, cy_ - 0.012, 0.007, F - 0.1)
-        tube("tassel", L, M["gold"], [(cx_, cy_ - 0.01, F - 0.1), (cx_ + 0.06, cy_ + 0.005, F - 0.11), (cx_ + 0.085, cy_ + 0.03, F - 0.11), (cx_ + 0.088, cy_ + 0.07, F - 0.11)], 0.0022)
-        cone("tend", L, M["gold"], cx_ + 0.088, cy_ + 0.1, 0.008, 0.032, F - 0.12)
+        # build 26: a bigger cap (owner said it was too small): black board seen from slightly above, gold tassel
+        cx_, cy_ = 0.16, -0.075
+        bm = mat("board", 0x0C0D12, rough=0.6, noise=(800, 0.1))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.062, depth=0.07, location=(cx_, F - 0.07, -(cy_ + 0.045)))
+        o = bpy.context.object; bpy.ops.object.shade_smooth(); put(o, L, bm)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(cx_, F - 0.07, -cy_))
+        o = bpy.context.object; o.rotation_mode = "ZXY"; o.rotation_euler = (math.radians(62), 0, math.radians(45))
+        o.scale = (0.17, 0.17, 0.011); bpy.ops.object.transform_apply(scale=True, rotation=True)
+        mod = o.modifiers.new("bev", "BEVEL"); mod.width = 0.003; mod.segments = 2
+        put(o, L, bm)
+        sphere("button", L, M["gold"], cx_, cy_ - 0.004, 0.009, F - 0.16)
+        tube("tassel", L, M["gold"], [(cx_, cy_ - 0.004, F - 0.16), (cx_ + 0.07, cy_ + 0.012, F - 0.17), (cx_ + 0.105, cy_ + 0.03, F - 0.17), (cx_ + 0.11, cy_ + 0.075, F - 0.17)], 0.003)
+        cone("tend", L, M["gold"], cx_ + 0.11, cy_ + 0.115, 0.011, 0.042, F - 0.18)
     elif kind == "solitaire":
         cx_, cy_ = 0.1, -0.03
         bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.0055, major_segments=96, minor_segments=24, location=(cx_, F - 0.04, -cy_), rotation=(math.pi / 2 + 0.25, 0, 0))
