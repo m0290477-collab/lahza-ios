@@ -1144,7 +1144,7 @@ struct DecorateView: View {
         VStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 10) {
-                    ForEach(isVideo ? EditFilters.basic + [("8mm", "8mm")] : EditFilters.basic, id: \.id) { f in
+                    ForEach(isVideo ? EditFilters.basic + [(id: "8mm", name: "8mm")] : EditFilters.basic, id: \.id) { f in
                         Button {
                             Feedback.shared.play(.knob, intensity: 0.5)
                             change { $0.filter = f.id; if $0.intensity < 0.05 { $0.intensity = 1 } }

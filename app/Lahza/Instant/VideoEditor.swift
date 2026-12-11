@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import ImageIO
 import SwiftUI
 import UIKit
 
