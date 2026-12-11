@@ -96,6 +96,17 @@ jobs:
               for th in ${{ inputs.themes }}; do shoot "chooser_$th" chooser 10 -chooser-pick $th --locked; done
               continue
             fi
+            if [ "${{ inputs.ui }}" = modeswitch ]; then
+              # build 55: photo / video switch on the body, drawer closed, photo and video, real + drawn body
+              for th in ${{ inputs.themes }}; do
+                shoot "photo_$th" none 7 -theme $th; shoot "video_$th" video 8 -theme $th
+              done
+              T1=$(echo ${{ inputs.themes }} | cut -d' ' -f1)
+              shoot "photo_${T1}_drawn" none 7 -theme $T1 --drawnBody; shoot "video_${T1}_drawn" video 8 -theme $T1 --drawnBody
+              # build 55: the native-preview look overlay on three looks
+              for lk in desert_gold silver60 tigris_night; do shoot "look_$lk" none 7 -theme $T1 -look $lk; done
+              continue
+            fi
             for th in ${{ inputs.themes }}; do shoot "$th" none 7 -theme $th; done
             for th in $(echo ${{ inputs.themes }} | cut -d' ' -f1-3); do shoot "${th}_drawn" none 7 -theme $th --drawnBody; done
             if [ "${{ inputs.ui }}" = yes ]; then
@@ -121,7 +132,7 @@ jobs:
           xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" \
             -derivedDataPath build/dd -resultBundlePath out/tests.xcresult ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO $O test > /tmp/test.log 2>&1
           echo "exit $?" | tee out/test_exit.txt
-          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|PERF_METRICS|measured \\[|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
+          grep -E "Test Case .*(passed|failed)|error:|XCTAssert|Executed|missing |LAUNCH_METRICS|PERF_METRICS|PERF_IDLE|measured \\[|ODR_|IAP_|A11Y_" /tmp/test.log | cut -c1-400 > out/test_summary.txt || true
           cat out/test_summary.txt
           mkdir -p out/test_shots
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/test_shots > /dev/null 2>&1 || true

@@ -126,18 +126,16 @@ final class LahzaUITests: XCTestCase {
         tap("btn.timer")
         tap("btn.timer")
         XCTAssertEqual(value("btn.timer"), "Off")
-        // video
-        tap("switch.capture")
+        // video (build 55: the switch is on the body)
         closeDrawer()
+        tap("switch.capture")
         tap("btn.shutter")
         sleep(3)
         XCTAssertEqual(value("led.rec"), "On")
         shot("06_recording")
         tap("btn.shutter")
         sleep(3)
-        openDrawer()
         tap("switch.capture")
-        closeDrawer()
         let vf = el("vf.preview")
         if vf.waitForExistence(timeout: 3) { vf.tap() }
         XCTAssertEqual(app.state, .runningForeground)
@@ -186,9 +184,7 @@ final class LahzaUITests: XCTestCase {
         let vf = el("vf.preview")
         XCTAssertTrue(vf.waitForExistence(timeout: 6))
         let photo = vf.frame
-        openDrawer()
         tap("switch.capture")
-        closeDrawer()
         sleep(1)
         let video = el("vf.preview").frame
         XCTAssertEqual(photo.minX, video.minX, accuracy: 1, "same x")
@@ -247,14 +243,14 @@ final class LahzaUITests: XCTestCase {
         checkLayout(cameraIDs, name: "layout_camera")
         shot("00_layout")
         openDrawer()
-        var drawer = ["drawer.handle", "toggle.auto", "switch.capture", "btn.customize", "btn.settings", "knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev",
+        var drawer = ["drawer.handle", "toggle.auto", "btn.customize", "btn.settings", "knob.shutter", "knob.iso", "knob.wb", "knob.focus", "knob.ev",
                       "aid.grid", "aid.histogram", "aid.zebra", "aid.peaking", "btn.timer"]
         for opt in ["toggle.raw", "lens.uw", "lens.w", "lens.w2", "lens.tele", "btn.macro"] where el(opt).exists { drawer.append(opt) }
         checkLayout(drawer, name: "layout_drawer")
         shot("00_layout_drawer")
     }
 
-    private let cameraIDs = ["btn.flash", "toggle.flip", "vf.preview", "btn.roll", "btn.shutter",
+    private let cameraIDs = ["btn.flash", "toggle.flip", "switch.capture", "vf.preview", "btn.roll", "btn.shutter",
                              "dial.look", "label.look", "slot.print", "drawer.handle"]
 
     /// The camera body sits in the middle of the screen (both ways) and never leaves it.
@@ -973,7 +969,6 @@ final class LahzaUITests: XCTestCase {
         launch()
         XCTAssertTrue(el("qa.engine").waitForExistence(timeout: 6), "engine probe")
         assertLive("launch")
-        openDrawer()
         let sw = el("switch.capture")
         XCTAssertTrue(sw.waitForExistence(timeout: 4))
         for i in 0..<8 {
@@ -992,7 +987,6 @@ final class LahzaUITests: XCTestCase {
         if value("switch.capture") != "Video" { sw.tap(); usleep(500_000) }
         XCTAssertEqual(value("switch.capture"), "Video")
         XCTAssertEqual(engineState()["mode"], "video")
-        closeDrawer()
         assertLive("final video")
         shot("60_video_after_toggles")
         tap("btn.shutter")         // record
@@ -1002,10 +996,8 @@ final class LahzaUITests: XCTestCase {
         tap("btn.shutter")         // stop
         sleep(3)
         XCTAssertNotEqual(value("led.rec"), "On", "recording stopped")
-        openDrawer()
         tap("switch.capture")
         XCTAssertEqual(value("switch.capture"), "Photo")
-        closeDrawer()
         assertLive("back to photo")
         XCTAssertEqual(engineState()["recoveries"], "0", "the watchdog had to restart the session")
         XCTAssertEqual(app.state, .runningForeground)
@@ -1054,6 +1046,75 @@ final class LahzaUITests: XCTestCase {
             print("PERF_METRICS after_done engine=\(value("qa.engine"))")
         }
         shot("61_after_customize_switches")
+    }
+
+
+    /// Build 55 (owner): photo / video is a slide switch on the body between the album and the selfie switch, not
+    /// in the PRO drawer. 44 pt hit target, VoiceOver says "Photo" / "Video", clear of the album, selfie switch and
+    /// shutter, works with the drawer closed, and is locked while recording.
+    func testBodyModeSwitch() {
+        launch()
+        let sw = el("switch.capture")
+        XCTAssertTrue(sw.waitForExistence(timeout: 6), "mode switch on the body")
+        XCTAssertGreaterThanOrEqual(sw.frame.width, 44, "hit target width")
+        XCTAssertGreaterThanOrEqual(sw.frame.height, 44, "hit target height")
+        XCTAssertEqual(sw.label, "Photo")
+        let roll = el("btn.roll").frame, flip = el("toggle.flip").frame, shutter = el("btn.shutter").frame
+        XCTAssertGreaterThan(sw.frame.minX, roll.maxX - 2, "clear of the album")
+        XCTAssertLessThan(sw.frame.maxX, flip.minX + 2, "clear of the selfie switch")
+        XCTAssertLessThan(sw.frame.maxY, shutter.minY + 4, "clear of the shutter")
+        shot("62_body_switch_photo")
+        sw.tap()
+        let isVideo = NSPredicate(format: "label == %@", "Video")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: isVideo, evaluatedWith: sw)], timeout: 1.5), .completed, "VoiceOver label Video")
+        XCTAssertEqual(value("switch.capture"), "Video")
+        sleep(1)
+        shot("63_body_switch_video")
+        // locked while recording
+        tap("btn.shutter")
+        sleep(1)
+        sw.tap()
+        XCTAssertEqual(value("switch.capture"), "Video", "no mode change while recording")
+        tap("btn.shutter")
+        sleep(2)
+        sw.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == %@", "Photo"), evaluatedWith: sw)], timeout: 1.5), .completed)
+        // gone from the drawer
+        openDrawer()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "switch.capture").count, 1, "only one mode switch")
+        shot("64_drawer_without_switch")
+        closeDrawer()
+    }
+
+
+    // MARK: idle power (build 55, owner: battery drain and heat with the app left open on the camera)
+
+    /// 60 s untouched on the camera. Prints PERF_IDLE with XCTest's CPU / memory metrics for the minute (comparable
+    /// between builds). On builds with the idle rest (probe present, rest after 30 s here) it also checks the camera
+    /// rests, shows "Tap to wake", and comes back live on a touch.
+    func testIdlePower() {
+        launch(["-idleSeconds", "30"])
+        sleep(2)
+        let probe = el("qa.engine").exists
+        var cpu: [String] = []
+        let opts = XCTMeasureOptions()
+        opts.iterationCount = 1
+        measure(metrics: [XCTCPUMetric(application: app), XCTMemoryMetric(application: app), XCTClockMetric()], options: opts) {
+            for _ in 0..<4 {
+                if probe { cpu.append(engineState()["cpu"] ?? "?") }
+                sleep(15)
+            }
+            if probe { cpu.append(engineState()["cpu"] ?? "?") }
+        }
+        print("PERF_IDLE cpu_ms_every_15s=\(cpu.joined(separator: ",")) engine=\(probe ? value("qa.engine") : "none")")
+        guard probe else { return }
+        XCTAssertEqual(engineState()["asleep"], "1", "the camera rests after 30 s untouched")
+        XCTAssertTrue(el("vf.sleep").exists, "Tap to wake cover")
+        shot("65_idle_rest")
+        el("vf.sleep").tap()
+        sleep(2)
+        XCTAssertEqual(engineState()["asleep"], "0", "a touch wakes the camera")
+        assertLive("wake")
     }
 
 }
