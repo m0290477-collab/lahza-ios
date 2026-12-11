@@ -474,7 +474,8 @@ final class LahzaUITests: XCTestCase {
         }
         for i in 0..<frames.count {
             for j in (i + 1)..<frames.count {
-                let a = frames[i].1.insetBy(dx: 1, dy: 1), b = frames[j].1.insetBy(dx: 1, dy: 1)
+                // 5 pt grace: hit areas of the flip toggle and Look dial are padded beyond their drawn edges
+                let a = frames[i].1.insetBy(dx: 5, dy: 5), b = frames[j].1.insetBy(dx: 5, dy: 5)
                 XCTAssertFalse(a.intersects(b), "\(frames[i].0) \(frames[i].1) overlaps \(frames[j].0) \(frames[j].1)")
             }
         }
@@ -607,11 +608,12 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 60), "choose your camera step")
         // build 16+: the picker opens on the camera the video assembled; step to Lilac with the chevrons
         let card = el("intro.card.lilac")
-        for _ in 0..<24 where (card.value as? String) != "selected" {
+        for _ in 0..<30 where !(card.exists && (card.value as? String) == "selected") {   // carousel builds cards lazily
             let next = el("intro.next")
             guard next.exists, next.isEnabled else { break }
             next.tap(); usleep(450_000)
         }
+        XCTAssertTrue(card.waitForExistence(timeout: 3), "lilac card reachable")
         XCTAssertEqual(card.value as? String, "selected", "lilac picked")
         sleep(2)
         XCTAssertEqual(springboard.alerts.count, 0, "no system alert while choosing")
