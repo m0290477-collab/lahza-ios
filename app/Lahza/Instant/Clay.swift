@@ -287,7 +287,7 @@ enum Art {
 
     /// Decode now (any thread): ImageIO thumbnail at the needed size, decoded immediately, no cache.
     static func decode(_ name: String) -> UIImage? {
-        guard let url = url(name),
+        guard let url = Art.url(name),
               let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,

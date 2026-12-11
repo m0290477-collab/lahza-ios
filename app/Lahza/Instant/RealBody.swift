@@ -118,9 +118,10 @@ enum RealSkin {
     /// Decode a camera's body in the background; `done` runs on the main thread once it can be drawn at once.
     static func prepare(_ t: CameraTheme, urgent: Bool = false, done: (() -> Void)? = nil) {
         dispatchPrecondition(condition: .onQueue(.main))
+        _ = Art.rbFactor // read UIScreen on the main thread
         if isReady(t) { done?(); return }
         let id = t.id
-        if var p = pending[id] {
+        if var p = pending[id], !p.op.isCancelled {
             if let done { p.done.append(done) }
             if urgent { p.op.queuePriority = .veryHigh }
             pending[id] = p
@@ -130,22 +131,22 @@ enum RealSkin {
         op.addExecutionBlock { [weak op] in
             if op?.isCancelled == true { return }
             if let plate = Art.decode("rb_\(id)_plate.webp") {
-                for s in slices {
-                    let key = sliceKey(id, s.0, s.1)
-                    if Art.cached(key) == nil, let b = cut(plate, s.0, s.1) { Art.store(b, key) }
+                for s in RealSkin.slices {
+                    let key = RealSkin.sliceKey(id, s.0, s.1)
+                    if Art.cached(key) == nil, let b = RealSkin.cut(plate, s.0, s.1) { Art.store(b, key) }
                 }
             }
-            for p in parts {
+            for p in RealSkin.parts {
                 if op?.isCancelled == true { return }
                 let n = "rb_\(id)_\(p).webp"
                 if Art.cached(n) == nil, let i = Art.decode(n) { Art.store(i, n) }
             }
         }
-        op.completionBlock = {
+        op.completionBlock = { [weak op] in
             DispatchQueue.main.async {
-                let cbs = pending[id]?.done ?? []
-                pending[id] = nil
-                cbs.forEach { $0() }
+                guard let op, let p = RealSkin.pending[id], p.op === op else { return }
+                RealSkin.pending[id] = nil
+                p.done.forEach { $0() }
             }
         }
         op.queuePriority = urgent ? .veryHigh : .normal
@@ -171,6 +172,7 @@ enum RealSkin {
 
     /// The small rendered cameras on the picker cards, decoded in the background.
     static func prefetchThumbs() {
+        _ = Art.rbFactor
         let ids = CameraTheme.presets.map(\.id)
         DispatchQueue.global(qos: .utility).async {
             for id in ids {
