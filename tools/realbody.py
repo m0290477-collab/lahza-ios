@@ -212,6 +212,7 @@ def tint(c, k):
     else: r, g, b = (int(v * (1 + k)) for v in (r, g, b))
     return (r << 16) | (g << 8) | b
 
+FACE_DARK = srgb(T["face"])[0] * 0.2126 + srgb(T["face"])[1] * 0.7152 + srgb(T["face"])[2] * 0.0722 < 0.06
 if T["face_kind"] == "leather":
     face_m = leather("face", T["face"])
     if (T["face"] >> 16) + ((T["face"] >> 8) & 255) + (T["face"] & 255) < 120:
@@ -224,6 +225,11 @@ elif T["pattern"] == "mottle":
     face_m = mottled("face", T["face"])
 else:
     face_m = paint("face", T["face"])
+if FACE_DARK:
+    b_ = face_m.node_tree.nodes["Principled BSDF"]
+    setin(b_, ("Coat Weight", "Clearcoat"), 0.0); setin(b_, ("Sheen Weight", "Sheen"), 0.0)
+    setin(b_, ("Specular IOR Level", "Specular"), 0.18)
+    b_.inputs["Roughness"].default_value = max(0.62, b_.inputs["Roughness"].default_value)
 if T["frame_kind"] == "polished":
     frame_m = mat("frame", T["frame"], rough=0.16, metal=1.0)
 elif T["frame_kind"] == "black":
@@ -843,7 +849,19 @@ def top(kind):
             prism("sp", L, M["silver"], star_pts(d / 2, 4, 0.25), sx, sy, 0.003, F - 0.01, edge=0.0008)
 
 if T["pattern"]: pattern(T["pattern"])
-for kind in T["top"]: top(kind)
+GROW = {"googly", "sun", "cloud", "bolt_top", "bauble", "stem", "crescent", "lantern", "cone", "moonstar", "rings", "firework",
+        "pinwheel", "solitaire", "party_stars", "spider"}
+for kind in T["top"]:
+    before = set(o.name for o in bpy.data.objects)
+    top(kind)
+    if kind in GROW:
+        new = [o for o in bpy.data.objects if o.name not in before and o.type in ("MESH", "CURVE")]
+        if new:
+            xs = [v[0] for o in new for v in [o.matrix_world @ __import__("mathutils").Vector(c) for c in o.bound_box]]
+            px_ = (min(xs) + max(xs)) / 2
+            for o in new:
+                o.location = (px_ + (o.location[0] - px_) * 1.4, FACE_Y + (o.location[1] - FACE_Y) * 1.4, o.location[2] * 1.4)
+                o.scale = tuple(v * 1.4 for v in o.scale)
 for kind, (px, py), sc_ in zip(T["pins"], (PIN_L, PIN_R), (1.0, 0.85)): pin(kind, px, py, PD * sc_)
 if T["bezel"] == "hearts":
     for hx in (WIN[0] + 0.012, WIN[0] + WIN[2] - 0.012):
