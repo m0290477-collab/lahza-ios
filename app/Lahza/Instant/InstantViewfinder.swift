@@ -465,6 +465,7 @@ struct GridOverlay: View {
         }
         .allowsHitTesting(false)
         .accessibilityIdentifier("vf.grid")
+        .accessibilityHidden(true) // launch build: decorative for VoiceOver
     }
 }
 

@@ -127,11 +127,21 @@ final class UnlockPresenter {
     /// Called with true after a purchase or restore unlocked Pro.
     private var onDone: ((Bool) -> Void)?
 
-    func show(camera id: String?, done: ((Bool) -> Void)? = nil) {
-        guard window == nil,
-              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }) ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
-        else { return }
+    func show(camera id: String?, done: ((Bool) -> Void)? = nil, attempt: Int = 0) {
+        guard window == nil else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else {
+            // launched by Siri / a control: the window scene is not active yet, try again shortly
+            if attempt < 15 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.show(camera: id, done: done, attempt: attempt + 1) }
+            } else if let s = scenes.first { present(in: s, camera: id, done: done) }
+            return
+        }
+        present(in: scene, camera: id, done: done)
+    }
+
+    private func present(in scene: UIWindowScene, camera id: String?, done: ((Bool) -> Void)?) {
+        guard window == nil else { return }
         onDone = done
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert + 1

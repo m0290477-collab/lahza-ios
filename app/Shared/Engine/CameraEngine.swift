@@ -76,6 +76,10 @@ final class CameraEngine: NSObject, ObservableObject {
     var onCaptured: ((CapturedMedia) -> Void)?
     var onShutterFired: (() -> Void)?
     var onLookFromControl: ((Int) -> Void)?
+    /// Launch build: Camera Control "Camera" picker (the app fills in the cameras the person can use).
+    var cameraControlTitles: [String] = []
+    var cameraControlIndex = 0
+    var onCameraFromControl: ((Int) -> Void)?
 
     let isDemo: Bool
     let processor = FrameProcessor()

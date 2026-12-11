@@ -301,6 +301,14 @@ extension CameraEngine {
             self?.onLookFromControl?(i)
         }
         if session.canAddControl(picker) { session.addControl(picker) }
+        // launch build: switch the camera body from the Camera Control (only cameras the person can use)
+        let cams = cameraControlTitles
+        if cams.count > 1 {
+            let body = AVCaptureIndexPicker("Camera", symbolName: "camera.on.rectangle", localizedIndexTitles: cams)
+            body.selectedIndex = max(0, min(cams.count - 1, cameraControlIndex))
+            body.setActionQueue(DispatchQueue.main) { [weak self] i in self?.onCameraFromControl?(i) }
+            if session.canAddControl(body) { session.addControl(body) }
+        }
     }
 }
 

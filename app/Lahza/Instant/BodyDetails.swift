@@ -213,6 +213,7 @@ private struct ReadyLED: View {
             }
             .accessibilityElement()
             .accessibilityIdentifier("body.ready")
+            .accessibilityLabel(Text(verbatim: "Ready light")) // launch build: VoiceOver
             .accessibilityValue(blinking ? "timer" : (ready ? "ready" : "off"))
     }
 }

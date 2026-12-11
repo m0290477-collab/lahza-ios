@@ -812,6 +812,8 @@ struct CustomizeView: View {
                         }
                         .buttonStyle(SquishStyle())
                         .accessibilityIdentifier("customize.swatch.\(i)")
+                        .accessibilityLabel(Text(verbatim: "Colour \(i + 1) of \(CameraTheme.palette.count)")) // launch build: VoiceOver
+                        .accessibilityAddTraits(working.rgb(part) == c ? [.isSelected] : [])
                     }
                 }
                 .padding(.horizontal, 18)

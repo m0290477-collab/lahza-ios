@@ -92,6 +92,8 @@ final class AppModel: ObservableObject {
     ]
 
     private var bag = Set<AnyCancellable>()
+    /// Launch build: subscriptions for Siri / Camera Control hooks (AppModel+Intents.swift).
+    var intentBag = Set<AnyCancellable>()
     private var countdownTimer: Timer?
 
     init() {
@@ -182,6 +184,8 @@ final class AppModel: ObservableObject {
         NotificationCenter.default.addObserver(forName: .lahzaOpenCamera, object: nil, queue: .main) { [weak self] _ in
             self?.openToCamera()
         }
+        installIntentHandling()
+        installCameraControlPicker()
         // build 19: an occasion camera brings its own look
         NotificationCenter.default.addObserver(forName: ThemeStore.occasionLook, object: nil, queue: .main) { [weak self] n in
             if let tag = n.object as? String, tag.hasPrefix("leave:") {
@@ -566,7 +570,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func startCountdown(_ s: Int) {
+    func startCountdown(_ s: Int) {
         countdown = s
         feel.play(.timerTick)
         countdownTimer?.invalidate()

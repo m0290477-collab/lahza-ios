@@ -64,3 +64,31 @@ final class LaunchTests: XCTestCase {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = "odr_luxury"; a.lifetime = .keepAlways; add(a)
     }
 }
+
+/// Launch build: Siri & Shortcuts paths (the intent posts into IntentInbox; launch args stand in for Siri).
+final class IntentTests: XCTestCase {
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    func testTakePhotoIntent() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--intent-shoot", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(el(app, "print.out").waitForExistence(timeout: 12), "Take a photo with Lahza fires the shutter")
+    }
+
+    func testOpenCameraIntent() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "-intent-open", "sunny", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(el(app, "btn.shutter").waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertEqual(el(app, "camera.theme").value as? String, "sunny", "Open Sunny in Lahza")
+        app.terminate()
+        // a Lahza Pro camera asks to unlock instead
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--locked", "-intent-open", "royal", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(el(app, "pro.sheet").waitForExistence(timeout: 10), "locked camera from Siri opens the unlock sheet")
+    }
+}

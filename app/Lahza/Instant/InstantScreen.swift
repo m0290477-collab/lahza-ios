@@ -1046,6 +1046,9 @@ struct PrintSlot: View {
         .onTapGesture { model.feel.play(.printSlide); model.showRoll = true }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("slot.print")
+        .accessibilityLabel(Text(verbatim: "Album")) // launch build: VoiceOver
+        .accessibilityHint(Text(verbatim: "Opens your prints"))
+        .accessibilityAddTraits(.isButton)
     }
 }
 
