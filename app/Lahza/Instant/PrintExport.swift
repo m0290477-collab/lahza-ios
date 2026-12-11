@@ -158,11 +158,13 @@ struct RollPrint: View {
 struct FrameChoice: View {
     @Binding var withFrame: Bool
     var compact = false
+    /// Build 41: in the video editor the second choice reads "Video only".
+    var video = false
 
     var body: some View {
         HStack(spacing: 0) {
             seg(true, "export.frame", "rectangle.portrait.bottomhalf.inset.filled")
-            seg(false, "export.photo", "photo")
+            seg(false, video ? "export.video" : "export.photo", video ? "video" : "photo")
         }
         .padding(3)
         .background(Capsule().fill(Clay.creamLight))

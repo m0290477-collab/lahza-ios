@@ -130,6 +130,17 @@ struct RootView: View {
                     model.albumRoute = "decorate"
                     model.showRoll = true
                 }
+            case "decorate-video":
+                // build 41: a demo clip (stored on its side, as phones store turned clips) opened in the video editor
+                DemoVideo.make { url in
+                    if let url {
+                        let m = CapturedMedia(kind: .video, data: nil, fileURL: url, rawURL: nil, fileExtension: "mov",
+                                              lookID: "natural", thumbnail: Recorder.thumbnail(for: url))
+                        model.roll.add(m, frame: PrintFrame.current)
+                    }
+                    model.albumRoute = "decorate"
+                    model.showRoll = true
+                }
             case "front":
                 model.flipCamera()
             case "video": model.setMode(.video)

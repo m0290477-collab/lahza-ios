@@ -197,6 +197,31 @@ final class RollStore: ObservableObject {
         save()
     }
 
+    /// Build 41: an edited clip in place of a video print (same id; the original clip is kept by the editor).
+    @discardableResult
+    func replaceVideo(_ id: UUID, with src: URL, thumbnail: UIImage?, framed: Bool, frameSpec: PrintFrame? = nil, noFrame: Bool = false) -> RollItem? {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return nil }
+        let old = items[i]
+        let tag = String(UUID().uuidString.prefix(8))
+        let ext = src.pathExtension.isEmpty ? "mp4" : src.pathExtension
+        let file = "\(id.uuidString)-\(tag).\(ext)"
+        do { try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(file)) } catch { return nil }
+        let thumbName = "\(id.uuidString)-\(tag)_t.jpg"
+        thumbs[id] = nil
+        if let t = thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
+            try? jpg.write(to: dir.appendingPathComponent(thumbName))
+            thumbs[id] = t
+        }
+        if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
+        if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
+        let item = RollItem(id: id, isVideo: true, file: file, thumb: thumbName, date: old.date, lookID: old.lookID,
+                            favorite: old.favorite, assetID: nil, framed: framed ? true : nil, frameSpec: frameSpec ?? old.frameSpec,
+                            noFrame: noFrame ? true : nil)
+        items[i] = item
+        save()
+        return item
+    }
+
     func setAsset(_ id: UUID, _ asset: String?) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         items[i].assetID = asset
