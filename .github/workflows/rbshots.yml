@@ -45,9 +45,13 @@ jobs:
           mkdir -p out
           RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
           echo "RT=$RT" >> $GITHUB_ENV
-          pick() { xcrun simctl list devicetypes -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devicetypes'];k=sys.argv[1]
+          pick() { xcrun simctl list runtimes -j | python3 -c "import json,sys;k=sys.argv[1];rt=sys.argv[2]
+          r=[x for x in json.load(sys.stdin)['runtimes'] if x['identifier']==rt][0]
+          names=[(d['name'],d['identifier']) for d in r.get('supportedDeviceTypes',[]) if d['name'].startswith('iPhone')]
           f={'se':lambda n:'SE' in n,'pro':lambda n:'Pro' in n and 'Max' not in n,'promax':lambda n:'Pro Max' in n}[k]
-          c=[x['identifier'] for x in d if x['name'].startswith('iPhone') and f(x['name'])];print(c[-1])" $1; }
+          c=[i for n,i in names if f(n)]
+          if not c and k=='se': c=[i for n,i in names if 'e' in n.split()[-1] and n.split()[-1][:-1].isdigit()] or [i for n,i in names if 'Pro' not in n and 'Plus' not in n and 'Air' not in n]
+          print(c[-1])" $1 "$RT"; }
           for s in ${{ inputs.sizes }}; do U=$(xcrun simctl create lz_$s "$(pick $s)" "$RT"); echo "U_$s=$U" >> $GITHUB_ENV; xcrun simctl boot "$U"; done
           FIRST=$(echo ${{ inputs.sizes }} | cut -d' ' -f1)
           UF=$(xcrun simctl list devices -j | python3 -c "import json,sys;print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name']=='lz_'+sys.argv[1]][0])" $FIRST)
