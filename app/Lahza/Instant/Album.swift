@@ -326,6 +326,10 @@ struct DetailPage: View {
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
     @ObservedObject private var sound = SoundPrints.shared
+    /// Health audit: the print's picture, decoded off the main thread at screen size (was a full-size decode on
+    /// the main thread on every re-draw of the page).
+    @State private var photo: UIImage?
+    @State private var photoKey = ""
 
     var body: some View {
         GeometryReader { g in
@@ -344,8 +348,13 @@ struct DetailPage: View {
                     // centred between the top controls (close + frame choice) and the action bar (build 14)
                     let topBand: CGFloat = 118, bottomBand: CGFloat = 112
                     let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
-                    if settings.printFrame || TimeCapsule.sealed(live) || live.strip == true {
-                        RollPrint(item: live, image: TimeCapsule.sealed(live) ? nil : roll.image(live), width: w)
+                    let asPrint = settings.printFrame || TimeCapsule.sealed(live) || live.strip == true
+                    let bareCut = !asPrint && live.framed == true && live.noFrame != true
+                    let key = live.file + (bareCut ? "|bare" : "")
+                    let shown = photoKey == key ? photo : nil
+                    Group {
+                    if asPrint {
+                        RollPrint(item: live, image: TimeCapsule.sealed(live) ? nil : (shown ?? roll.thumbnail(live)), width: w)
                             .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
                             .onTapGesture {
                                 // photo fun: tapping a sound print plays its sound
@@ -356,9 +365,8 @@ struct DetailPage: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.top, topBand)
                             .padding(.bottom, bottomBand)
-                    } else if let img = roll.image(live) {
+                    } else if let bare = shown ?? roll.thumbnail(live).map({ bareCut ? PrintExport.photoOnly(fromFramed: $0) : $0 }) {
                         // build 27 (owner): "Photo only" shows the bare photo, exactly what save / share hand out
-                        let bare = live.framed == true && live.noFrame != true ? PrintExport.photoOnly(fromFramed: img) : img
                         Image(uiImage: bare).resizable().scaledToFit()
                             .frame(maxWidth: g.size.width - 32, maxHeight: g.size.height - topBand - bottomBand)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -368,6 +376,15 @@ struct DetailPage: View {
                             .padding(.bottom, bottomBand)
                             .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
                             .accessibilityIdentifier("roll.detail.photoOnly")
+                    }
+                    }
+                    .task(id: key) {
+                        guard !live.isVideo, !TimeCapsule.sealed(live) else { return }
+                        let url = roll.url(live)
+                        let px = Int(max(g.size.width, g.size.height) * UIScreen.main.scale)
+                        let img = await PrintImages.load(url, maxPixel: px, bare: bareCut)
+                        photo = img
+                        photoKey = key
                     }
                 }
             }
