@@ -58,6 +58,7 @@ jobs:
           S=$(( ( (S - 1 + STEP - 1) / STEP ) * STEP + 1 ))
           echo "chunk $K frames $S-$E step $STEP"; echo "$S $E" > range.txt
           mkdir -p out
+          if [ $S -gt $E ]; then echo "empty chunk"; touch out/empty; exit 0; fi
           W=${{ inputs.res }}; H=${W#*x}; W=${W%x*}
           ./blender-4.2.5-linux-x64/blender -b --python-exit-code 1 -P tools/intro4k.py -- ${{ inputs.variant }} $PWD/out $W $H ${{ inputs.samples }} $S $E $STEP 2>&1 \
             | grep -E "^(RENDER|FRAME)|Error|error|Traceback|File \"|line [0-9]" | tail -400
@@ -66,6 +67,7 @@ jobs:
         run: |
           set -e
           read S E < range.txt
+          [ -f out/empty ] && { echo "empty chunk, nothing to encode"; exit 0; }
           K=$(printf "%02d" ${{ matrix.chunk }})
           mkdir -p art
           cp out/timing.txt art/timing_$K.txt; cp out/events.json art/events.json
@@ -83,7 +85,7 @@ jobs:
           path: art
           retention-days: 2
   assemble:
-    if: inputs.step == '1'
+    if: always() && inputs.step == '1'
     needs: render
     runs-on: ubuntu-latest
     steps:
