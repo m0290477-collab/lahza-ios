@@ -407,6 +407,9 @@ struct InkEditor: View {
     @State private var pick = 0
     @State private var nib = 1
     @State private var loaded = false
+    /// Health audit: the print's picture, decoded once off the main thread at screen size (it was a full-size
+    /// decode on the main thread on every redraw, i.e. every finger-move sample while writing).
+    @State private var picture: UIImage?
     /// The last custom colour ("r,g,b"), kept as the custom swatch for next time.
     @AppStorage("ink.custom") private var customStore = ""
 
@@ -449,7 +452,11 @@ struct InkEditor: View {
                     .padding(.horizontal, 16)
                     Spacer(minLength: 0)
                     ZStack(alignment: .topLeading) {
-                        RollPrint(item: item, image: roll.image(item), width: w, showInk: false)
+                        RollPrint(item: item, image: picture ?? roll.thumbnail(item), width: w, showInk: false)
+                            .task(id: item.file) {
+                                let px = Int(max(g.size.width, g.size.height) * UIScreen.main.scale)
+                                picture = await PrintImages.load(roll.url(item), maxPixel: px, bare: false)
+                            }
                         // the writable band, shown until the first stroke
                         if strokes.isEmpty && current == nil {
                             let band = CGRect(x: w * 0.04, y: w * InkArt.top, width: w * 0.92, height: w * (InkArt.bottom - InkArt.top))

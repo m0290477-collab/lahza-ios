@@ -123,11 +123,13 @@ extension CameraEngine {
     func startReadoutTimer() {
         readoutTimer?.invalidate()
         // 4 Hz: each change re-renders every view that watches the engine
-        readoutTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        // build 55 (idle power): 4 Hz while the PRO drawer shows the readouts, 1 Hz otherwise
+        let iv: TimeInterval = readoutFast ? 0.25 : 1.0
+        readoutTimer = Timer.scheduledTimer(withTimeInterval: iv, repeats: true) { [weak self] _ in
             self?.pollReadout()
         }
         // let iOS batch this wake-up with others (fewer CPU wake-ups, less heat)
-        readoutTimer?.tolerance = 0.06
+        readoutTimer?.tolerance = iv * 0.25
     }
 
     /// Reads the live device values on the session queue (where the device is swapped on lens changes),

@@ -31,7 +31,7 @@ enum BoardArt {
             c.setBlendMode(.normal); c.setFillColor(UIColor(red: 0.06, green: 0.06, blue: 0.065, alpha: 0.22).cgColor); c.fill(r)
             c.restoreGState()
         }
-        if cache.count > 8 { cache.removeAll() }
+        if cache.count > 3 { cache.removeAll() } // health audit: each board is ~5 MB decoded (was up to 9 kept)
         cache[key] = img
         return img
     }

@@ -52,6 +52,20 @@ final class CameraEngine: NSObject, ObservableObject {
     @Published var micDenied = false
     /// The phone is hot (thermal state serious or critical): preview at 24 fps, no zebra / peaking, no glass sheen.
     @Published var hot = false
+    /// Build 55 (idle power): the session is stopped after a while with nothing touched; any touch wakes it.
+    @Published private(set) var asleep = false
+    /// Main: the PRO drawer is open (exposure readouts poll faster).
+    var readoutFast = false { didSet { if readoutFast != oldValue, readoutTimer != nil { startReadoutTimer() } } }
+    /// Build 55: the live picture is AVCaptureVideoPreviewLayer (device). The demo (simulator) source draws its raw
+    /// frames the same way, so both show the look as the light overlay.
+    let nativePreview: Bool = !LaunchArgs.demo && !LaunchArgs.has("--ci-preview")
+    /// Main mirror of the pro aids: with zebra or peaking on, the full Core Image preview is drawn instead.
+    @Published private(set) var aidsPreview = false
+    /// Main: idle (no touch for a while) drops the preview to 24 fps.
+    private(set) var idleFps = false
+    private var powerObserver: NSObjectProtocol?
+    private var nativeViews: [WeakNative] = []
+    private struct WeakNative { weak var v: NativePreviewUIView? }
     /// A lens / camera switch (or a restart) is under way: the viewfinder shows the last good frame, blurred.
     @Published var switching = false
     /// The switch goes between the back and the front camera: the viewfinder flips over.
@@ -121,6 +135,30 @@ final class CameraEngine: NSObject, ObservableObject {
     private var switchToken = 0
     private var frameCount = 0
 
+    // MARK: health state (owner 2026-12-11: photo -> video froze the viewfinder and the sounds went)
+    /// Data queue: when the last frame reached the viewfinder.
+    private var lastFrameAt: CFTimeInterval = 0
+    /// Data queue: frames shown on the viewfinder.
+    private var shownCount = 0
+    /// Data queue: zebra or peaking on.
+    private var aidsOn = false
+    /// Main: when the session was last started / reconfigured / recovered (the stall clock starts here).
+    private var lastKick: CFTimeInterval = 0
+    private var watchdog: Timer?
+    private var recoveries: [CFTimeInterval] = []
+    /// Main, UI tests: how many times the watchdog had to restart the session.
+    private(set) var recoveryCount = 0
+    /// Session queue: the session should be running (started and not stopped).
+    private var wantRunning = false
+    /// Session queue: the system interrupted the session (call, another app, Split View); it resumes by itself.
+    private var interrupted = false
+    /// Session queue: the mic broke the session once; video records without sound until the next launch so the
+    /// viewfinder stays live.
+    private var micBlocked = false
+    /// Session queue: the audio session is in its recording setup.
+    private var recordingAudioOn = false
+    private var sessionObservers: [NSObjectProtocol] = []
+
     override init() {
         isDemo = LaunchArgs.demo
         super.init()
@@ -141,25 +179,81 @@ final class CameraEngine: NSObject, ObservableObject {
             self?.thermalChanged()
         }
         thermalChanged()
+        powerObserver = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.thermalChanged()
+        }
+        if !isDemo {
+            // Lahza owns the app's audio session (Feedback.setRecordingAudio). Left to itself the capture session
+            // switches it to an earpiece-routed, non-mixable .playAndRecord when the mic is added for video and
+            // never switches it back: the UI sounds went quiet and the session could be interrupted.
+            session.automaticallyConfiguresApplicationAudioSession = false
+            observeSession()
+        }
     }
 
-    deinit { if let o = thermalObserver { NotificationCenter.default.removeObserver(o) } }
+    deinit {
+        if let o = thermalObserver { NotificationCenter.default.removeObserver(o) }
+        if let o = powerObserver { NotificationCenter.default.removeObserver(o) }
+        sessionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
 
     /// Thermal state: at .serious or worse drop to 24 fps and switch the live extras off until it cools.
     func thermalChanged() {
         let s: ProcessInfo.ThermalState = LaunchArgs.has("--force-hot") ? .serious : ProcessInfo.processInfo.thermalState
         let isHot = s == .serious || s == .critical
         if hot != isHot { hot = isHot }
-        dataQueue.async { self.processor.lowPower = isHot }
+        let lpm = ProcessInfo.processInfo.isLowPowerModeEnabled
+        dataQueue.async { self.processor.lowPower = isHot || lpm }
+        applyFrameRate()
+    }
+
+    /// Preview / capture frame rate: 30, 24 when idle, in Low Power Mode or when hot, 15 when critical.
+    func applyFrameRate() {
+        let s: ProcessInfo.ThermalState = LaunchArgs.has("--force-hot") ? .serious : ProcessInfo.processInfo.thermalState
+        let lpm = ProcessInfo.processInfo.isLowPowerModeEnabled
+        var fps: Int32 = 30
+        if s == .serious || lpm || (idleFps && !isRecording) { fps = 24 }
+        if s == .critical { fps = 15 }
         guard !isDemo else { return }
         sessionQueue.async {
-            self.fpsCap = isHot ? 24 : 30
+            guard self.fpsCap != fps else { return }
+            self.fpsCap = fps
             if let d = self.device, (try? d.lockForConfiguration()) != nil {
                 Self.capFrameRate(d, fps: self.fpsCap)
                 d.unlockForConfiguration()
             }
         }
     }
+
+    func setIdleFps(_ on: Bool) {
+        guard on != idleFps else { return }
+        idleFps = on
+        applyFrameRate()
+    }
+
+    /// Idle sleep: stop the session (the last picture stays under a "Tap to wake" cover).
+    func sleepNow() {
+        guard !asleep, running || isDemo, !isRecording, !pausedForCover else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { asleep = true }
+        stop()
+    }
+
+    func wakeUp() {
+        guard asleep else { return }
+        start()
+    }
+
+    /// Main: a native preview view was made, moved or removed (the probe checks one is on screen).
+    func nativeLayerMoved(_ v: NativePreviewUIView) {
+        nativeViews.removeAll { $0.v == nil || $0.v === v }
+        if v.window != nil, v.previewLayer.session != nil { nativeViews.append(WeakNative(v: v)) }
+        v.applyRotation()
+    }
+
+    var nativeOnScreen: Bool { nativeViews.contains { $0.v?.window != nil } }
+
+    /// Main: the session changed cameras or rotation: turn the native preview to match.
+    func refreshNativeRotation() { nativeViews.forEach { $0.v?.applyRotation() } }
 
     /// Caps the frame rate (min frame duration) to `fps` when the active format allows it. Longer frames for
     /// low light stay possible (the max duration is left alone). Call with the device locked.
@@ -217,6 +311,7 @@ final class CameraEngine: NSObject, ObservableObject {
     // MARK: start / stop
 
     func start() {
+        if asleep { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { withAnimation(.easeInOut(duration: 0.3)) { self.asleep = false } } }
         if isDemo { startDemo(); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
@@ -235,11 +330,13 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     func stop() {
+        stopWatchdog()
         if isDemo { demo?.stop(); demo = nil; return }
         renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
         dataQueue.async { self.frameFlowing = false }
         hasFrame = false
         sessionQueue.async {
+            self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.running = false }
         }
@@ -259,13 +356,16 @@ final class CameraEngine: NSObject, ObservableObject {
         let lens = currentLens
         let opts = configOptions()
         beginSwitch(flip: false)
+        lastKick = CACurrentMediaTime()
         sessionQueue.async {
+            self.wantRunning = true
             if let l = lens { self.configure(lens: l, opts: opts) }
             self.configured = true
             if !self.session.isRunning { self.session.startRunning() }
             DispatchQueue.main.async { self.running = self.session.isRunning }
         }
         startReadoutTimer()
+        startWatchdog()
     }
 
     private func startDemo() {
@@ -288,6 +388,7 @@ final class CameraEngine: NSObject, ObservableObject {
             self?.handleFrame(img, time: time)
         }
         running = true
+        startWatchdog()
     }
 
     // MARK: lenses
@@ -350,14 +451,24 @@ final class CameraEngine: NSObject, ObservableObject {
         reconfigure()
     }
 
+    /// Main, never blocks: the switch is covered (blurred last frame) while the session reconfigures on its own
+    /// queue; the first upright frame of the new mode uncovers it (1.6 s at most, then the watchdog takes over).
     func setMode(_ m: CaptureMode) {
         guard m != mode, !isRecording else { return }
         mode = m
+        beginSwitch(flip: false)
         if isDemo {
             demo?.portraitVideo = (m == .video)
+            let tok = switchToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, self.switchToken == tok else { return }
+                self.renderer.setFrozen(false)
+                self.endSwitch()
+            }
             return
         }
         if m == .video { requestMicIfNeeded() }
+        lastKick = CACurrentMediaTime()
         reconfigure()
     }
 
@@ -436,8 +547,15 @@ final class CameraEngine: NSObject, ObservableObject {
         dataQueue.sync { self.gateFrames = true }
         renderer.setFrozen(true)
 
+        // the audio session is set up for the mic before the mic joins the capture session (and back after)
+        let wantMic = video && !micBlocked && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        if wantMic != recordingAudioOn {
+            recordingAudioOn = wantMic
+            Feedback.setRecordingAudio(wantMic)
+        }
+
         session.beginConfiguration()
-        let preset: AVCaptureSession.Preset = video ? .hd1920x1080 : .photo
+        let preset: AVCaptureSession.Preset = video ? Self.videoPreset(for: dev) : .photo
         let old = videoInput
         if let old { session.removeInput(old); videoInput = nil }
         if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
@@ -461,7 +579,7 @@ final class CameraEngine: NSObject, ObservableObject {
             videoOutput.setSampleBufferDelegate(self, queue: dataQueue)
             session.addOutput(videoOutput)
         }
-        configureAudio(video: video)
+        configureAudio(video: wantMic)
         if device === dev { configureControls(device: dev) }
 
         // rotation + mirroring for the new camera, inside the same configuration, before frames flow
@@ -474,7 +592,7 @@ final class CameraEngine: NSObject, ObservableObject {
                 mirrored = c.isVideoMirrored
             }
             if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
-            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
+            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = Self.stabilization(for: dev) }
             let front = pos == .front
             // whatever rotation the connection did not take is done in software
             let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
@@ -516,6 +634,7 @@ final class CameraEngine: NSObject, ObservableObject {
         }
         let flashOK = video ? dev.hasTorch : !photoOutput.supportedFlashModes.filter { $0 != .off }.isEmpty
         DispatchQueue.main.async {
+            self.refreshNativeRotation()
             self.rawSupported = rawOK
             if !rawOK { self.rawEnabled = false }
             self.flashAvailable = flashOK
@@ -525,7 +644,7 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     private func configureAudio(video: Bool) {
-        if video, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized {
+        if video {
             if audioInput == nil, let mic = AVCaptureDevice.default(for: .audio),
                let ain = try? AVCaptureDeviceInput(device: mic), session.canAddInput(ain) {
                 session.addInput(ain)
@@ -541,6 +660,26 @@ final class CameraEngine: NSObject, ObservableObject {
         }
     }
 
+    /// Build 55 (owner: quality like Apple's Camera): video records at 4K (3840x2160) on phones with the headroom
+    /// for it (6 GB memory or more: iPhone 13 Pro and later), the camera supports it, Low Power Mode is off and the
+    /// phone is not hot; otherwise 1080p as before. Checked each time the session is configured (mode, lens).
+    static func videoPreset(for dev: AVCaptureDevice) -> AVCaptureSession.Preset {
+        let fourK = AVCaptureSession.Preset.hd4K3840x2160
+        let info = ProcessInfo.processInfo
+        let roomy = info.physicalMemory >= 5_500 * 1_048_576
+        let calm = !info.isLowPowerModeEnabled && info.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+        if roomy, calm, dev.supportsSessionPreset(fourK) { return fourK }
+        return .hd1920x1080
+    }
+
+    /// Build 55: the steadiest stabilization the format offers (cinematic extended, as Apple's Camera), else auto.
+    static func stabilization(for dev: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
+        let f = dev.activeFormat
+        if f.isVideoStabilizationModeSupported(.cinematicExtended) { return .cinematicExtended }
+        if f.isVideoStabilizationModeSupported(.cinematic) { return .cinematic }
+        return .auto
+    }
+
     /// Largest supported size, or the one closest to 12 MP.
     static func photoDimensions(_ dev: AVCaptureDevice, max full: Bool) -> CMVideoDimensions? {
         let all = dev.activeFormat.supportedMaxPhotoDimensions
@@ -552,6 +691,7 @@ final class CameraEngine: NSObject, ObservableObject {
     func setPreviewAngle(_ a: CGFloat) {
         guard a != previewAngle else { return }
         previewAngle = a
+        refreshNativeRotation()
         guard !isDemo else { return }
         sessionQueue.async {
             if let c = self.videoOutput.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
@@ -576,6 +716,22 @@ final class CameraEngine: NSObject, ObservableObject {
     func handleFrame(_ image: CIImage, time: CMTime) {
         frameCount &+= 1
         if let r = recorder { r.appendVideo(processor.applyLook(image), time: time) } // full size for the file
+        let aids = processor.zebra || processor.peaking
+        if aids != aidsOn {
+            aidsOn = aids
+            DispatchQueue.main.async { self.aidsPreview = aids }
+        }
+        if nativePreview && !aids {
+            // the picture is on AVCaptureVideoPreviewLayer: no per-frame rendering here; the histogram / meter
+            // read a small copy a few times a second
+            shownCount &+= 1
+            lastFrameAt = CACurrentMediaTime()
+            if processor.histogramOn, frameCount % 6 == 0 {
+                let k = 256 / max(image.extent.width, image.extent.height, 1)
+                _ = processor.preview(from: image.transformed(by: CGAffineTransform(scaleX: k, y: k)))
+            }
+            return
+        }
         // the preview: scale down to the viewfinder's pixels first, then the look runs on far fewer pixels
         let long = max(image.extent.width, image.extent.height)
         let target = renderer.targetLongSide
@@ -585,7 +741,15 @@ final class CameraEngine: NSObject, ObservableObject {
             src = image.transformed(by: CGAffineTransform(scaleX: k, y: k))
             src = src.transformed(by: CGAffineTransform(translationX: -src.extent.minX, y: -src.extent.minY))
         }
-        renderer.push(processor.preview(from: processor.applyLook(src)))
+        // the watchdog counts frames that reached the glass: a frozen viewfinder with frames still coming in
+        // is a stall too
+        // the demo (simulator) source shows raw frames like the native preview (the look is the light overlay),
+        // unless the pro aids need the full Core Image picture
+        let shown = (isDemo && !aids) ? src : processor.applyLook(src)
+        if renderer.push(processor.preview(from: shown)) {
+            shownCount &+= 1
+            lastFrameAt = CACurrentMediaTime()
+        }
     }
 }
 
@@ -632,5 +796,155 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             frameFlowing = true
             DispatchQueue.main.async { [weak self] in self?.hasFrame = true }
         }
+    }
+}
+
+// MARK: - health: interruptions, runtime errors and a frame watchdog
+// Owner (2026-12-11, build 52/53): "when I switched from photo to video the app froze, the picture stopped and
+// the sound went". Nothing restarted the session after a runtime error or an interruption, and a mode switch
+// froze the viewfinder until a new frame arrived, so a session that stopped during the switch left the picture
+// frozen for good. Now the session is restarted, the mic is dropped if it is what breaks the session, and the
+// viewfinder is never left frozen while the camera should be live.
+extension CameraEngine {
+    func observeSession() {
+        let nc = NotificationCenter.default
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
+            let err = n.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            self?.sessionQueue.async { self?.sessionFailed(err) }
+        })
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] n in
+            let raw = (n.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue
+            let reason = raw.flatMap { AVCaptureSession.InterruptionReason(rawValue: $0) }
+            self?.sessionQueue.async { self?.sessionInterrupted(reason) }
+        })
+        sessionObservers.append(nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.sessionQueue.async { self?.sessionResumed() }
+        })
+    }
+
+    /// Session queue.
+    private func sessionFailed(_ err: AVError?) {
+        guard wantRunning else { return }
+        // the mic is the usual culprit when a video session dies: keep the picture, record without sound
+        if audioInput != nil, err?.code != .mediaServicesWereReset { micBlocked = true }
+        rebuildSession()
+    }
+
+    /// Session queue.
+    private func sessionInterrupted(_ reason: AVCaptureSession.InterruptionReason?) {
+        interrupted = true
+        if reason == .audioDeviceInUseByAnotherClient, audioInput != nil {
+            // another app (or a call) holds the mic: drop it so the viewfinder keeps running
+            micBlocked = true
+            interrupted = false
+            rebuildSession()
+        }
+    }
+
+    /// Session queue.
+    private func sessionResumed() {
+        interrupted = false
+        dataQueue.sync { self.awaitingFirstFrame = true }
+        if wantRunning, !session.isRunning { session.startRunning() }
+        let r = session.isRunning
+        DispatchQueue.main.async { self.running = r; self.lastKick = CACurrentMediaTime() }
+    }
+
+    /// Session queue: configure again for the current lens and mode, and run.
+    private func rebuildSession() {
+        guard wantRunning else { return }
+        DispatchQueue.main.async {
+            guard let lens = self.currentLens else { return }
+            let opts = self.configOptions()
+            let recording = self.isRecording
+            self.lastKick = CACurrentMediaTime()
+            self.sessionQueue.async {
+                guard self.wantRunning else { return }
+                if !recording { self.configure(lens: lens, opts: opts) }
+                if !self.session.isRunning { self.session.startRunning() }
+                let r = self.session.isRunning
+                DispatchQueue.main.async { self.running = r }
+            }
+        }
+    }
+
+    // MARK: watchdog (main)
+
+    func startWatchdog() {
+        guard watchdog == nil else { return }
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.watchdogTick() }
+        RunLoop.main.add(t, forMode: .common)
+        watchdog = t
+    }
+
+    func stopWatchdog() {
+        watchdog?.invalidate()
+        watchdog = nil
+    }
+
+    private func watchdogTick() {
+        dataQueue.async {
+            let last = self.lastFrameAt, frames = self.shownCount
+            DispatchQueue.main.async { self.checkHealth(lastFrame: last, frames: frames) }
+        }
+    }
+
+    private func checkHealth(lastFrame: CFTimeInterval, frames: Int) {
+        if LaunchArgs.uiTesting {
+            EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
+                                      recoveries: recoveryCount, mic: Feedback.recordingAudio, asleep: asleep, fps: Int(idleFps ? 24 : 30),
+                                      surfaces: renderer.surfaceCount,
+                                      onScreen: nativePreview && !aidsPreview ? nativeOnScreen : renderer.target()?.window != nil)
+        }
+        guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
+        let now = CACurrentMediaTime()
+        // a stall: no frame for 2.5 s since the last frame or the last (re)start
+        guard now - max(lastFrame, lastKick) > 2.5 else { return }
+        // never leave the picture frozen or covered while the camera should be live
+        renderer.setFrozen(false)
+        if switching { endSwitch() }
+        recoveries = recoveries.filter { now - $0 < 30 }
+        guard recoveries.count < 3 else { return } // the session keeps failing: stop retrying (no loop)
+        recoveries.append(now)
+        recoveryCount += 1
+        lastKick = now
+        let second = recoveries.count >= 2
+        sessionQueue.async {
+            guard self.wantRunning, !self.interrupted else { return }
+            if second, self.audioInput != nil { self.micBlocked = true } // still stuck with the mic: drop it
+            self.dataQueue.sync { self.awaitingFirstFrame = true }
+            self.rebuildSession()
+        }
+    }
+}
+
+/// UI tests only: live frame count and switch state of the viewfinder, read by the qa.engine probe.
+final class EngineProbe: ObservableObject {
+    static let shared = EngineProbe()
+    @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0 surfaces=0 onscreen=0 mem=0 cpu=0"
+    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool, asleep: Bool, fps: Int, surfaces: Int, onScreen: Bool) {
+        MainLag.shared.start()
+        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) asleep=\(asleep ? 1 : 0) idlefps=\(fps) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs()) \(MainLag.shared.summary())"
+        if t != text { text = t }
+    }
+}
+
+extension EngineProbe {
+    /// Physical footprint in MB (what Xcode's memory gauge shows).
+    static func footprintMB() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return kr == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+    }
+
+    /// CPU time used by the process so far (user + system), ms.
+    static func cpuMs() -> Int {
+        var u = rusage()
+        getrusage(RUSAGE_SELF, &u)
+        let us = Int(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1_000_000 + Int(u.ru_utime.tv_usec + u.ru_stime.tv_usec)
+        return us / 1000
     }
 }

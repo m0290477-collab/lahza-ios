@@ -154,11 +154,41 @@ final class Feedback {
     /// Back in the foreground (or after an interruption): reactivate the audio session and restart both engines.
     func wake() {
         try? AVAudioSession.sharedInstance().setActive(true)
-        if !audio.isRunning, !nodes.isEmpty { try? audio.start() }
+        if !audio.isRunning, !nodes.isEmpty { try? audio.start(); scheduleIdlePause() }
         if let e = engine, hapticsStopped {
             if (try? e.start()) != nil { hapticsStopped = false }
         }
     }
+
+    /// Background (audit M1, battery): stop the sound engine and the haptic engine; wake() / the next play restarts them.
+    func sleep() {
+        idleWork?.cancel(); idleWork = nil
+        if audio.isRunning { audio.pause() }
+        if let e = engine, !hapticsStopped { e.stop(completionHandler: nil); hapticsStopped = true }
+    }
+
+    /// Audit M1: the AVAudioEngine used to run the whole time the app was open (a live IO cycle on the audio
+    /// thread even in silence). It now pauses ~2.5 s after the last UI sound and restarts on the next one
+    /// (start() from paused is a few ms; the session stays active so the route is kept).
+    private var idleWork: DispatchWorkItem?
+    private func scheduleIdlePause() {
+        idleWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.audio.isRunning else { return }
+            if self.nodes.contains(where: { $0.isPlaying && $0.engine != nil && self.isBusy($0) }) {
+                self.scheduleIdlePause(); return
+            }
+            self.audio.pause()
+        }
+        idleWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
+    }
+    /// A node still has queued audio (long sounds such as the projector loop).
+    private func isBusy(_ n: AVAudioPlayerNode) -> Bool {
+        guard let rt = n.lastRenderTime, let pt = n.playerTime(forNodeTime: rt) else { return false }
+        return busyUntil[ObjectIdentifier(n)].map { Double(pt.sampleTime) / pt.sampleRate < $0 } ?? false
+    }
+    private var busyUntil: [ObjectIdentifier: Double] = [:]
 
     /// For the intro log and Settings → Controls → Test: what is actually working on this device.
     var status: [String: Any] {
@@ -190,7 +220,9 @@ final class Feedback {
         do {
             let e = try CHHapticEngine()
             e.playsHapticsOnly = true
-            e.isAutoShutdownEnabled = false
+            // battery (audit M1): let the system power the Taptic engine down when idle; haptic() restarts it on the
+            // next play (stoppedHandler marks it stopped)
+            e.isAutoShutdownEnabled = true
             e.resetHandler = { [weak self] in
                 guard let self else { return }
                 self.hapticsStopped = (try? self.engine?.start()) == nil
@@ -261,12 +293,58 @@ final class Feedback {
     // MARK: sounds
 
     private static func configureSession() {
+        sessionLock.lock(); defer { sessionLock.unlock() }
         let s = AVAudioSession.sharedInstance()
-        // Build 15 (owner): UI sounds follow the silent switch. .ambient is muted by the switch and mixes with
-        // other audio; haptics still play. Haptics and system sounds stay allowed while recording.
-        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? s.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? s.setPreferredIOBufferDuration(0.005)
+        applyCategory()
+    }
+
+    // MARK: audio session (one owner)
+
+    // Owner (2026-12-11): "switched from photo to video, the app froze, the picture stopped and the sound went".
+    // The capture session used to rewrite the app's audio session by itself when the mic was added for video
+    // (.playAndRecord, earpiece route, not mixable) and never put it back, while the launch path set .ambient on a
+    // background thread at the same time. Now the capture session never touches it
+    // (automaticallyConfiguresApplicationAudioSession = false) and every change goes through here, serialised.
+    private static let sessionLock = NSLock()
+    private static var wantRecording = false
+
+    /// Video with the mic: .playAndRecord (videoRecording mode) on the loudspeaker, mixable, so the clip gets
+    /// sound and the UI sounds keep playing out loud. Otherwise .ambient: UI sounds follow the silent switch
+    /// (build 15, owner). Safe from any thread.
+    static func setRecordingAudio(_ on: Bool) {
+        sessionLock.lock()
+        wantRecording = on
+        applyCategory()
+        sessionLock.unlock()
+        DispatchQueue.main.async { Feedback.shared.wake() }
+    }
+
+    /// Back to the category the camera needs right now (after a sound print recorded or played).
+    static func restoreAudioSession() {
+        sessionLock.lock()
+        applyCategory()
+        sessionLock.unlock()
+        if Thread.isMainThread { Feedback.shared.wake() } else { DispatchQueue.main.async { Feedback.shared.wake() } }
+    }
+
+    static var recordingAudio: Bool {
+        sessionLock.lock(); defer { sessionLock.unlock() }
+        return wantRecording
+    }
+
+    /// Caller holds sessionLock.
+    private static func applyCategory() {
+        let s = AVAudioSession.sharedInstance()
+        if wantRecording {
+            try? s.setCategory(.playAndRecord, mode: .videoRecording,
+                               options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            // clip sound at 48 kHz, as Apple's Camera (a preference: the route decides; free when it already is)
+            try? s.setPreferredSampleRate(48_000)
+        } else {
+            try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        }
         try? s.setActive(true)
     }
 
@@ -299,8 +377,11 @@ final class Feedback {
             nodes.append(n)
         }
         try? audio.start()
+        scheduleIdlePause()
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
-            try? self?.audio.start()
+            guard let self else { return }
+            try? self.audio.start()
+            self.scheduleIdlePause()
         }
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
             self?.wake()
@@ -322,14 +403,23 @@ final class Feedback {
         guard p != pack else { return }
         pack = p
         guard prepared, let fmt = nodes.first?.outputFormat(forBus: 0) else { return }
-        var out: [Feel: AVAudioPCMBuffer] = [:]
-        for f in Feel.allCases {
-            guard let url = soundURL(f), let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
-                  let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-                  (try? file.read(into: buf)) != nil else { if let old = buffers[f] { out[f] = old }; continue }
-            out[f] = buf
+        // heat (owner 2026-12-11): ~40 sound files were read on the main thread on every camera change; now
+        // they load in the background and swap in when ready (the newest pick wins)
+        let urls = Dictionary(uniqueKeysWithValues: Feel.allCases.map { ($0, soundURL($0)) })
+        let old = buffers
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var out: [Feel: AVAudioPCMBuffer] = [:]
+            for f in Feel.allCases {
+                guard let url = urls[f] ?? nil, let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
+                      let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                      (try? file.read(into: buf)) != nil else { if let o = old[f] { out[f] = o }; continue }
+                out[f] = buf
+            }
+            DispatchQueue.main.async {
+                guard let self, self.pack == p else { return }
+                self.buffers = out
+            }
         }
-        buffers = out
     }
 
     private func sound(_ f: Feel, volume: Float) {
@@ -347,6 +437,9 @@ final class Feedback {
         n.volume = volume
         n.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
         n.play()
+        // player time restarts at 0 on play(): the node is busy until it has rendered the whole buffer
+        busyUntil[ObjectIdentifier(n)] = Double(buf.frameLength) / buf.format.sampleRate
+        scheduleIdlePause()
     }
 }
 

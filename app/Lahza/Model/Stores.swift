@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -149,7 +150,15 @@ final class RollStore: ObservableObject {
     @Published private(set) var items: [RollItem] = []
     let dir: URL
     private let indexURL: URL
-    private var thumbs: [UUID: UIImage] = [:]
+    /// Health audit: was an unbounded dictionary (300 prints x ~0.5 MB stayed in memory for good).
+    private let thumbs: NSCache<NSUUID, UIImage> = {
+        let c = NSCache<NSUUID, UIImage>()
+        c.totalCostLimit = 40 * 1_048_576
+        return c
+    }()
+    /// Health audit: the index is written on a background queue, newest copy wins (was a JSON encode + atomic
+    /// write on the main thread for every favourite, ink stroke save, decorate and shot).
+    private let saveQueue = DispatchQueue(label: "lahza.roll.save", qos: .utility)
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -165,6 +174,28 @@ final class RollStore: ObservableObject {
         capsuleSub = CapsuleClock.shared.$tick.dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
         watchCapsules()
+        Self.sweepTemporary()
+    }
+
+    /// Health audit: leftovers of interrupted recordings, exports, sound prints and shares in the temporary folder
+    /// (a clip whose Photos save never called back stayed there for good). Only Lahza's own files older than a day.
+    static func sweepTemporary() {
+        DispatchQueue.global(qos: .background).async {
+            let fm = FileManager.default
+            let tmp = fm.temporaryDirectory
+            guard let list = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+            let cutoff = Date().addingTimeInterval(-24 * 3600)
+            for u in list where u.lastPathComponent.hasPrefix("lahza-") || u.lastPathComponent == "LahzaExport" {
+                let d = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                if d < cutoff { try? fm.removeItem(at: u) }
+            }
+        }
+    }
+
+    private func cacheThumb(_ img: UIImage?, _ id: UUID) {
+        guard let img else { thumbs.removeObject(forKey: id as NSUUID); return }
+        let cost = img.cgImage.map { $0.bytesPerRow * $0.height } ?? 1
+        thumbs.setObject(img, forKey: id as NSUUID, cost: cost)
     }
 
     private var capsuleSub: AnyCancellable?
@@ -177,9 +208,9 @@ final class RollStore: ObservableObject {
     func url(_ item: RollItem) -> URL { dir.appendingPathComponent(item.file) }
 
     func thumbnail(_ item: RollItem) -> UIImage? {
-        if let t = thumbs[item.id] { return t }
+        if let t = thumbs.object(forKey: item.id as NSUUID) { return t }
         let img = UIImage(contentsOfFile: dir.appendingPathComponent(item.thumb).path)
-        thumbs[item.id] = img
+        cacheThumb(img, item.id)
         return img
     }
 
@@ -203,7 +234,7 @@ final class RollStore: ObservableObject {
         let thumbName = "\(id.uuidString)_t.jpg"
         if let t = media.thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
             try? jpg.write(to: dir.appendingPathComponent(thumbName))
-            thumbs[id] = t
+            cacheThumb(t, id)
         }
         let item = RollItem(id: id, isVideo: media.kind == .video, file: file, thumb: thumbName, date: Date(),
                             lookID: media.lookID, favorite: false, assetID: nil, framed: framed ? true : nil,
@@ -226,10 +257,10 @@ final class RollStore: ObservableObject {
         let file = "\(nid.uuidString)-\(tag).\(media.fileExtension)"
         do { try d.write(to: dir.appendingPathComponent(file)) } catch { return nil }
         let thumbName = "\(nid.uuidString)-\(tag)_t.jpg"
-        thumbs[old.id] = nil
+        cacheThumb(nil, old.id)
         if let t = media.thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
             try? jpg.write(to: dir.appendingPathComponent(thumbName))
-            thumbs[nid] = t
+            cacheThumb(t, nid)
         }
         if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
         if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
@@ -292,10 +323,10 @@ final class RollStore: ObservableObject {
         let file = "\(id.uuidString)-\(tag).\(ext)"
         do { try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(file)) } catch { return nil }
         let thumbName = "\(id.uuidString)-\(tag)_t.jpg"
-        thumbs[id] = nil
+        cacheThumb(nil, id)
         if let t = thumbnail, let jpg = t.jpegData(compressionQuality: 0.8) {
             try? jpg.write(to: dir.appendingPathComponent(thumbName))
-            thumbs[id] = t
+            cacheThumb(t, id)
         }
         if old.file != file { try? FileManager.default.removeItem(at: url(old)) }
         if old.thumb != thumbName { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old.thumb)) }
@@ -327,12 +358,17 @@ final class RollStore: ObservableObject {
         if it.unlockAt != nil { TimeCapsule.cancel(it.id) }
         try? FileManager.default.removeItem(at: url(it))
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(it.thumb))
-        thumbs[id] = nil
+        cacheThumb(nil, id)
         save()
     }
 
+    /// Keeps the in-app roll at 300 prints. Health audit: favourites, sealed time capsules and prints with a sound
+    /// are never the ones dropped (the oldest plain print goes; it was simply the last one, favourite or not).
     private func trim() {
-        while items.count > 300, let last = items.last { delete(last.id) }
+        while items.count > 300 {
+            guard let victim = items.last(where: { !$0.favorite && $0.unlockAt == nil && $0.sound == nil }) ?? items.last else { break }
+            delete(victim.id)
+        }
     }
 
     private func clearAll() {
@@ -342,6 +378,49 @@ final class RollStore: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(items) { try? data.write(to: indexURL, options: .atomic) }
+        let snapshot = items
+        let url = indexURL
+        saveQueue.async {
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: url, options: .atomic) }
+        }
+    }
+}
+
+/// Health audit: a print's picture for the viewer, decoded off the main thread with ImageIO at the size the
+/// screen needs (a 48 MP photo was decoded whole on the main thread, ~190 MB, on every re-draw), kept in a small
+/// cache that empties itself under memory pressure.
+enum PrintImages {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.totalCostLimit = 48 * 1_048_576
+        c.countLimit = 12
+        return c
+    }()
+
+    static func cached(_ key: String) -> UIImage? { cache.object(forKey: key as NSString) }
+
+    /// Decodes `url` to at most `maxPixel` on its long side; `bare` cuts the picture window out of a whole-print file.
+    static func load(_ url: URL, maxPixel: Int, bare: Bool) async -> UIImage? {
+        let key = "\(url.lastPathComponent)|\(maxPixel)|\(bare)" as NSString
+        if let c = cache.object(forKey: key) { return c }
+        let img: UIImage? = await Task.detached(priority: .userInitiated) {
+            guard let img = decode(url, maxPixel: maxPixel) else { return nil }
+            return bare ? PrintExport.photoOnly(fromFramed: img) : img
+        }.value
+        if let img, let cg = img.cgImage { cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height) }
+        return img
+    }
+
+    /// ImageIO thumbnail of the file (any thread), decoded now, upright.
+    static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(64, maxPixel),
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 }

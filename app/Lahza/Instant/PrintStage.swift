@@ -115,6 +115,9 @@ struct PrintFlight: View {
             .frame(width: w, height: h)
             .position(center)
             .onAppear { start() }
+            // health audit: a print that leaves the screen early (album opened, new shot) stops its develop
+            // timer and the shake motion updates at once instead of at deinit
+            .onDisappear { dev.stop() }
             .onChange(of: print.image != nil) { _, has in if has && phase == .presented { startDevelop() } }
     }
 

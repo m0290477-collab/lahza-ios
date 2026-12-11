@@ -13,11 +13,16 @@ enum DateStamp {
         ("Long  DEC 11 2026", "MMM dd yyyy"),
     ]
 
-    static func text(_ d: Date, style: Int = DateStamp.style) -> String {
+    /// Health audit: one formatter per style (a new DateFormatter was made for every print on every album redraw).
+    private static let formatters: [DateFormatter] = styles.map { st in
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = styles[max(0, min(styles.count - 1, style))].format
-        return f.string(from: d).uppercased()
+        f.dateFormat = st.format
+        return f
+    }
+
+    static func text(_ d: Date, style: Int = DateStamp.style) -> String {
+        formatters[max(0, min(styles.count - 1, style))].string(from: d).uppercased()
     }
 
     static let ink = UIColor(red: 1.0, green: 0.56, blue: 0.16, alpha: 0.95)

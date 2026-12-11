@@ -161,16 +161,14 @@ final class QASweep: XCTestCase {
         optional("btn.macro"); optional("btn.macro")
         for _ in 0..<3 { press("btn.timer") }
         shot("drawer_toggles")
-        press("switch.capture", shotName: "video_mode")
         closeDrawer()
+        press("switch.capture", shotName: "video_mode")
         press("btn.shutter")
         sleep(2)
         shot("recording")
         press("btn.shutter")
         sleep(2)
-        openDrawer()
         press("switch.capture")
-        closeDrawer()
         _ = alive("drawer")
 
         // album

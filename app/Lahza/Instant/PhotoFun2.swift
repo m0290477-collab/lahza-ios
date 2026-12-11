@@ -28,7 +28,8 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
 
     /// Starts a short recording; `done` gets the file (in the temporary folder) or nil.
     func record(_ done: @escaping (URL?) -> Void) {
-        guard !recording, Self.micAllowed, !LaunchArgs.demo else { done(nil); return }
+        // audit M5: never in video mode (the video session owns the mic and the .videoRecording category)
+        guard !recording, Self.micAllowed, !LaunchArgs.demo, !Feedback.recordingAudio else { done(nil); return }
         stopPlayback()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lahza-sound-\(UUID().uuidString).m4a")
         let s = AVAudioSession.sharedInstance()
@@ -48,6 +49,13 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
             restore()
             done(nil)
         }
+    }
+
+    /// Audit M5: stop a sound print that is still recording (the photo -> video switch); the delegate delivers the
+    /// part recorded so far and restores the session for the new mode.
+    func finishEarly() {
+        guard recording, let r = recorder, r.isRecording else { return }
+        r.stop()
     }
 
     func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
@@ -92,10 +100,7 @@ final class SoundPrints: NSObject, ObservableObject, AVAudioRecorderDelegate, AV
 
     /// Back to the app's own sound setup (UI sounds follow the silent switch).
     private func restore() {
-        let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        try? s.setActive(true)
-        Feedback.shared.wake()
+        Feedback.restoreAudioSession()
     }
 }
 
@@ -144,12 +149,15 @@ enum TimeCapsule {
         return d > now
     }
 
-    static func dateText(_ d: Date) -> String {
+    /// Health audit: one formatter (a new DateFormatter was made for every sealed card on every redraw).
+    private static let dayFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US")
         f.dateFormat = "MMM d, yyyy"
-        return f.string(from: d)
-    }
+        return f
+    }()
+
+    static func dateText(_ d: Date) -> String { dayFormat.string(from: d) }
 
     /// Opening time for a day: 9 am that day.
     static func opening(on day: Date) -> Date {
@@ -382,6 +390,9 @@ struct MemoryWall: View {
                                 let ny: Double = min(1 - halfH, max(halfH, s[1] + Double(v.translation.height / H)))
                                 let top: Double = (spots.values.map { $0.count > 3 ? $0[3] : 0 }.max() ?? 0) + 1
                                 spots[it.id.uuidString] = [nx, ny, s[2], top]
+                                // health audit: forget the spots of deleted prints (the saved map only ever grew)
+                                let live = Set(roll.items.map { $0.id.uuidString })
+                                spots = spots.filter { live.contains($0.key) }
                                 WallStore.save(spots)
                                 drag = nil
                                 Feedback.shared.play(fridge ? .snap : .knob, intensity: 0.7)

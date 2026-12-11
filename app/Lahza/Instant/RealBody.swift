@@ -193,20 +193,43 @@ final class RealMotion: ObservableObject {
 
     func start() {
         users += 1
-        guard users == 1, mm.isDeviceMotionAvailable, !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
-        mm.deviceMotionUpdateInterval = 1.0 / 20
+        if users == 1 { run() }
+    }
+
+    /// Starts the motion updates if anyone is watching, nothing holds them and they are not already running.
+    private func run() {
+        guard users > 0, !suspended, !mm.isDeviceMotionActive, mm.isDeviceMotionAvailable,
+              !ProcessInfo.processInfo.arguments.contains("-UITests") else { return }
+        mm.deviceMotionUpdateInterval = 1.0 / 15
         mm.startDeviceMotionUpdates(to: .main) { [weak self] m, _ in
             guard let self, let m else { return }
             let x = CGFloat(max(-1, min(1, m.gravity.x / 0.5)))
             let y = CGFloat(max(-1, min(1, (m.gravity.z + 0.55) / 0.5)))
+            // heat: every tilt publish recomposites the whole body over the live picture. Small moves and
+            // anything while the phone is hot are left out.
+            let th = ProcessInfo.processInfo.thermalState
+            if th == .serious || th == .critical { return }
             let n = CGSize(width: self.tilt.width * 0.75 + x * 0.25, height: self.tilt.height * 0.75 + y * 0.25)
-            if abs(n.width - self.tilt.width) + abs(n.height - self.tilt.height) > 0.006 { self.tilt = n }
+            if abs(n.width - self.tilt.width) + abs(n.height - self.tilt.height) > 0.015 { self.tilt = n }
         }
     }
 
     func stop() {
         users = max(0, users - 1)
         if users == 0 { mm.stopDeviceMotionUpdates() }
+    }
+
+    /// Build 55 (idle power): no motion updates while the camera rests or in Low Power Mode.
+    private var suspended = false
+    func setSuspended(_ s: Bool) {
+        guard s != suspended else { return }
+        suspended = s
+        if s {
+            if mm.isDeviceMotionActive { mm.stopDeviceMotionUpdates() }
+        } else {
+            // (audit M2: this used to go through start(), which never restarted with two or more users)
+            run()
+        }
     }
 }
 

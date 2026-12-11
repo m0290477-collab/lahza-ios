@@ -48,7 +48,7 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if LaunchArgs.uiTesting { FeelProbeView() }
+            if LaunchArgs.uiTesting { FeelProbeView(); EngineProbeView() }
         }
         .overlay(alignment: .bottomLeading) {
             if LaunchArgs.uiTesting { LaunchProbeView() }
@@ -98,6 +98,7 @@ struct RootView: View {
                 // build 54: a recording in progress is finished and kept (not left open across the background)
                 if model.engine.isRecording { model.engine.toggleRecording() }
                 model.engine.stop()
+                model.feel.sleep()
             }
         }
     }
@@ -235,9 +236,26 @@ struct FeelProbeView: View {
     }
 }
 
+/// UI tests only: the viewfinder's live frame count and switch state ("frames=N switching=0 mode=video ...").
+struct EngineProbeView: View {
+    @ObservedObject var probe = EngineProbe.shared
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityIdentifier("qa.engine")
+            .accessibilityLabel("engine")
+            .accessibilityValue(probe.text)
+            .allowsHitTesting(false)
+    }
+}
+
 extension View {
     /// UI tests: the sound/haptic counter on full-screen covers and sheets too.
     func qaProbe() -> some View {
-        overlay(alignment: .bottomTrailing) { if LaunchArgs.uiTesting { FeelProbeView() } }
+        overlay(alignment: .bottomTrailing) {
+            if LaunchArgs.uiTesting {
+                ZStack { FeelProbeView(); EngineProbeView() }
+            }
+        }
     }
 }

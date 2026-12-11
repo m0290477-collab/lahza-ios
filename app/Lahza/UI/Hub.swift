@@ -651,14 +651,17 @@ struct GuideView: View {
 // MARK: - Customize
 
 /// Customize the camera: a 3D camera you can turn, tabs per part, an 18-colour palette plus a colour wheel,
-/// the numbered colourways and the body shape. The real camera screen behind follows live.
+/// the numbered colourways and the body shape.
+/// Build 55 (owner: Customize slow): the preview has its own theme store, so a tap restyles only the preview and
+/// never the camera screen (viewfinder, drawer, app colours) behind the cover; Done commits to the app's store.
 struct CustomizeView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var store: ThemeStore
+    /// the app's store (committed on Done)
+    @EnvironmentObject var appStore: ThemeStore
+    /// the preview's own store: picks land here only
+    @StateObject private var store = ThemeStore(local: ThemeStore.shared.theme)
     @State private var working: CameraTheme = ThemeStore.shared.theme
     @State private var part: CamPart = .body
-    @State private var model3D = Camera3D(theme: ThemeStore.shared.theme, painted: true, lite: Studio3D.lite)
-    @State private var shareImage: Image?
     @State private var zoomReset = false
     @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -712,6 +715,7 @@ struct CustomizeView: View {
                         .environmentObject(model.engine)
                         .environmentObject(model.roll)
                         .environmentObject(model.settings)
+                        .environmentObject(store)
                         .environment(\.lahzaShowcase, true)
                         .allowsHitTesting(false)
                     // the other parts dim a little, the chosen one gets a soft pulsing outline
@@ -848,7 +852,6 @@ struct CustomizeView: View {
                 HStack(spacing: 16) {
                     Button {
                         Feedback.shared.play(.drawerClose)
-                        store.revert()
                         model.showCustomize = false
                         dismissSelf()
                     } label: { Image(systemName: "xmark") }
@@ -857,7 +860,7 @@ struct CustomizeView: View {
                         .accessibilityLabel(L("a11y.close"))
                     Button {
                         Feedback.shared.play(.chime)
-                        store.commit(working)
+                        appStore.commit(working)
                         model.showCustomize = false
                         dismissSelf()
                     } label: {
@@ -866,13 +869,18 @@ struct CustomizeView: View {
                     }
                     .buttonStyle(PressStyle(depth: 3))
                     .accessibilityIdentifier("customize.done")
-                    ShareLink(item: shareImage ?? Image(systemName: "camera"), preview: SharePreview(L("customize.share"), image: shareImage ?? Image(systemName: "camera"))) {
+                    // build 55: the share card is drawn only when Share is tapped (it was redrawn after every pick)
+                    Button {
+                        Feedback.shared.play(.pop)
+                        if let img = renderShare() { ShareSheet.present([img]) }
+                    } label: {
                         Image(systemName: "square.and.arrow.up").font(.system(size: 19, weight: .bold)).foregroundStyle(Clay.ink)
                             .frame(width: 50, height: 50).background(Circle().fill(Clay.creamLight))
                             .shadow(color: Clay.shadow.opacity(0.25), radius: 3, y: 2)
                     }
-                    .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("customize.share")
+                    .accessibilityLabel(L("customize.share"))
                 }
                 .padding(.bottom, 8)
             }
@@ -890,12 +898,12 @@ struct CustomizeView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customize.view")
         .onAppear {
-            working = store.theme
+            working = appStore.theme
+            if store.theme != working { store.preview(working) }
             // build 27 (owner): the preview always shows the camera with the PRO drawer closed, so every part
             // (shutter, dial, buttons, lens ring) can be seen while colouring; the drawer comes back on exit
             drawerWasOpen = model.drawerOpen
             if model.drawerOpen { var tr = Transaction(); tr.disablesAnimations = true; withTransaction(tr) { model.drawerOpen = false } }
-            renderShare()
         }
         .onDisappear {
             if drawerWasOpen { model.drawerOpen = true }
@@ -915,18 +923,22 @@ struct CustomizeView: View {
     }
 
     private func apply(_ t: CameraTheme, sweep: Bool) {
+        MainLag.shared.mark("custom")
         if sweep { Feedback.shared.play(.theme) }
         working = t
-        model3D.recolor(t, sweep: sweep)
-        if sweep {
-            model3D.root.runAction(model3D.sweepAction(duration: 0.6))
-            model3D.root.runAction(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 0.7).eased(.easeInEaseOut))
+        // Owner (2026-12-11): switching cameras here made the phone hot and slow. Each tap built a hidden SceneKit
+        // camera (never shown), rendered the share card at 3x on the main thread and decoded the new body on the
+        // main thread. Now the body is decoded in the background first (neighbours queued behind it) and the
+        // share card is drawn once the picking stops.
+        if RealSkin.on(t), !RealSkin.isReady(t) {
+            RealSkin.prepare(t, urgent: true) { if working == t { store.preview(t) } }
+        } else {
+            store.preview(t)
         }
-        store.preview(t)
-        renderShare()
+        if t.isPreset { RealSkin.prefetch(around: t.id) }
     }
 
-    private func renderShare() {
+    private func renderShare() -> UIImage? {
         let card = VStack(spacing: 12) {
             MiniCamera(theme: working, w: 180)
             Text(verbatim: working.isPreset ? "\(working.number) \(working.name)" : L("theme.custom")).font(Clay.font(30, .heavy)).foregroundStyle(Clay.ink)
@@ -936,7 +948,7 @@ struct CustomizeView: View {
         .background(Clay.creamUI)
         let r = ImageRenderer(content: card)
         r.scale = 3
-        if let ui = r.uiImage { shareImage = Image(uiImage: ui) }
+        return r.uiImage
     }
 }
 
@@ -970,8 +982,14 @@ struct MoodBodiesPanel: View {
                                 .frame(height: 112)
                             HStack(spacing: 4) {
                                 if let m = t.mood { MoodGlyph(mood: m, d: 14) }
-                                Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                                // audit S5: "Energy", "Lilac", "Mint" were cut off (one line, scaled to 0.6 next to the
+                                // glyph on narrow cells); now they may wrap onto a second line instead of clipping
+                                Text(verbatim: t.name).font(Clay.font(13, .heavy)).lineLimit(2).minimumScaleFactor(0.85)
+                                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                                    .layoutPriority(1)
                             }
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 34)
                             .foregroundStyle(Warm.ink)
                         }
                         .frame(maxWidth: .infinity)
@@ -1020,5 +1038,21 @@ struct ChunkyIcon: View {
         .frame(width: size * 0.78, height: size * 0.78)
         .frame(width: size, height: size)
         .drawingGroup()
+    }
+}
+
+/// Build 55: the system share sheet for something made on tap (Customize's share card).
+enum ShareSheet {
+    static func present(_ items: [Any]) {
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { return }
+        var top = root
+        while let p = top.presentedViewController { top = p }
+        let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let pop = vc.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 60, width: 1, height: 1)
+        }
+        top.present(vc, animated: true)
     }
 }

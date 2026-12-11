@@ -198,6 +198,9 @@ final class VideoIntroDirector: ObservableObject {
     }
 
     private func play(_ url: URL) {
+        // health audit: a second play (a film that arrived after the loading screen) left the first item's
+        // end / status / time observers attached
+        releasePlayer()
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 24
         player.automaticallyWaitsToMinimizeStalling = false
@@ -687,7 +690,16 @@ struct IntroSamplePrint: View {
         }
         .frame(width: width, height: h)
         .shadow(color: Color.black.opacity(0.55), radius: 18, y: 12)
-        .onAppear { if img == nil { img = sample.image() } }
+        .onAppear {
+            // health audit: the look is rendered off the main thread (it ran a CoreImage render on the main thread
+            // right as the end card appears)
+            guard img == nil else { return }
+            let s = sample
+            DispatchQueue.global(qos: .userInitiated).async {
+                let out = s.image()
+                DispatchQueue.main.async { if img == nil { img = out } }
+            }
+        }
     }
 }
 

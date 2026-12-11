@@ -128,6 +128,7 @@ final class AppModel: ObservableObject {
             ThemeStore.shared.commit(t)
         }
         wire()
+        startIdleWatch()
         applySettings()
         refreshKnobs()
         watchOrientation()
@@ -142,6 +143,51 @@ final class AppModel: ObservableObject {
 
     /// The capture session was started from init (RootView does not start it a second time).
     var startedEarly = false
+
+    // MARK: idle power (build 55, owner: "leaving the app open on the camera drains the battery, the phone gets hot")
+
+    private var lastActivity = CACurrentMediaTime()
+    private var idleTimer: Timer?
+    private var lastTick = CACurrentMediaTime()
+    /// Seconds with nothing touched before the camera rests (45 s in Low Power Mode). UI tests can shorten it.
+    private var sleepAfter: Double {
+        if let v = LaunchArgs.value("-idleSeconds").flatMap(Double.init) { return v }
+        return ProcessInfo.processInfo.isLowPowerModeEnabled ? 45 : 75
+    }
+
+    /// Any touch, shutter press or Camera Control event: the camera is in use.
+    func noteActivity() {
+        lastActivity = CACurrentMediaTime()
+        engine.setIdleFps(false)
+        if engine.asleep { engine.wakeUp() }
+        RealMotion.shared.setSuspended(ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    func startIdleWatch() {
+        guard idleTimer == nil else { return }
+        TouchWatch.install { [weak self] in self?.noteActivity() }
+        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.idleTick() }
+        t.tolerance = 0.5
+        RunLoop.main.add(t, forMode: .common)
+        idleTimer = t
+    }
+
+    private func idleTick() {
+        TouchWatch.install { [weak self] in self?.noteActivity() } // the window may not have existed at launch
+        let now = CACurrentMediaTime()
+        // a tick that comes late (launch, a main-thread stall, the app suspended) is not time the person left the
+        // camera untouched: start counting again, so the camera never rests the moment it first shows
+        let late = now - lastTick > 8
+        lastTick = now
+        let busy = engine.isRecording || countdown != nil || boothRunning || showIntro || showWelcome || late
+        if busy { lastActivity = now; return }
+        let idle = CACurrentMediaTime() - lastActivity
+        if idle > min(20, sleepAfter / 2) { engine.setIdleFps(true) }
+        if idle > sleepAfter, !engine.asleep, engine.running || engine.isDemo, !engine.pausedForCover {
+            engine.sleepNow()
+            RealMotion.shared.setSuspended(true)
+        }
+    }
 
     /// Lock Screen / Control Center / Action button / Siri: open on a ready camera, whatever was showing.
     func openToCamera() {
@@ -246,6 +292,9 @@ final class AppModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] covered in
                 guard let self else { return }
+                // battery (audit M4): GPS only while the camera itself shows (Embed location on); the last fix is
+                // kept, so a shot right after closing the album still gets a location
+                if covered { self.location.stop() } else if self.settings.embedLocation { self.location.start() }
                 if self.shotMode == .dual {
                     // photo fun: in Dual the multi-cam session owns the cameras (the main session stays paused)
                     if covered { self.dual.stop() } else { self.dual.start() }
@@ -271,7 +320,7 @@ final class AppModel: ObservableObject {
             engine.maxResolution = s.maxResolution
             engine.applyResolution()
         }
-        if s.embedLocation { location.start() } else { location.stop() }
+        if s.embedLocation, !(showRoll || showCustomize || showSettings || showIntro) { location.start() } else { location.stop() }
         let vis = LookLibrary.shared.looks.filter { !s.hiddenLooks.contains($0.id) || $0.id == "natural" }
         if vis.map(\.id) != visibleLooks.map(\.id) {
             visibleLooks = vis
@@ -434,6 +483,9 @@ final class AppModel: ObservableObject {
     func setMode(_ m: CaptureMode) {
         guard m != engine.mode, !engine.isRecording else { return }
         if m == .video && shotMode != .single { shotMode = .single }
+        // audit M5: a sound print still recording (3 s after a photo) owns the mic and the audio session; finish it
+        // now (the print keeps what was heard) before video takes the session and adds the mic to the capture session
+        if m == .video { SoundPrints.shared.finishEarly() }
         if engine.mode == .video && engine.flash == .on { engine.cycleFlash() }
         feel.play(.slide)
         engine.setMode(m)
@@ -453,6 +505,7 @@ final class AppModel: ObservableObject {
 
     func setDrawer(_ open: Bool) {
         guard open != drawerOpen else { return }
+        engine.readoutFast = open
         feel.play(open ? .drawerOpen : .drawerClose)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { drawerOpen = open }
     }
@@ -474,6 +527,7 @@ final class AppModel: ObservableObject {
     }
 
     func fireShutter() {
+        noteActivity()
         if countdown != nil { cancelCountdown(); return }
         if boothRunning { cancelBooth(); return }
         if engine.mode == .video {
@@ -501,8 +555,9 @@ final class AppModel: ObservableObject {
             engine.pauseForCover()
             dual.start()
         } else if old == .dual {
-            dual.stop()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.engine.resumeAfterCover() }
+            // the main session starts only after the multi-cam session has let go of the cameras (Dual -> video
+            // used to race the two sessions for the cameras)
+            dual.stop { [weak self] in self?.engine.resumeAfterCover() }
         }
     }
 
@@ -829,7 +884,7 @@ final class AppModel: ObservableObject {
         guard now - lastCameraSwitch > 0.28 else { return }
         lastCameraSwitch = now
         let list = CameraTheme.presets
-        let cur = ThemeStore.shared.theme
+        let cur = pendingCamera ?? ThemeStore.shared.theme
         let i = list.firstIndex(where: { $0.id == cur.id }) ?? list.firstIndex(where: { $0.mood != nil && $0.mood == cur.mood }) ?? 0
         // launch build: stepping through cameras skips the ones locked behind Lahza Pro
         let n = list.count
@@ -841,13 +896,23 @@ final class AppModel: ObservableObject {
         }
         guard let next, next.id != cur.id else { return }
         feel.play(.theme, intensity: 0.8)
-        ThemeStore.shared.commit(next)
-        let name = next.number + " " + next.name
-        lookToast = name
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
-            if self?.lookToast == name { self?.lookToast = nil }
+        // heat (owner 2026-12-11): the new body is decoded off the main thread before it is shown, the cameras
+        // next to it are queued, and quick steps only show the last camera reached
+        pendingCamera = next
+        let go = { [weak self] in
+            guard let self, self.pendingCamera?.id == next.id else { return }
+            self.pendingCamera = nil
+            ThemeStore.shared.commit(next)
+            RealSkin.prefetch(around: next.id)
+            let name = next.number + " " + next.name
+            self.lookToast = name
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+                if self?.lookToast == name { self?.lookToast = nil }
+            }
         }
+        if RealSkin.on(next), !RealSkin.isReady(next) { RealSkin.prepare(next, urgent: true, done: go) } else { go() }
     }
+    private var pendingCamera: CameraTheme?
 
     func introFinished(theme: CameraTheme) {
         ThemeStore.shared.commit(theme)

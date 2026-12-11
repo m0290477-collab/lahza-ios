@@ -139,7 +139,17 @@ struct ViewfinderView: View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                if !showcase { PreviewSurface(renderer: engine.renderer) }
+                if !showcase {
+                    // build 55: Apple's preview layer on the phone (hardware path); the Core Image surface only for
+                    // the simulator's demo source or while zebra / peaking are on
+                    if engine.nativePreview { NativePreview(engine: engine) }
+                    if !engine.nativePreview || engine.aidsPreview { PreviewSurface(renderer: engine.renderer) }
+                    // the selected look as a light overlay (the full look is baked into every photo and video)
+                    // (only over Apple's preview: the Core Image surface already draws the full look; UI tests can force
+                    // it over the demo picture with -tintcheck <look> to check the blend)
+                    if engine.nativePreview && !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
+                    if let check = LaunchArgs.value("-tintcheck") { LookTintOverlay(tint: LookOverlayTint.of(check)) }
+                }
                 if showcase || (!engine.hasFrame && engine.authorized != false && !engine.isDemo) {
                     // neutral glass until the first live frame (owner saw a solid dark red at launch)
                     // build 15: a showcase camera (picker, Customize) shows Lahza's own photo-like scene; the live camera
@@ -162,6 +172,7 @@ struct ViewfinderView: View {
                 if let p = model.focusPoint { FocusReticle().position(p) }
                 FlashBurst(trigger: model.flashBurst)
                 if engine.authorized == false { PermissionOverlay() }
+                if engine.asleep && !showcase { SleepCover().transition(.opacity) }
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { v in
@@ -659,5 +670,29 @@ struct GestureHints: View {
     private func pulseOnce() {
         guard !reduceMotion else { return }
         withAnimation(.easeInOut(duration: 0.5).repeatCount(2, autoreverses: true)) { pulse.toggle() }
+    }
+}
+
+
+/// Build 55 (idle power): after a while with nothing touched the camera rests; any touch wakes it.
+struct SleepCover: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            Color.black.opacity(0.35)
+            VStack(spacing: 8) {
+                Image(systemName: "moon.zzz.fill").font(.system(size: 26, weight: .semibold))
+                Text(verbatim: "Tap to wake").font(.system(size: 15, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(Color.white.opacity(0.92))
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { model.noteActivity() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("vf.sleep")
+        .accessibilityLabel(Text(verbatim: "Camera resting. Tap to wake"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.noteActivity() }
     }
 }

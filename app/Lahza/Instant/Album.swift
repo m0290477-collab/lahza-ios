@@ -30,7 +30,8 @@ struct AlbumView: View {
                         selected = it
                     }
                 } else {
-                    PinBoard(items: items) { it in
+                    // health audit: video prints stop looping while a print is open on top of the board
+                    PinBoard(items: items, live: selected == nil) { it in
                         model.feel.play(.printSlide)
                         selected = it
                     }
@@ -133,6 +134,7 @@ struct AlbumEmpty: View {
 
 struct PinBoard: View {
     let items: [RollItem]
+    var live = true
     let open: (RollItem) -> Void
 
     var body: some View {
@@ -143,7 +145,7 @@ struct PinBoard: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: spacing), count: cols), spacing: 16) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                        PinnedPrint(item: it, index: i, width: w)
+                        PinnedPrint(item: it, index: i, width: w, live: live)
                             .onTapGesture { open(it) }
                             .accessibilityElement(children: .ignore)
                             .accessibilityIdentifier("roll.item.\(i)")
@@ -164,6 +166,7 @@ struct PinnedPrint: View {
     let item: RollItem
     let index: Int
     let width: CGFloat
+    var live = true
     @EnvironmentObject var roll: RollStore
 
     var body: some View {
@@ -172,7 +175,7 @@ struct PinnedPrint: View {
         ZStack(alignment: .top) {
             RollPrint(item: item, image: roll.thumbnail(item), width: width)
                 // build 42: a video print plays silently in a loop as the card
-                .overlay { if item.isVideo { LivePrintLayer(item: item, width: width) } }
+                .overlay { if item.isVideo && live { LivePrintLayer(item: item, width: width) } }
                 // build 18: a contact shadow plus a soft lifted shadow (the print curls off the board a little)
                 .compositingGroup()
                 .shadow(color: Color.black.opacity(0.4), radius: 1, x: 0, y: 1)
@@ -328,7 +331,6 @@ struct DetailPage: View {
     let item: RollItem
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
-    @ObservedObject private var sound = SoundPrints.shared
 
     var body: some View {
         GeometryReader { g in
@@ -348,48 +350,85 @@ struct DetailPage: View {
                         .padding(.bottom, bottomBand)
                 } else {
                     // the live record (a decorated print has new files under the same id)
-                    let live = roll.items.first(where: { $0.id == item.id }) ?? item
-                    // centred between the top controls (close + frame choice) and the action bar (build 14)
-                    let topBand: CGFloat = 118, bottomBand: CGFloat = 112
-                    let w = min(g.size.width - 48, (g.size.height - topBand - bottomBand) / 1.3)
-                    if settings.printFrame || TimeCapsule.sealed(live) || live.strip == true {
-                        RollPrint(item: live, image: TimeCapsule.sealed(live) ? nil : roll.image(live), width: w)
-                            .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
-                            .onTapGesture {
-                                // photo fun: tapping a sound print plays its sound
-                                if let u = roll.soundURL(live), !TimeCapsule.sealed(live) { SoundPrints.shared.play(u, id: live.id) }
-                            }
-                            .rotationEffect(.degrees(-1.5))
-                            .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .padding(.top, topBand)
-                            .padding(.bottom, bottomBand)
-                    } else if let img = roll.image(live) {
-                        // build 27 (owner): "Photo only" shows the bare photo, exactly what save / share hand out
-                        let bare = live.framed == true && live.noFrame != true ? PrintExport.photoOnly(fromFramed: img) : img
-                        Image(uiImage: bare).resizable().scaledToFit()
-                            .frame(maxWidth: g.size.width - 32, maxHeight: g.size.height - topBand - bottomBand)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .padding(.top, topBand)
-                            .padding(.bottom, bottomBand)
-                            .overlay(alignment: .bottomTrailing) { soundButton(live, w: w) }
-                            .accessibilityIdentifier("roll.detail.photoOnly")
-                    }
+                    DetailPhoto(item: roll.items.first(where: { $0.id == item.id }) ?? item, size: g.size)
                 }
             }
         }
     }
+}
+
+/// One photo print in the viewer. Health audit: its picture is decoded off the main thread at screen size and cached
+/// (it was a full-size decode on the main thread on every re-draw of the page); the thumbnail shows meanwhile.
+struct DetailPhoto: View {
+    let item: RollItem
+    let size: CGSize
+    @EnvironmentObject var roll: RollStore
+    @EnvironmentObject var settings: AppSettings
+    @ObservedObject private var sound = SoundPrints.shared
+    @State private var photo: UIImage?
+    @State private var photoKey = ""
+
+    private var sealed: Bool { TimeCapsule.sealed(item) }
+    private var asPrint: Bool { settings.printFrame || sealed || item.strip == true }
+    private var bareCut: Bool { !asPrint && item.framed == true && item.noFrame != true }
+    private var key: String { item.file + (bareCut ? "|bare" : "") }
+
+    var body: some View {
+        // centred between the top controls (close + frame choice) and the action bar (build 14)
+        let topBand: CGFloat = 118, bottomBand: CGFloat = 112
+        let w: CGFloat = min(size.width - 48, (size.height - topBand - bottomBand) / 1.3)
+        let shown: UIImage? = photoKey == key ? photo : nil
+        Group {
+            if asPrint {
+                RollPrint(item: item, image: sealed ? nil : (shown ?? roll.thumbnail(item)), width: w)
+                    .overlay(alignment: .bottomTrailing) { soundButton(w: w) }
+                    .onTapGesture {
+                        // photo fun: tapping a sound print plays its sound
+                        if let u = roll.soundURL(item), !sealed { SoundPrints.shared.play(u, id: item.id) }
+                    }
+                    .rotationEffect(.degrees(-1.5))
+                    .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, topBand)
+                    .padding(.bottom, bottomBand)
+            } else if let bare = shown ?? bareThumb {
+                // build 27 (owner): "Photo only" shows the bare photo, exactly what save / share hand out
+                Image(uiImage: bare).resizable().scaledToFit()
+                    .frame(maxWidth: size.width - 32, maxHeight: size.height - topBand - bottomBand)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .shadow(color: Clay.shadow.opacity(0.3), radius: 14, y: 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, topBand)
+                    .padding(.bottom, bottomBand)
+                    .overlay(alignment: .bottomTrailing) { soundButton(w: w) }
+                    .accessibilityIdentifier("roll.detail.photoOnly")
+            }
+        }
+        .task(id: key) { await load() }
+    }
+
+    private var bareThumb: UIImage? {
+        guard let t = roll.thumbnail(item) else { return nil }
+        return bareCut ? PrintExport.photoOnly(fromFramed: t) : t
+    }
+
+    private func load() async {
+        guard !sealed else { return }
+        let k = key
+        let px = Int(max(size.width, size.height) * UIScreen.main.scale)
+        let img = await PrintImages.load(roll.url(item), maxPixel: px, bare: bareCut)
+        photo = img
+        photoKey = k
+    }
 
     /// Photo fun: a print with its sound plays it (tap again to stop).
-    @ViewBuilder private func soundButton(_ it: RollItem, w: CGFloat) -> some View {
-        if let url = roll.soundURL(it), !TimeCapsule.sealed(it) {
-            Button { SoundPrints.shared.play(url, id: it.id) } label: { SoundChip(playing: sound.playingID == it.id, size: 1.6) }
+    @ViewBuilder private func soundButton(w: CGFloat) -> some View {
+        if let url = roll.soundURL(item), !sealed {
+            Button { SoundPrints.shared.play(url, id: item.id) } label: { SoundChip(playing: sound.playingID == item.id, size: 1.6) }
                 .buttonStyle(.plain)
                 .padding(w * 0.03)
                 .accessibilityIdentifier("print.sound")
-                .accessibilityLabel(sound.playingID == it.id ? "Stop sound" : "Play sound")
+                .accessibilityLabel(sound.playingID == item.id ? "Stop sound" : "Play sound")
         }
     }
 }
