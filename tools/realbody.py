@@ -586,7 +586,7 @@ def pattern(kind):
             slab("rb", L, em(c), 0.5, 0.032 + k * 0.016 + 0.008, 0.90, 0.016, 0.002, 0.001, front=F - 0.001, edge=0.0002)
     elif kind == "waves":
         wm = em(tint(T["face"], 0.45))
-        for yy in (0.03, 0.075, 1.70, 1.74):
+        for yy in (0.03, 0.075):
             pts = [(0.06 + i * 0.88 / 60, yy + 0.006 * math.sin(i * 0.9), F - 0.0008) for i in range(61)]
             pts = [p_ for p_ in pts if face_ok(p_[0], p_[1], 0.0) or yy < 0.1]
             if len(pts) > 2: tube("wave", L, wm, pts, 0.0016)
@@ -745,8 +745,8 @@ def top(kind):
             b_ = sn.node_tree.nodes["Principled BSDF"]; setin(b_, ("Subsurface Weight", "Subsurface"), 0.3)
         except Exception: pass
         rnd = random.Random(21)
-        for k in range(16):
-            x_ = 0.06 + k * 0.034
+        for k in range(8):
+            x_ = 0.055 + k * 0.032
             sphere("snow", L, sn, x_, 0.004 + rnd.uniform(-0.004, 0.004), 0.024 + rnd.uniform(-0.004, 0.006), F - 0.02, flat=0.6)
     elif kind == "bauble":
         sphere("bauble", L, mat("baum", T["part"] if THEME != "christmas" else 0xC7A24E, rough=0.06, metal=0.9), 0.08, -0.03, 0.03, F - 0.03)
@@ -754,13 +754,14 @@ def top(kind):
     elif kind == "stem":
         tube("stem", L, mat("stemm", 0x4A5E24, rough=0.6, noise=(300, 0.3)), [(0.2, 0.004, F - 0.01), (0.198, -0.03, F - 0.01), (0.212, -0.058, F - 0.01), (0.232, -0.066, F - 0.01)], 0.012)
     elif kind == "spider":
-        tube("thread", L, M["silver"], [(0.33, -0.002, F - 0.012), (0.33, 0.085, F - 0.012)], 0.0007)
+        SX = 0.27
+        tube("thread", L, M["silver"], [(SX, -0.002, F - 0.012), (SX, 0.085, F - 0.012)], 0.0007)
         sm = mat("spid", 0x141018, rough=0.3, coat=0.6)
-        sphere("sbody", L, sm, 0.33, 0.1, 0.016, F - 0.02); sphere("shead", L, sm, 0.33, 0.083, 0.009, F - 0.02)
+        sphere("sbody", L, sm, SX, 0.1, 0.016, F - 0.02); sphere("shead", L, sm, SX, 0.083, 0.009, F - 0.02)
         for s_ in (-1, 1):
             for k in range(4):
                 a = math.radians(-40 + k * 27)
-                tube("leg", L, sm, [(0.33, 0.1, F - 0.02), (0.33 + s_ * 0.022 * math.cos(a), 0.1 + 0.022 * math.sin(a) - 0.008, F - 0.022), (0.33 + s_ * 0.032 * math.cos(a), 0.1 + 0.03 * math.sin(a) + 0.01, F - 0.02)], 0.0015)
+                tube("leg", L, sm, [(SX, 0.1, F - 0.02), (SX + s_ * 0.022 * math.cos(a), 0.1 + 0.022 * math.sin(a) - 0.008, F - 0.022), (SX + s_ * 0.032 * math.cos(a), 0.1 + 0.03 * math.sin(a) + 0.01, F - 0.02)], 0.0015)
     elif kind == "crescent":
         prism("cres", L, M["gold"], crescent_pts(0.04), 0.1, -0.032, 0.012, F - 0.012, edge=0.003, rot=math.radians(-20))
     elif kind == "lantern":
