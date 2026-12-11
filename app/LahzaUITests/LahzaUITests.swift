@@ -201,26 +201,23 @@ final class LahzaUITests: XCTestCase {
     /// Build 15: swiping the viewfinder switches camera bodies one step at a time, quickly, and the camera shown
     /// always matches the expected one (12 swipes forward, 2 back).
     func testSwipeCameras() {
-        let order = ["funny", "love", "rage", "luxury", "royal", "horror", "party", "nostalgia", "chill", "mystery", "sad", "energy", "coral"]
+        // build 27 (owner): the viewfinder camera switcher (pill + swipe) is gone. Swiping the viewfinder must
+        // leave the selected camera alone, keep the shutter and never take the app down.
         launch(["-theme", "funny"])
         let vf = el("vf.preview")
         XCTAssertTrue(vf.waitForExistence(timeout: 6))
         XCTAssertEqual(value("camera.theme"), "funny")
-        for k in 1...12 {
+        for _ in 1...4 {
             vf.swipeLeft(velocity: .fast)
             usleep(450_000)
-            XCTAssertEqual(value("camera.theme"), order[k], "swipe \(k) shows \(order[k])")
+            XCTAssertEqual(value("camera.theme"), "funny", "swipe left keeps the camera")
         }
-        shot("33_swiped_12")
-        // back swipes: wait for each change to land (Energy and Coral have different body shapes, so the
-        // viewfinder moves while the body re-forms)
-        sleep(1)
-        vf.swipeRight(velocity: .fast)
-        sleep(1)
-        XCTAssertEqual(value("camera.theme"), order[11], "one swipe back")
-        el("vf.preview").swipeRight(velocity: .fast)
-        sleep(1)
-        XCTAssertEqual(value("camera.theme"), order[10], "two swipes back")
+        for _ in 1...2 {
+            el("vf.preview").swipeRight(velocity: .fast)
+            usleep(450_000)
+            XCTAssertEqual(value("camera.theme"), "funny", "swipe right keeps the camera")
+        }
+        shot("33_swipe_no_switch")
         XCTAssertTrue(el("btn.shutter").exists)
         XCTAssertEqual(app.state, .runningForeground)
     }
