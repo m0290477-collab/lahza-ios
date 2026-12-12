@@ -191,6 +191,7 @@ targets:
     sources:
       - path: LahzaUITests
       - path: Shared/Engine/CaptureAngle.swift
+      - path: Shared/Engine/CaptureSpec.swift
     dependencies:
       - target: Lahza
     settings:

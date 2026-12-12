@@ -24,6 +24,13 @@ struct LookOverlayTint: Equatable {
     private static var cache: [String: LookOverlayTint] = [:]
     private static let lock = NSLock()
 
+    /// Build 62: the measured tint if it is ready (never loads a LUT).
+    static func cachedValue(_ lookID: String) -> LookOverlayTint? {
+        if lookID == "natural" { return LookOverlayTint.none }
+        lock.lock(); defer { lock.unlock() }
+        return cache[lookID]
+    }
+
     static func of(_ lookID: String) -> LookOverlayTint {
         lock.lock(); if let t = cache[lookID] { lock.unlock(); return t }; lock.unlock()
         let t = measure(lookID)
@@ -79,6 +86,26 @@ struct LookTintOverlay: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+}
+
+/// Build 62 (fast launch): the look's tint is measured off the main thread (it loads the look's LUT), so the
+/// first camera frame never waits for it; a look already measured shows at once.
+struct AsyncLookTint: View {
+    let lookID: String
+    @State private var tint: LookOverlayTint
+    init(lookID: String) {
+        self.lookID = lookID
+        _tint = State(initialValue: LookOverlayTint.cachedValue(lookID) ?? LookOverlayTint.none)
+    }
+    var body: some View {
+        LookTintOverlay(tint: tint)
+            .task(id: lookID) {
+                if let c = LookOverlayTint.cachedValue(lookID) { tint = c; return }
+                let id = lookID
+                let t = await Task.detached(priority: .utility) { LookOverlayTint.of(id) }.value
+                if !Task.isCancelled { tint = t }
+            }
     }
 }
 

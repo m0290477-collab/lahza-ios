@@ -3,6 +3,7 @@ import Combine
 import CoreImage
 import SwiftUI
 import UIKit
+import os
 
 enum CaptureMode: String { case photo, video }
 
@@ -92,6 +93,11 @@ final class CameraEngine: NSObject, ObservableObject {
     /// Session queue (VISTAMP build 142): device inputs are made once per camera and reused on every switch.
     private var inputCache: [String: AVCaptureDeviceInput] = [:]
     private var deviceCache: [String: AVCaptureDevice] = [:]
+    /// Session queue: the full-field format per device + mode (build 62).
+    private var formatCache: [String: AVCaptureDevice.Format] = [:]
+    private var prewarmed = false
+    /// Main: startSession ran and no stop() since.
+    private var sessionStartRequested = false
     /// Build 60 (owner: black viewfinder for 1-2 s on every front/back switch): a small copy of the last live
     /// frame, drawn blurred over the viewfinder until the new camera's first frame is on the glass.
     @Published private(set) var switchStill: UIImage?
@@ -157,6 +163,17 @@ final class CameraEngine: NSObject, ObservableObject {
     private var awaitingFirstFrame = false
     private var wrongShapeRun = 0
     private var switchToken = 0
+    /// Main: when the current switch (flip, lens, mode) began (build 62 time-to-first-frame).
+    private var switchStartedAt: CFTimeInterval = 0
+    /// Data queue: the clock the next first frame is measured from, and what it measures.
+    private var ttffClock: CFTimeInterval = 0
+    private var ttffKind = "launch"
+    /// When the engine was made (app launch: AppModel builds it at init).
+    let createdAt = CACurrentMediaTime()
+    /// Main, UI tests + log: the last measured times to the first live frame (ms).
+    private(set) var lastFirstFrameMs = -1
+    private(set) var launchFirstFrameMs = -1
+    private(set) var lastFirstFrameKind = "none"
     private var frameCount = 0
 
     // MARK: health state (owner 2026-12-11: photo -> video froze the viewfinder and the sounds went)
@@ -211,6 +228,11 @@ final class CameraEngine: NSObject, ObservableObject {
             // switches it to an earpiece-routed, non-mixable .playAndRecord when the mic is added for video and
             // never switches it back: the UI sounds went quiet and the session could be interrupted.
             session.automaticallyConfiguresApplicationAudioSession = false
+            // build 62 (zero zoom): Center Stage crops and zooms the selfie on its own; Lahza keeps it off
+            if !CaptureSpec.centerStage {
+                AVCaptureDevice.centerStageControlMode = .app
+                if AVCaptureDevice.isCenterStageEnabled { AVCaptureDevice.isCenterStageEnabled = false }
+            }
             observeSession()
         }
     }
@@ -301,29 +323,28 @@ final class CameraEngine: NSObject, ObservableObject {
         }
     }
 
-    /// A lighter 4:3 video format (about 1920 x 1440, 420 YUV) that still takes photos as big as the current
-    /// one. The .photo preset streams full-sensor frames to the preview, which is most of the heat.
-    static func lightFormat(for dev: AVCaptureDevice) -> AVCaptureDevice.Format? {
-        func px(_ f: AVCaptureDevice.Format) -> Int {
-            f.supportedMaxPhotoDimensions.map { Int($0.width) * Int($0.height) }.max() ?? 0
-        }
-        let cur = dev.activeFormat
-        let cd = CMVideoFormatDescriptionGetDimensions(cur.formatDescription)
-        guard max(cd.width, cd.height) > 2100 else { return nil } // already light
-        let curPx = px(cur)
-        let ok = dev.formats.filter { f in
-            let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
-            let w = max(d.width, d.height), h = min(d.width, d.height)
-            return w >= 1280 && w <= 2016 && h > 0 && abs(Double(w) / Double(h) - 4.0 / 3.0) < 0.02
-                && CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-                && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
-                && f.isHighestPhotoQualitySupported
-                && px(f) >= curPx
-        }
-        return ok.max { a, b in
-            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription), db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
-            return (px(a), Int(da.width)) < (px(b), Int(db.width))
-        }
+    /// Build 62 (zero zoom): the camera's full-field 4:3 format (CaptureSpec.pickFullField), cached per device and
+    /// mode. Video takes the light stream (about 1920 x 1440; the large one with the "video.4k" flag).
+    func fullFieldFormat(for dev: AVCaptureDevice, video: Bool) -> AVCaptureDevice.Format? {
+        let large = video && (UserDefaults.standard.bool(forKey: "video.4k") || LaunchArgs.has("--video-4k"))
+            && ProcessInfo.processInfo.physicalMemory >= 5_500 * 1_048_576
+        let key = "\(dev.uniqueID)|\(video)|\(large)"
+        if let f = formatCache[key] { return f }
+        let formats = dev.formats
+        let infos = formats.map(Self.formatInfo)
+        guard let i = CaptureSpec.pickFullField(infos, video: video, large: large) else { return nil }
+        formatCache[key] = formats[i]
+        return formats[i]
+    }
+
+    static func formatInfo(_ f: AVCaptureDevice.Format) -> CaptureSpec.FormatInfo {
+        let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+        return CaptureSpec.FormatInfo(
+            width: Int(d.width), height: Int(d.height), fov: f.videoFieldOfView,
+            maxFps: f.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0,
+            photoPixels: f.supportedMaxPhotoDimensions.map { Int($0.width) * Int($0.height) }.max() ?? 0,
+            fullRange: CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+            binned: f.isVideoBinned)
     }
 
     /// A full-screen view covers the camera: stop the session (and its frames) until it closes.
@@ -365,6 +386,7 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     func stop() {
+        sessionStartRequested = false
         stopWatchdog()
         if isDemo { demo?.stop(); demo = nil; return }
         renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
@@ -379,6 +401,10 @@ final class CameraEngine: NSObject, ObservableObject {
     }
 
     private func startSession() {
+        // build 62: the scene turning active right after launch called start() a second time, which re-ran the
+        // whole configuration under a fresh switch cover; a start while the session is already wanted is a no-op
+        guard !sessionStartRequested else { return }
+        sessionStartRequested = true
         // build 15 (speed): the lens list is found once; returning from the background or a cover reuses it,
         // so the main thread does not rebuild a discovery session on every resume.
         if lenses.isEmpty {
@@ -432,26 +458,14 @@ final class CameraEngine: NSObject, ObservableObject {
         let back = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
             mediaType: .video, position: .back).devices
-        let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
-        var out: [LensOption] = []
-        if back.contains(where: { $0.deviceType == .builtInUltraWideCamera }) {
-            out.append(LensOption(id: "uw", label: "0.5", deviceType: .builtInUltraWideCamera, position: .back, zoom: 1))
-        }
-        let tele = Self.teleFactor()
-        if back.contains(where: { $0.deviceType == .builtInWideAngleCamera }) {
-            out.append(LensOption(id: "w", label: "1", deviceType: .builtInWideAngleCamera, position: .back, zoom: 1))
-            if tele == nil || (tele ?? 0) > 2.5 {
-                out.append(LensOption(id: "w2", label: "2", deviceType: .builtInWideAngleCamera, position: .back, zoom: 2))
-            }
-        }
-        if back.contains(where: { $0.deviceType == .builtInTelephotoCamera }), let f = tele {
-            let label = f == f.rounded() ? String(Int(f)) : String(format: "%.1f", Double(f))
-            out.append(LensOption(id: "tele", label: label, deviceType: .builtInTelephotoCamera, position: .back, zoom: 1))
-        }
-        if front != nil {
-            out.append(LensOption(id: "front", label: "F", deviceType: .builtInWideAngleCamera, position: .front, zoom: 1))
-        }
-        return out
+        let front = AVCaptureDevice.default(CaptureSpec.front, for: .video, position: .front)
+        // build 62: the plan (device type + zoom per button) lives in CaptureSpec, locked by CaptureSpecTests
+        let plan = CaptureSpec.lensPlan(ultraWide: back.contains { $0.deviceType == .builtInUltraWideCamera },
+                                        wide: back.contains { $0.deviceType == .builtInWideAngleCamera },
+                                        teleFactor: Self.teleFactor(),
+                                        tele: back.contains { $0.deviceType == .builtInTelephotoCamera },
+                                        front: front != nil)
+        return plan.map { LensOption(id: $0.id, label: $0.label, deviceType: $0.deviceType, position: $0.position, zoom: $0.zoom) }
     }
 
     static func teleFactor() -> CGFloat? {
@@ -524,7 +538,10 @@ final class CameraEngine: NSObject, ObservableObject {
             flipping = flip
             switching = true
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+        switchStartedAt = CACurrentMediaTime()
+        let clock = switchStartedAt, kind = flip ? "flip" : (configured ? "switch" : "launch")
+        dataQueue.async { self.ttffClock = kind == "launch" ? self.createdAt : clock; self.ttffKind = kind }
+        DispatchQueue.main.asyncAfter(deadline: .now() + CaptureSpec.maxCoverSeconds) { [weak self] in
             guard let self, self.switchToken == tok, self.switching else { return }
             self.renderer.setFrozen(false)
             self.endSwitch()
@@ -597,15 +614,23 @@ final class CameraEngine: NSObject, ObservableObject {
         }
 
         session.beginConfiguration()
-        let preset: AVCaptureSession.Preset = video ? Self.videoPreset(for: dev) : .photo
+        // build 62 (zero zoom): one full-field 4:3 format for photo AND video on every camera, preset .inputPriority
+        // (no cropped 16:9 preset), the format + zoom 1 written inside this one configuration (CaptureSpec)
+        let preset = CaptureSpec.preset(video: video, raw: wantRaw)
         let old = videoInput
-        if let old { session.removeInput(old); videoInput = nil }
-        if session.canSetSessionPreset(preset) { session.sessionPreset = preset }
-        if session.canAddInput(input) {
-            session.addInput(input); videoInput = input; device = dev
-            // photo mode: stream a light format to the preview (stills stay full size); RAW keeps the preset
-            if !video, !wantRaw, let lf = Self.lightFormat(for: dev), (try? dev.lockForConfiguration()) != nil {
-                dev.activeFormat = lf
+        let sameInput = old === input
+        if let old, !sameInput { session.removeInput(old); videoInput = nil }
+        if session.sessionPreset != preset, session.canSetSessionPreset(preset) { session.sessionPreset = preset }
+        if sameInput || session.canAddInput(input) {
+            if !sameInput { session.addInput(input) } // a mode switch keeps the running input (no device restart)
+            videoInput = input; device = dev
+            if (try? dev.lockForConfiguration()) != nil {
+                if preset == CaptureSpec.preset, let f = fullFieldFormat(for: dev, video: video), dev.activeFormat != f {
+                    dev.activeFormat = f
+                }
+                let z = CaptureSpec.zoom(lensZoom: lens.zoom, macro: macro, maxZoom: dev.maxAvailableVideoZoomFactor)
+                if dev.videoZoomFactor != z { dev.videoZoomFactor = z }
+                Self.capFrameRate(dev, fps: fpsCap)
                 dev.unlockForConfiguration()
             }
         } else if let old, session.canAddInput(old) {
@@ -622,7 +647,8 @@ final class CameraEngine: NSObject, ObservableObject {
             session.addOutput(videoOutput)
         }
         configureAudio(video: wantMic)
-        if device === dev { configureControls(device: dev) }
+        // build 62: a mode switch keeps the camera, so its Camera Control sliders stay as they are
+        if device === dev, !sameInput || session.controls.isEmpty { configureControls(device: dev) }
 
         // rotation + mirroring for the new camera, inside the same configuration, before frames flow
         // (build 61, VISTAMP): the camera's own portrait angle (selfie 0, back 90) for the frame feed AND the
@@ -638,7 +664,10 @@ final class CameraEngine: NSObject, ObservableObject {
                 mirrored = c.isVideoMirrored
             }
             if c.isVideoRotationAngleSupported(want) { c.videoRotationAngle = want }
-            if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = Self.stabilization(for: dev) }
+            // build 62: no stabilization crop in either mode (cinematicExtended zoomed video ~1.6x and delayed frames)
+            if c.isVideoStabilizationSupported, c.preferredVideoStabilizationMode != CaptureSpec.stabilization {
+                c.preferredVideoStabilizationMode = CaptureSpec.stabilization
+            }
             // whatever rotation the connection did not take is done in software (normally none)
             let missing = ((Int((want - c.videoRotationAngle).rounded()) % 360) + 360) % 360
             dataQueue.sync {
@@ -651,7 +680,7 @@ final class CameraEngine: NSObject, ObservableObject {
         session.commitConfiguration()
         dataQueue.sync {
             self.gateFrames = false
-            self.skipFrames = 2 // the first frames after a switch can be dark / still settling
+            self.skipFrames = CaptureSpec.skipFramesAfterSwitch // build 62: the first frame is already upright
             self.awaitingFirstFrame = true
             self.wrongShapeRun = 0
         }
@@ -667,15 +696,11 @@ final class CameraEngine: NSObject, ObservableObject {
         }
         let rawOK = !video && (photoOutput.isAppleProRAWSupported || !photoOutput.availableRawPhotoPixelFormatTypes.isEmpty)
 
-        let zoom: CGFloat = macro ? 2 : lens.zoom
         if (try? dev.lockForConfiguration()) != nil {
-            dev.videoZoomFactor = max(1, min(zoom, dev.maxAvailableVideoZoomFactor))
             if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
             if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
             if dev.isSmoothAutoFocusSupported { dev.isSmoothAutoFocusEnabled = video }
-            // 30 fps is plenty for a viewfinder and for video; 24 when the phone is hot
-            Self.capFrameRate(dev, fps: fpsCap)
             dev.unlockForConfiguration()
         }
         let flashOK = video ? dev.hasTorch : !photoOutput.supportedFlashModes.filter { $0 != .off }.isEmpty
@@ -687,6 +712,24 @@ final class CameraEngine: NSObject, ObservableObject {
             if !flashOK { self.flash = .off }
         }
         if opts.manual { reapplyManual() }
+        if !prewarmed {
+            prewarmed = true
+            // build 62 (fast flips): once the first camera is up, make the other cameras' inputs and pick their
+            // formats in the background, so the first flip only swaps inputs
+            sessionQueue.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.prewarmInputs() }
+        }
+    }
+
+    /// Session queue: device, input and full-field formats for the selfie and the back "1" camera.
+    private func prewarmInputs() {
+        for (type, pos) in [(CaptureSpec.front, AVCaptureDevice.Position.front), (CaptureSpec.backOneX, .back)] {
+            let key = "\(type.rawValue)|\(pos.rawValue)"
+            guard let dev = deviceCache[key] ?? AVCaptureDevice.default(type, for: .video, position: pos) else { continue }
+            deviceCache[key] = dev
+            if inputCache[dev.uniqueID] == nil, let input = try? AVCaptureDeviceInput(device: dev) { inputCache[dev.uniqueID] = input }
+            _ = fullFieldFormat(for: dev, video: false)
+            _ = fullFieldFormat(for: dev, video: true)
+        }
     }
 
     private func configureAudio(video: Bool) {
@@ -704,29 +747,6 @@ final class CameraEngine: NSObject, ObservableObject {
             if let ain = audioInput { session.removeInput(ain); audioInput = nil }
             if session.outputs.contains(audioOutput) { session.removeOutput(audioOutput) }
         }
-    }
-
-    /// Build 55 (owner: quality like Apple's Camera): video records at 4K (3840x2160) on phones with the headroom
-    /// for it (6 GB memory or more: iPhone 13 Pro and later), the camera supports it, Low Power Mode is off and the
-    /// phone is not hot; otherwise 1080p as before. Checked each time the session is configured (mode, lens).
-    static func videoPreset(for dev: AVCaptureDevice) -> AVCaptureSession.Preset {
-        let fourK = AVCaptureSession.Preset.hd4K3840x2160
-        let info = ProcessInfo.processInfo
-        let roomy = info.physicalMemory >= 5_500 * 1_048_576
-        let calm = !info.isLowPowerModeEnabled && info.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
-        // build 60 (stability first after build 57's video-save crashes): 1080p by default; 4K only with the
-        // "video.4k" flag set (QA / a later Settings switch)
-        let wants4K = UserDefaults.standard.bool(forKey: "video.4k") || LaunchArgs.has("--video-4k")
-        if wants4K, roomy, calm, dev.supportsSessionPreset(fourK) { return fourK }
-        return .hd1920x1080
-    }
-
-    /// Build 55: the steadiest stabilization the format offers (cinematic extended, as Apple's Camera), else auto.
-    static func stabilization(for dev: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
-        let f = dev.activeFormat
-        if f.isVideoStabilizationModeSupported(.cinematicExtended) { return .cinematicExtended }
-        if f.isVideoStabilizationModeSupported(.cinematic) { return .cinematic }
-        return .auto
     }
 
     /// Largest supported size, or the one closest to 12 MP.
@@ -838,9 +858,10 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         if awaitingFirstFrame {
             // the first upright frame of the new camera: show it and uncover the viewfinder
             awaitingFirstFrame = false
+            noteFirstFrame()
             renderer.setFrozen(false)
             // the native layer shows the new camera a moment after the first data frame: keep the still over it
-            let lag = nativePreview ? 0.12 : 0
+            let lag = nativePreview ? CaptureSpec.nativeLag : 0
             DispatchQueue.main.asyncAfter(deadline: .now() + lag) { [weak self] in self?.endSwitch() }
         }
         handleFrame(img, time: time)
@@ -850,6 +871,23 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         }
     }
 }
+
+// MARK: - build 62: time to the first live frame (logged; read by the UI-test probe)
+extension CameraEngine {
+    /// Data queue: the first frame after a launch / flip / mode switch arrived.
+    fileprivate func noteFirstFrame() {
+        let ms = ttffClock > 0 ? Int(((CACurrentMediaTime() - ttffClock) * 1000).rounded()) : -1
+        let kind = ttffKind
+        CameraLog.log.notice("first frame after \(kind, privacy: .public): \(ms) ms")
+        DispatchQueue.main.async {
+            self.lastFirstFrameMs = ms
+            self.lastFirstFrameKind = kind
+            if kind == "launch", self.launchFirstFrameMs < 0 { self.launchFirstFrameMs = ms }
+        }
+    }
+}
+
+enum CameraLog { static let log = Logger(subsystem: "com.irqus.lahza", category: "camera") }
 
 // MARK: - health: interruptions, runtime errors and a frame watchdog
 // Owner (2026-12-11, build 52/53): "when I switched from photo to video the app froze, the picture stopped and
@@ -950,7 +988,8 @@ extension CameraEngine {
             EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
                                       recoveries: recoveryCount, mic: Feedback.recordingAudio, asleep: asleep, fps: Int(idleFps ? 24 : 30),
                                       surfaces: renderer.surfaceCount,
-                                      onScreen: nativePreview && !aidsPreview ? nativeOnScreen : renderer.target()?.window != nil)
+                                      onScreen: nativePreview && !aidsPreview ? nativeOnScreen : renderer.target()?.window != nil,
+                                      ttff: "ttff=\(lastFirstFrameMs) ttffkind=\(lastFirstFrameKind) launchttff=\(launchFirstFrameMs)")
         }
         guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
         let now = CACurrentMediaTime()
@@ -978,9 +1017,9 @@ extension CameraEngine {
 final class EngineProbe: ObservableObject {
     static let shared = EngineProbe()
     @Published private(set) var text = "frames=0 switching=0 mode=photo recoveries=0 mic=0 surfaces=0 onscreen=0 mem=0 cpu=0"
-    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool, asleep: Bool, fps: Int, surfaces: Int, onScreen: Bool) {
+    func update(frames: Int, switching: Bool, video: Bool, recoveries: Int, mic: Bool, asleep: Bool, fps: Int, surfaces: Int, onScreen: Bool, ttff: String = "") {
         MainLag.shared.start()
-        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) asleep=\(asleep ? 1 : 0) idlefps=\(fps) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs()) \(MainLag.shared.summary())"
+        let t = "frames=\(frames) switching=\(switching ? 1 : 0) mode=\(video ? "video" : "photo") recoveries=\(recoveries) mic=\(mic ? 1 : 0) surfaces=\(surfaces) onscreen=\(onScreen ? 1 : 0) asleep=\(asleep ? 1 : 0) idlefps=\(fps) mem=\(Self.footprintMB()) cpu=\(Self.cpuMs()) \(ttff) \(MainLag.shared.summary())"
         if t != text { text = t }
     }
 }

@@ -147,7 +147,7 @@ struct ViewfinderView: View {
                     // the selected look as a light overlay (the full look is baked into every photo and video)
                     // (only over Apple's preview: the Core Image surface already draws the full look; UI tests can force
                     // it over the demo picture with -tintcheck <look> to check the blend)
-                    if engine.nativePreview && !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
+                    if engine.nativePreview && !engine.aidsPreview { AsyncLookTint(lookID: model.look.id) }
                     if let check = LaunchArgs.value("-tintcheck") { LookTintOverlay(tint: LookOverlayTint.of(check)) }
                     // build 60: the last frame, blurred, over a camera / mode switch (no black gap)
                     if engine.switching, let still = engine.switchStill {
@@ -562,12 +562,18 @@ struct SwitchCover: ViewModifier {
             .blur(radius: switching ? 14 : 0)
             .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .onChange(of: switching) { _, on in
+                // build 62 (owner, b61 recording: black for 1-2 s on every flip): the picture no longer waits
+                // edge-on (= black glass) until the new camera's first frame. It turns over in 0.28 s on its own
+                // clock and lands showing the blurred last frame; the new camera un-blurs it when it is live.
                 if on && flipping {
-                    withAnimation(.easeIn(duration: 0.16)) { angle = 90 }
+                    withAnimation(.easeIn(duration: 0.13)) { angle = 90 }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
+                        var t = Transaction(); t.disablesAnimations = true
+                        withTransaction(t) { angle = -90 }
+                        withAnimation(.easeOut(duration: 0.15)) { angle = 0 }
+                    }
                 } else if !on && angle != 0 {
-                    var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { angle = -90 }
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { angle = 0 }
+                    withAnimation(.easeOut(duration: 0.12)) { angle = 0 }
                 }
             }
     }
