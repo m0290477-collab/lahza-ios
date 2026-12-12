@@ -1,15 +1,11 @@
-# Lahza (app/, XcodeGen project generated on the runner) - TestFlight build on GitHub-hosted macOS: fetch signing files, set build number, build IPA,
-# upload to App Store Connect for TestFlight ONLY (never submits for App Review or external testing).
-#
-# Safe for a PUBLIC repo:
-#   - Manual only (workflow_dispatch), and the job runs only when the owner dispatches it.
-#   - Token is read-only. No artifacts are uploaded (no IPA, no logs, no keys).
-#   - Signing values come either from repository secrets (if set) or from ONE per-run input `blob`
-#     (base64 JSON with APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
-#     APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY). The blob is read from the event file on
-#     the runner, never through env/expressions, so it is never echoed in a step header; every value
-#     and every key line is masked before use. Nothing is ever echoed; no `set -x`.
-#   - Delete each release run after it finishes (its log is public on a public repo).
+# Lahza R1 (app2/, XcodeGen project generated on the runner): gates first, then TestFlight.
+#   1. source gates (no legacy symbols, no Arabic, no "iPhone" in new strings)
+#   2. simulator build + unit tests (ThemeWorldDecode, VariantLayout, Contrast, Migration, CaptureSpec, CaptureAngle)
+#   3. UI gate tests (launch, rapid taps, drawer, Settings, theme cycle, worlds, album, Pro gate)
+#   4. only if 1-3 pass and upload=yes: signed IPA + upload to App Store Connect for TestFlight ONLY
+#      (never submits for App Review or external testing).
+# Safe for a PUBLIC repo: manual only, read-only token, signing values from secrets or one masked per-run blob,
+# nothing echoed, no IPA uploaded as an artifact. Delete each run after it finishes (public logs).
 name: testflight
 on:
   workflow_dispatch:
@@ -17,19 +13,23 @@ on:
       build:
         description: "Build number (CFBundleVersion), digits only"
         required: true
-        default: "1"
+        default: "67"
       blob:
         description: "Signing values: base64 JSON (leave empty if repository secrets are set)"
         required: false
         default: ""
       upload:
-        description: "yes = signed IPA + TestFlight upload; no = unsigned compile check only"
+        description: "yes = gates then signed IPA + TestFlight upload; no = gates only"
         required: false
         default: "yes"
       runner:
-        description: "Runner label (macos-26 or macos-15)"
+        description: "Runner label"
         required: false
         default: "macos-26"
+      tests:
+        description: "all | unit | none (none = compile only; never with upload=yes)"
+        required: false
+        default: "all"
 permissions:
   contents: read
 concurrency:
@@ -37,16 +37,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   testflight:
-    # Only the owner can dispatch; never run for anyone else even if triggers change.
     if: github.actor == 'm0290477-collab' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     env:
       BUNDLE_ID: com.irqus.lahza
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Gate 1 - source checks
+        run: |
+          bash tools/source_gates.sh
+          if [ "${{ inputs.upload }}" != "no" ] && [ "${{ inputs.tests }}" = "none" ]; then echo "upload needs the test gates"; exit 1; fi
       - name: Signing values
         if: inputs.upload != 'no'
         env:
@@ -77,34 +80,72 @@ jobs:
                       if line.strip() and "BEGIN" not in line and "END" not in line:
                           print(f"::add-mask::{line.strip()}")
                   f.write(f"{k}<<__LAHZA_EOF__\n{v}\n__LAHZA_EOF__\n")
-          print("signing values loaded (" + ("per-run input" if raw else "repository secrets") + ")")
+          print("signing values loaded")
           PY
       - name: Xcode + tools
         run: |
-          ls -d /Applications/Xcode*.app || true
           X=$(ls -d /Applications/Xcode_2*.app | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$X"; xcodebuild -version
-          python3 -m pip install --quiet --break-system-packages codemagic-cli-tools || python3 -m pip install --quiet codemagic-cli-tools
+          if [ "${{ inputs.upload }}" != "no" ]; then python3 -m pip install --quiet --break-system-packages codemagic-cli-tools || python3 -m pip install --quiet codemagic-cli-tools; fi
       - name: Generate Xcode project (XcodeGen)
         run: |
           curl -sSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xg.zip && unzip -q /tmp/xg.zip -d /tmp/xg || brew install xcodegen
           XG=/tmp/xg/xcodegen/bin/xcodegen; [ -x "$XG" ] || XG=$(which xcodegen)
-          python3 tools/odr_films.py
-          "$XG" generate --spec app/project.yml
-          ls app
-      - name: Compile check (no signing, no upload)
-        if: inputs.upload == 'no'
+          python3 tools/gen_project.py
+          "$XG" generate --spec app2/project.yml
+          python3 - <<'PYX'
+          import glob, re
+          for p in glob.glob("app2/Lahza.xcodeproj/xcshareddata/xcschemes/*.xcscheme"):
+              s = open(p).read()
+              m = re.search(r"<StoreKitConfigurationFileReference[^>]*>\s*</StoreKitConfigurationFileReference>|<StoreKitConfigurationFileReference[^>]*/>", s)
+              if m and "<TestAction" in s and "StoreKitConfigurationFileReference" not in s[s.find("<TestAction"):s.find("</TestAction>")]:
+                  ta = s.find(">", s.find("<TestAction")) + 1
+                  s = s[:ta] + "\n      " + m.group(0) + s[ta:]
+                  open(p, "w").write(s)
+          PYX
+      - name: Gate 2 - simulator build
         run: |
-          xcodebuild -project app/Lahza.xcodeproj -scheme Lahza -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > /tmp/compile.log 2>&1 || {
-            echo "==== COMPILE ERRORS ===="
-            grep -E "error:" /tmp/compile.log | sort -u | head -150
-            echo "==== OTHER FAILURE LINES ===="
-            grep -n -i -E "error|failed|fatal|exit code|Command .* failed" /tmp/compile.log | grep -v -E "warning:|-Werror|error-limit|errors-only" | sort -u | head -60
-            echo "==== LOG TAIL ===="
-            tail -60 /tmp/compile.log | cut -c1-400
-            exit 1
-          }
-          echo "compile ok"
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x['identifier'] for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x.get('isAvailable')];print(r[-1])")
+          DT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;rt=sys.argv[1];r=[x for x in json.load(sys.stdin)['runtimes'] if x['identifier']==rt][0];n=[(d['name'],d['identifier']) for d in r['supportedDeviceTypes'] if d['name'].startswith('iPhone') and 'Pro' in d['name'] and 'Max' not in d['name']];print(n[-1][1])" "$RT")
+          U=$(xcrun simctl create lz_gate "$DT" "$RT"); echo "SIM=$U" >> $GITHUB_ENV
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+          xcodebuild -project app2/Lahza.xcodeproj -scheme Lahza -configuration Debug -destination "id=$U" -derivedDataPath build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/build.log 2>&1 || {
+            echo "==== COMPILE ERRORS ===="; grep -E "error:" /tmp/build.log | sort -u | head -200
+            echo "==== CONTEXT ===="; grep -E "error:" -A3 /tmp/build.log | head -120
+            echo "==== TAIL ===="; tail -40 /tmp/build.log | cut -c1-300; exit 1; }
+          grep -E "warning: .*(never used|was never mutated)" /tmp/build.log | sort -u | head -40 || true
+          echo "build ok"
+      - name: Gate 3 - unit tests
+        if: inputs.tests != 'none'
+        run: |
+          xcodebuild -project app2/Lahza.xcodeproj -scheme Lahza -destination "id=$SIM" -derivedDataPath build/dd \
+            -only-testing:LahzaTests -resultBundlePath out/unit.xcresult test-without-building > /tmp/unit.log 2>&1; R=$?
+          grep -E "Test Case .*(passed|failed)|error: |XCTAssert" /tmp/unit.log | sed 's/^.*Test Case/Test Case/' | head -150
+          grep -E "Executed [0-9]+ tests" /tmp/unit.log | tail -2
+          exit $R
+      - name: Gate 4 - UI gate tests
+        if: inputs.tests == 'all'
+        run: |
+          xcodebuild -project app2/Lahza.xcodeproj -scheme Lahza -destination "id=$SIM" -derivedDataPath build/dd \
+            -only-testing:LahzaUITests/GateUITests -resultBundlePath out/ui.xcresult test-without-building > /tmp/ui.log 2>&1; R=$?
+          grep -E "Test Case .*(passed|failed)|error: |GATE_|LAUNCH_" /tmp/ui.log | sed 's/^.*Test Case/Test Case/' | head -150
+          grep -E "Executed [0-9]+ tests" /tmp/ui.log | tail -2
+          exit $R
+      - name: Test screenshots
+        if: always() && inputs.tests == 'all'
+        run: |
+          mkdir -p out/shots
+          for r in out/ui.xcresult; do
+            [ -d "$r" ] && xcrun xcresulttool export attachments --path "$r" --output-path out/shots > /dev/null 2>&1 || true
+          done
+          ls out/shots | head -60 || true
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.tests == 'all'
+        with:
+          name: gate-shots
+          path: out/shots
+          retention-days: 3
       - name: Signing
         if: inputs.upload != 'no'
         run: |
@@ -114,21 +155,19 @@ jobs:
             app-store-connect fetch-signing-files "$B" --type IOS_APP_STORE --create --strict-match-identifier
           done
           keychain add-certificates
-          xcode-project use-profiles --project app/Lahza.xcodeproj
+          xcode-project use-profiles --project app2/Lahza.xcodeproj
       - name: Build number
+        if: inputs.upload != 'no'
         env:
           LAHZA_BUILD: ${{ inputs.build }}
         run: |
           [[ "$LAHZA_BUILD" =~ ^[0-9]{1,5}$ ]] || { echo "build must be digits"; exit 1; }
-          cd app && agvtool new-version -all "$LAHZA_BUILD"
+          cd app2 && agvtool new-version -all "$LAHZA_BUILD"
       - name: Build IPA
         if: inputs.upload != 'no'
         run: |
-          xcode-project build-ipa --project app/Lahza.xcodeproj --scheme Lahza || {
-            echo "==== COMPILE ERRORS ===="
-            grep -h -E "error:|: error" /tmp/xcodebuild_logs/*.log | sort -u | head -120
-            exit 1
-          }
+          xcode-project build-ipa --project app2/Lahza.xcodeproj --scheme Lahza || {
+            echo "==== COMPILE ERRORS ===="; grep -h -E "error:|: error" /tmp/xcodebuild_logs/*.log | sort -u | head -120; exit 1; }
       - name: Upload to App Store Connect (TestFlight only, no review submission)
         if: inputs.upload != 'no'
         run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"

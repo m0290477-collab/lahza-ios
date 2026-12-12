@@ -1,0 +1,4265 @@
+{
+ "schema": 1,
+ "variants": {
+  "deck": {
+   "name": "Instrument Deck"
+  },
+  "instant": {
+   "name": "Instant Body"
+  },
+  "toy": {
+   "name": "Toy Box"
+  },
+  "console": {
+   "name": "Jewellery Console"
+  },
+  "arcade": {
+   "name": "Arcade Cabinet"
+  },
+  "radio": {
+   "name": "Radio Set"
+  },
+  "lever": {
+   "name": "Mechanical Lever"
+  },
+  "arch": {
+   "name": "Lantern Arch"
+  }
+ },
+ "themes": [
+  {
+   "id": "coral",
+   "number": 13,
+   "name": "Coral",
+   "group": "classic",
+   "free": true,
+   "variant": "instant",
+   "palette": {
+    "body": "#EF8676",
+    "body2": "#D96B5C",
+    "accent": "#8DB8E6",
+    "cream": "#F8EEDC",
+    "ink": "#3A2A26",
+    "glow": "#FFD9A8",
+    "bg_top": "#F6E6D6",
+    "bg_bottom": "#E9CDB8"
+   },
+   "materials": {
+    "body": {
+     "kind": "soft",
+     "color": "#EF8676",
+     "color2": null,
+     "texture": "coral/body.jpg"
+    },
+    "deck": {
+     "kind": "soft",
+     "color": "#E8786A",
+     "color2": null,
+     "texture": "coral/deck.jpg"
+    },
+    "controls": {
+     "kind": "ceramic",
+     "color": "#F8EEDC",
+     "color2": null,
+     "texture": "coral/controls.jpg"
+    },
+    "trim": {
+     "kind": "gloss",
+     "color": "#8DB8E6",
+     "color2": null,
+     "texture": "coral/trim.jpg"
+    },
+    "board": {
+     "kind": "concrete",
+     "color": "#9A958D",
+     "color2": null,
+     "texture": "coral/board.jpg"
+    },
+    "panel": {
+     "kind": "soft",
+     "color": "#F3E3D3",
+     "color2": null,
+     "texture": "coral/panel.jpg"
+    }
+   },
+   "normalMap": "coral/normal_deck.png",
+   "fonts": {
+    "display": "Fredoka.ttf",
+    "label": "Quicksand.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=48) chunky sky-blue bezel",
+    "shutter": "cream ceramic dome, sky-blue ring",
+    "dial": "cream thumb-roller with coral window",
+    "switches": "cream sliders on side rail",
+    "counter": "cream flip digits",
+    "timer": "mini cream knob",
+    "album": "fanned stack of 3 prints",
+    "nameplate": "debossed coral plate, cream letters",
+    "pro": "cream pull tab",
+    "flash": "rounded cream flash bump with sky-blue lens",
+    "strap": "woven cream cotton strap",
+    "ornament": "none"
+   },
+   "motion": {
+    "spring": "response 0.38 damping 0.72",
+    "transition": "print-slide (screens slide up like a print leaving the slot)",
+    "idle": "gentle 1.5 px breathing sheen on the body"
+   },
+   "soundPack": "coral",
+   "album": {
+    "surface": "concrete",
+    "attach": "washi tape with handwritten capture date (Kalam), video tapes show triangle + duration",
+    "layout": "3-col grid, small random tilt (-2.5..2.5 deg)",
+    "header": "round ceramic pucks (back, pin, heart) + coral share puck; \"6 prints\" written on a washi strip"
+   },
+   "printFrame": "cream instant frame, small coral dot in the chin",
+   "develop": "print slides down out of the slot, image fades from milky cyan to full colour over 3.2 s",
+   "settings": {
+    "bg": "warm cream gradient",
+    "card": "soft coral-cream panel with rounded 28pt corners",
+    "list": "grouped list",
+    "icons": "cream ceramic chips with coral glyphs",
+    "cta": "coral pill"
+   },
+   "screens": {
+    "viewer": "prints shown on the concrete board; viewer opens the print straight with tape lifted",
+    "chooser": "camera rotates on a cream turntable",
+    "share": "cream card with washi-taped print",
+    "empty": "a single strip of washi tape on concrete: \"No prints yet. Take one.\"",
+    "toast": "washi strip slides in from the left with handwritten text",
+    "permission": "a polaroid with the camera icon drawn in marker"
+   },
+   "signature": "Signature: the print ejects downward out of the bottom slot and you flick it up into the stack.",
+   "iconVariant": "coral instant camera front",
+   "lensTint": "warm coral glow on soft lenses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 48
+    },
+    "shutter": "ring",
+    "glyph": "none",
+    "look": "roller",
+    "switch": "slide",
+    "counter": "flip",
+    "timer": "knob",
+    "album": "fanned",
+    "nameplate": "plaque",
+    "pro": "tab",
+    "ornament": "none",
+    "develop": "slideDown",
+    "albumLayout": "tilted",
+    "attach": "washi",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "ejectDownFlickUp",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.38,
+     "damping": 0.72
+    }
+   },
+   "textures": {
+    "body": "w_coral_body",
+    "deck": "w_coral_deck",
+    "controls": "w_coral_controls",
+    "trim": "w_coral_trim",
+    "board": "w_coral_board",
+    "panel": "w_coral_panel"
+   },
+   "fontFiles": {
+    "display": "Fredoka",
+    "label": "Quicksand"
+   }
+  },
+  {
+   "id": "sunny",
+   "number": 16,
+   "name": "Sunny",
+   "group": "classic",
+   "free": true,
+   "variant": "radio",
+   "palette": {
+    "body": "#FCC94A",
+    "body2": "#E8AE2A",
+    "accent": "#2EA3A3",
+    "cream": "#FFF6DC",
+    "ink": "#2B2A1E",
+    "glow": "#FFE27A",
+    "bg_top": "#FFF0C4",
+    "bg_bottom": "#F2D58E"
+   },
+   "materials": {
+    "body": {
+     "kind": "enamel",
+     "color": "#FCC94A",
+     "color2": null,
+     "texture": "sunny/body.jpg"
+    },
+    "deck": {
+     "kind": "enamel",
+     "color": "#F6BE3C",
+     "color2": null,
+     "texture": "sunny/deck.jpg"
+    },
+    "controls": {
+     "kind": "anodized",
+     "color": "#2EA3A3",
+     "color2": null,
+     "texture": "sunny/controls.jpg"
+    },
+    "trim": {
+     "kind": "chrome",
+     "color": "#D8DADE",
+     "color2": null,
+     "texture": "sunny/trim.jpg"
+    },
+    "board": {
+     "kind": "wood",
+     "color": "#C9A27A",
+     "color2": "#8E6A47",
+     "texture": "sunny/board.jpg"
+    },
+    "panel": {
+     "kind": "enamel",
+     "color": "#FFEDB8",
+     "color2": null,
+     "texture": "sunny/panel.jpg"
+    }
+   },
+   "normalMap": "sunny/normal_deck.png",
+   "fonts": {
+    "display": "Righteous-Regular.ttf",
+    "label": "SpaceGrotesk.ttf"
+   },
+   "parts": {
+    "viewfinder": "tv(rounded-square) with chrome ring",
+    "shutter": "teal knob in a chrome speaker grille",
+    "dial": "full-width tuning window, cream scale, red needle",
+    "switches": "three cream piano keys",
+    "counter": "small round needle meter (0-9 then digits)",
+    "timer": "piano key with clock glyph",
+    "album": "round chrome porthole",
+    "nameplate": "chrome script badge \"Sunny\"",
+    "pro": "band lever (AM/FM style, reads LOOKS/PRO)",
+    "flash": "chrome hood",
+    "strap": "teal canvas strap with brass clip",
+    "ornament": "telescopic antenna stub top-left"
+   },
+   "motion": {
+    "spring": "response 0.32 damping 0.8",
+    "transition": "horizontal slide like a tuning sweep with a 2-frame static flicker",
+    "idle": "needle drifts 1 px"
+   },
+   "soundPack": "sunny",
+   "album": {
+    "surface": "sun-bleached wood planks",
+    "attach": "wooden clothes-pegs on a twine line (2 rows)",
+    "layout": "prints hang from two washing lines, swaying 1 deg",
+    "header": "teal enamel buttons"
+   },
+   "printFrame": "white frame with a thin teal stripe",
+   "develop": "print slides out sideways like a ticket, warms from pale yellow",
+   "settings": {
+    "bg": "yellow-to-cream sun gradient",
+    "card": "enamel cards with chrome edge, 20pt corners",
+    "list": "grouped list with chrome dividers",
+    "icons": "teal round chips",
+    "cta": "teal enamel pill"
+   },
+   "screens": {
+    "viewer": "print unclipped from the line and laid flat on the planks",
+    "chooser": "radio dial scrolls through cameras",
+    "share": "postcard with a teal border and a stamp",
+    "empty": "an empty washing line with two pegs",
+    "toast": "a paper ticket pops up from the bottom",
+    "permission": "a radio with the camera icon in the speaker grille"
+   },
+   "signature": "Signature: tune the look by dragging the needle across the radio dial; a short beach-radio static plays between looks.",
+   "iconVariant": "yellow radio-camera with teal dial",
+   "lensTint": "sunny highlights, freckles, sunglasses lens is teal",
+   "r1": {
+    "bezel": {
+     "shape": "tv",
+     "radius": 36
+    },
+    "shutter": "knob",
+    "glyph": "none",
+    "look": "tuning",
+    "switch": "piano",
+    "counter": "needle",
+    "timer": "pianokey",
+    "album": "porthole",
+    "nameplate": "script",
+    "pro": "bandlever",
+    "ornament": "antenna",
+    "develop": "sideTicket",
+    "albumLayout": "lines",
+    "attach": "peg",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "tuneNeedle",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.32,
+     "damping": 0.8
+    }
+   },
+   "textures": {
+    "body": "w_sunny_body",
+    "deck": "w_sunny_deck",
+    "controls": "w_sunny_controls",
+    "trim": "w_sunny_trim",
+    "board": "w_sunny_board",
+    "panel": "w_sunny_panel"
+   },
+   "fontFiles": {
+    "display": "Righteous-Regular",
+    "label": "SpaceGrotesk"
+   }
+  },
+  {
+   "id": "night",
+   "number": 17,
+   "name": "Night",
+   "group": "classic",
+   "free": true,
+   "variant": "deck",
+   "palette": {
+    "body": "#36383F",
+    "body2": "#232326",
+    "accent": "#FA8533",
+    "cream": "#F1E6D2",
+    "ink": "#F1E6D2",
+    "glow": "#FF9A4A",
+    "bg_top": "#1B1B1E",
+    "bg_bottom": "#0E0E10"
+   },
+   "materials": {
+    "body": {
+     "kind": "brushed",
+     "color": "#3A3A3E",
+     "color2": null,
+     "texture": "night/body.jpg"
+    },
+    "deck": {
+     "kind": "brushed",
+     "color": "#3A3A3E",
+     "color2": null,
+     "texture": "night/deck.jpg"
+    },
+    "controls": {
+     "kind": "silver",
+     "color": "#C9CBCF",
+     "color2": null,
+     "texture": "night/controls.jpg"
+    },
+    "trim": {
+     "kind": "anodized",
+     "color": "#FA8533",
+     "color2": null,
+     "texture": "night/trim.jpg"
+    },
+    "board": {
+     "kind": "brushed",
+     "color": "#2E2E32",
+     "color2": null,
+     "texture": "night/board.jpg"
+    },
+    "panel": {
+     "kind": "brushed",
+     "color": "#2E2E32",
+     "color2": null,
+     "texture": "night/panel.jpg"
+    }
+   },
+   "normalMap": "night/normal_deck.png",
+   "fonts": {
+    "display": "SpaceGrotesk.ttf",
+    "label": "system (SF Pro Bold)"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=40) orange anodised bezel",
+    "shutter": "orange candy dome in a knurled orange collar with silver diamond-cut ring",
+    "dial": "silver knurled knob with orange index and sun mark",
+    "switches": "machined slide rails with knurled orange pucks",
+    "counter": "black drum digits 003",
+    "timer": "alu key OFF",
+    "album": "big framed photo well with orange count jewel",
+    "nameplate": "steel plaque N\u00b017 NIGHT with screws",
+    "pro": "graphite pull bar with knurled ends",
+    "flash": "orange anodised block",
+    "strap": "grey nylon strap with steel ring",
+    "ornament": "screws in every corner"
+   },
+   "motion": {
+    "spring": "response 0.28 damping 0.9 (crisp, no bounce)",
+    "transition": "machined slide with a 1 px overshoot and a metal tick",
+    "idle": "gyro sheen on brushed metal"
+   },
+   "soundPack": "night",
+   "album": {
+    "surface": "machined magnet deck (graphite plate with milled grid)",
+    "attach": "orange anodised magnets",
+    "layout": "strict 3-col grid, no tilt",
+    "header": "silver machined buttons"
+   },
+   "printFrame": "black frame with silver hairline",
+   "develop": "print slides up from the slot, develops with a scanline from top to bottom",
+   "settings": {
+    "bg": "graphite brushed",
+    "card": "brushed panels with corner screws, 36pt corners",
+    "list": "grouped list, engraved captions",
+    "icons": "silver pucks, orange for the active row",
+    "cta": "orange anodised pill"
+   },
+   "screens": {
+    "viewer": "print lifts off its magnets, shadow grows",
+    "chooser": "camera on a machined turntable",
+    "share": "graphite card, orange hairline",
+    "empty": "an empty magnet deck with one magnet",
+    "toast": "engraved plate slides in from the top",
+    "permission": "machined plate with an engraved camera"
+   },
+   "signature": "Signature: two-stage shutter (half-press locks AE/AF with a click), detented dial with a faint ratchet.",
+   "iconVariant": "3D lens (current app icon)",
+   "lensTint": "orange HUD-style lenses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 40
+    },
+    "shutter": "ring",
+    "glyph": "diamond",
+    "look": "knurled",
+    "switch": "slide",
+    "counter": "drum",
+    "timer": "key",
+    "album": "well",
+    "nameplate": "plaque",
+    "pro": "bar",
+    "ornament": "screws",
+    "develop": "scanline",
+    "albumLayout": "grid",
+    "attach": "magnet",
+    "dateForm": "lcd",
+    "settingsList": "grouped",
+    "signature": "twoStage",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.28,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_night_body",
+    "deck": "w_night_deck",
+    "controls": "w_night_controls",
+    "trim": "w_night_trim",
+    "board": "w_night_board",
+    "panel": "w_night_panel"
+   },
+   "fontFiles": {
+    "display": "SpaceGrotesk",
+    "label": "system"
+   }
+  },
+  {
+   "id": "funny",
+   "number": 1,
+   "name": "Funny",
+   "group": "mood",
+   "free": true,
+   "variant": "toy",
+   "palette": {
+    "body": "#FFD43B",
+    "body2": "#F2B705",
+    "accent": "#3EC1F3",
+    "cream": "#FFFFFF",
+    "ink": "#2A2200",
+    "glow": "#FF5FA2",
+    "bg_top": "#FFF8DD",
+    "bg_bottom": "#FFE9A8"
+   },
+   "materials": {
+    "body": {
+     "kind": "gloss",
+     "color": "#FFD43B",
+     "color2": null,
+     "texture": "funny/body.jpg"
+    },
+    "deck": {
+     "kind": "gloss",
+     "color": "#FFCF2E",
+     "color2": null,
+     "texture": "funny/deck.jpg"
+    },
+    "controls": {
+     "kind": "gloss",
+     "color": "#3EC1F3",
+     "color2": null,
+     "texture": "funny/controls.jpg"
+    },
+    "trim": {
+     "kind": "gloss",
+     "color": "#FF7A1A",
+     "color2": null,
+     "texture": "funny/trim.jpg"
+    },
+    "board": {
+     "kind": "cork",
+     "color": "#C79A62",
+     "color2": null,
+     "texture": "funny/board.jpg"
+    },
+    "panel": {
+     "kind": "gloss",
+     "color": "#FFF3C2",
+     "color2": null,
+     "texture": "funny/panel.jpg"
+    }
+   },
+   "normalMap": "funny/normal_deck.png",
+   "fonts": {
+    "display": "LuckiestGuy-Regular.ttf",
+    "label": "Fredoka.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=70) fat orange bezel with googly-eye rivets",
+    "shutter": "giant red-pink glossy dome (centre)",
+    "dial": "chunky blue gear wheel right",
+    "switches": "paired bubble buttons",
+    "counter": "three-bead abacus",
+    "timer": "wind-up key",
+    "album": "round bubble window left",
+    "nameplate": "die-cut sticker \"FUNNY\"",
+    "pro": "pull-string with a bead",
+    "flash": "pink pill flash",
+    "strap": "rainbow lanyard",
+    "ornament": "springy antenna with a ball on top that wobbles on shutter"
+   },
+   "motion": {
+    "spring": "response 0.45 damping 0.45 (bouncy)",
+    "transition": "pop-in with squash and stretch",
+    "idle": "antenna ball sways"
+   },
+   "soundPack": "funny",
+   "album": {
+    "surface": "cork board",
+    "attach": "colourful push-pins + random stickers",
+    "layout": "scatter with big tilts (-8..8 deg), overlapping",
+    "header": "glossy bubble buttons"
+   },
+   "printFrame": "white frame with confetti in the chin",
+   "develop": "print pops out with a spring, spins once and lands",
+   "settings": {
+    "bg": "lemon gradient with dots",
+    "card": "bubbly separate cards, 32pt corners, thick soft shadow",
+    "list": "separate cards (one per row)",
+    "icons": "glossy coloured balls",
+    "cta": "orange glossy pill"
+   },
+   "screens": {
+    "viewer": "print bounces to centre",
+    "chooser": "cameras bounce on a trampoline-like carousel",
+    "share": "sticker-bombed card",
+    "empty": "a sad bead abacus: \"Nothing here yet!\"",
+    "toast": "speech bubble pops from the bottom",
+    "permission": "a cartoon-free toy camera made of the same glossy parts"
+   },
+   "signature": "Signature: shutter dome squashes and the antenna ball boings; shaking the phone makes the body jiggle.",
+   "iconVariant": "yellow toy camera",
+   "lensTint": "all fun lenses; googly eyes",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 70
+    },
+    "shutter": "dome",
+    "glyph": "none",
+    "look": "gear",
+    "switch": "bubble",
+    "counter": "abacus",
+    "timer": "windup",
+    "album": "bubble",
+    "nameplate": "sticker",
+    "pro": "bead",
+    "ornament": "antenna",
+    "develop": "springPop",
+    "albumLayout": "scatter",
+    "attach": "pushpin",
+    "dateForm": "handwritten",
+    "settingsList": "cards",
+    "signature": "wobbleAntenna",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.45,
+     "damping": 0.45
+    }
+   },
+   "textures": {
+    "body": "w_funny_body",
+    "deck": "w_funny_deck",
+    "controls": "w_funny_controls",
+    "trim": "w_funny_trim",
+    "board": "w_funny_board",
+    "panel": "w_funny_panel"
+   },
+   "fontFiles": {
+    "display": "LuckiestGuy-Regular",
+    "label": "Fredoka"
+   }
+  },
+  {
+   "id": "love",
+   "number": 2,
+   "name": "Love",
+   "group": "mood",
+   "free": true,
+   "variant": "console",
+   "palette": {
+    "body": "#FF8FB1",
+    "body2": "#E8436F",
+    "accent": "#E8436F",
+    "cream": "#FFE3EC",
+    "ink": "#5A1A2C",
+    "glow": "#FFC2D4",
+    "bg_top": "#FFF3F7",
+    "bg_bottom": "#FFD9E6"
+   },
+   "materials": {
+    "body": {
+     "kind": "velvet",
+     "color": "#E87A9C",
+     "color2": null,
+     "texture": "love/body.jpg"
+    },
+    "deck": {
+     "kind": "velvet",
+     "color": "#D9668A",
+     "color2": null,
+     "texture": "love/deck.jpg"
+    },
+    "controls": {
+     "kind": "rosegold",
+     "color": "#E7B3A1",
+     "color2": null,
+     "texture": "love/controls.jpg"
+    },
+    "trim": {
+     "kind": "pearl",
+     "color": "#FFF1F4",
+     "color2": null,
+     "texture": "love/trim.jpg"
+    },
+    "board": {
+     "kind": "quilt",
+     "color": "#E9A3B8",
+     "color2": null,
+     "texture": "love/board.jpg"
+    },
+    "panel": {
+     "kind": "velvet",
+     "color": "#F4C3D2",
+     "color2": null,
+     "texture": "love/panel.jpg"
+    }
+   },
+   "normalMap": "love/normal_deck.png",
+   "fonts": {
+    "display": "Pacifico-Regular.ttf",
+    "label": "CormorantGaramond.ttf"
+   },
+   "parts": {
+    "viewfinder": "oval cameo with rose-gold rope rim",
+    "shutter": "heart medallion in rose gold with a ruby enamel centre",
+    "dial": "rose-gold bezel ring with tiny hearts as detents",
+    "switches": "two pearl toggles",
+    "counter": "engraved rose-gold window",
+    "timer": "small heart key",
+    "album": "oval locket frame",
+    "nameplate": "rose-gold script plate \"Love\"",
+    "pro": "satin ribbon pull",
+    "flash": "rose-gold heart-shaped flash",
+    "strap": "satin ribbon strap",
+    "ornament": "a bow on the top-left corner"
+   },
+   "motion": {
+    "spring": "response 0.5 damping 0.85 (soft)",
+    "transition": "lid opens / soft dissolve with drifting rose dust",
+    "idle": "slow heartbeat glow on the medallion every 4 s"
+   },
+   "soundPack": "love",
+   "album": {
+    "surface": "tufted quilted satin (keepsake box lid)",
+    "attach": "rose-gold photo corners",
+    "layout": "2-col larger prints, gentle tilt, a pressed petal between some",
+    "header": "pearl buttons"
+   },
+   "printFrame": "blush frame with tiny heart in the chin",
+   "develop": "print rises out of the velvet slot, develops warm from pink",
+   "settings": {
+    "bg": "blush gradient",
+    "card": "velvet cards with rose-gold piping",
+    "list": "grouped list, script headings",
+    "icons": "pearl chips",
+    "cta": "rose-gold pill"
+   },
+   "screens": {
+    "viewer": "print lifts from its corners like being taken out of a box",
+    "chooser": "cameras on a velvet tray",
+    "share": "love-letter envelope card",
+    "empty": "an empty velvet box: \"Keep your first moment here.\"",
+    "toast": "a ribbon tag slides down",
+    "permission": "a sealed envelope with a camera wax seal"
+   },
+   "signature": "Signature: hold the heart shutter for 0.6 s to fire with a heartbeat haptic (tap fires normally).",
+   "iconVariant": "rose velvet camera with heart shutter",
+   "lensTint": "hearts, blush, soft glow lenses lead",
+   "r1": {
+    "bezel": {
+     "shape": "oval",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "heart",
+    "look": "bezel",
+    "switch": "pearl",
+    "counter": "window",
+    "timer": "key",
+    "album": "locket",
+    "nameplate": "script",
+    "pro": "ribbon",
+    "ornament": "bow",
+    "develop": "velvetRise",
+    "albumLayout": "grid2",
+    "attach": "corner",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "heartbeatHold",
+    "chooserStage": "tray",
+    "spring": {
+     "response": 0.5,
+     "damping": 0.85
+    }
+   },
+   "textures": {
+    "body": "w_love_body",
+    "deck": "w_love_deck",
+    "controls": "w_love_controls",
+    "trim": "w_love_trim",
+    "board": "w_love_board",
+    "panel": "w_love_panel"
+   },
+   "fontFiles": {
+    "display": "Pacifico-Regular",
+    "label": "CormorantGaramond"
+   }
+  },
+  {
+   "id": "nostalgia",
+   "number": 8,
+   "name": "Nostalgia",
+   "group": "mood",
+   "free": true,
+   "variant": "lever",
+   "palette": {
+    "body": "#EFE3C8",
+    "body2": "#6B4A2E",
+    "accent": "#D9813B",
+    "cream": "#F8F1E2",
+    "ink": "#3A2A1A",
+    "glow": "#F2B36B",
+    "bg_top": "#F8F1E2",
+    "bg_bottom": "#EBDCC0"
+   },
+   "materials": {
+    "body": {
+     "kind": "wood",
+     "color": "#7A5233",
+     "color2": "#4E321C",
+     "texture": "nostalgia/body.jpg"
+    },
+    "deck": {
+     "kind": "satin",
+     "color": "#B9B4AA",
+     "color2": null,
+     "texture": "nostalgia/deck.jpg"
+    },
+    "controls": {
+     "kind": "chrome",
+     "color": "#D7D4CC",
+     "color2": null,
+     "texture": "nostalgia/controls.jpg"
+    },
+    "trim": {
+     "kind": "leather",
+     "color": "#EFE3C8",
+     "color2": null,
+     "texture": "nostalgia/trim.jpg"
+    },
+    "board": {
+     "kind": "wood",
+     "color": "#9C6E46",
+     "color2": "#5E3C22",
+     "texture": "nostalgia/board.jpg"
+    },
+    "panel": {
+     "kind": "leather",
+     "color": "#EADBBE",
+     "color2": null,
+     "texture": "nostalgia/panel.jpg"
+    }
+   },
+   "normalMap": "nostalgia/normal_deck.png",
+   "fonts": {
+    "display": "Righteous-Regular.ttf",
+    "label": "SpecialElite-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=24) chrome rim on walnut",
+    "shutter": "chrome film-advance lever on the right edge (pull down) with a chrome release button on top",
+    "dial": "chrome rotary knob with orange pointer and printed scale",
+    "switches": "chrome knife switches",
+    "counter": "film frame counter drum (orange numbers)",
+    "timer": "self-timer lever",
+    "album": "photo-album drawer with brass pull",
+    "nameplate": "riveted chrome plate",
+    "pro": "chrome pull-ring chain",
+    "flash": "hot-shoe cube flash",
+    "strap": "brown leather strap",
+    "ornament": "orange 70s stripes across the deck"
+   },
+   "motion": {
+    "spring": "response 0.35 damping 0.78",
+    "transition": "film-advance wipe (horizontal with frame lines)",
+    "idle": "none"
+   },
+   "soundPack": "nostalgia",
+   "album": {
+    "surface": "70s wood panelling",
+    "attach": "black paper photo corners + typed date labels (Special Elite)",
+    "layout": "album-page grid with typed captions",
+    "header": "chrome toggle buttons"
+   },
+   "printFrame": "cream frame with rounded corners and a printed date",
+   "develop": "print develops sepia then warms to full colour",
+   "settings": {
+    "bg": "walnut",
+    "card": "cream leatherette cards with chrome trim",
+    "list": "typed ledger lines",
+    "icons": "chrome toggles",
+    "cta": "orange 70s pill"
+   },
+   "screens": {
+    "viewer": "print taken from photo corners",
+    "chooser": "cameras slide along a wooden shelf",
+    "share": "typed index card",
+    "empty": "an empty album page with photo corners",
+    "toast": "typewriter line types in",
+    "permission": "a rangefinder sketch on an index card"
+   },
+   "signature": "Signature: pull the advance lever to fire AND wind (ratchet sound); the frame counter rolls.",
+   "iconVariant": "walnut + chrome rangefinder",
+   "lensTint": "retro lenses: film grain, light leaks, 70s frames",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 24
+    },
+    "shutter": "lever",
+    "glyph": "none",
+    "look": "tuning",
+    "switch": "knife",
+    "counter": "film",
+    "timer": "pusher",
+    "album": "drawer",
+    "nameplate": "riveted",
+    "pro": "chain",
+    "ornament": "stripes",
+    "develop": "sepiaWarm",
+    "albumLayout": "ledger",
+    "attach": "corner",
+    "dateForm": "typed",
+    "settingsList": "ledger",
+    "signature": "advanceLever",
+    "chooserStage": "shelf",
+    "spring": {
+     "response": 0.35,
+     "damping": 0.78
+    }
+   },
+   "textures": {
+    "body": "w_nostalgia_body",
+    "deck": "w_nostalgia_deck",
+    "controls": "w_nostalgia_controls",
+    "trim": "w_nostalgia_trim",
+    "board": "w_nostalgia_board",
+    "panel": "w_nostalgia_panel"
+   },
+   "fontFiles": {
+    "display": "Righteous-Regular",
+    "label": "SpecialElite-Regular"
+   }
+  },
+  {
+   "id": "luxury",
+   "number": 4,
+   "name": "Luxury",
+   "group": "mood",
+   "free": false,
+   "variant": "deck",
+   "palette": {
+    "body": "#232120",
+    "body2": "#0F0E0D",
+    "accent": "#C9A44C",
+    "cream": "#E9D7A4",
+    "ink": "#E9D7A4",
+    "glow": "#F2D58A",
+    "bg_top": "#151312",
+    "bg_bottom": "#070606"
+   },
+   "materials": {
+    "body": {
+     "kind": "lacquer",
+     "color": "#141312",
+     "color2": null,
+     "texture": "luxury/body.jpg"
+    },
+    "deck": {
+     "kind": "lacquer",
+     "color": "#1A1817",
+     "color2": null,
+     "texture": "luxury/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#C9A44C",
+     "color2": null,
+     "texture": "luxury/controls.jpg"
+    },
+    "trim": {
+     "kind": "gold",
+     "color": "#D8B860",
+     "color2": null,
+     "texture": "luxury/trim.jpg"
+    },
+    "board": {
+     "kind": "marble",
+     "color": "#1C1B1A",
+     "color2": "#C9A44C",
+     "texture": "luxury/board.jpg"
+    },
+    "panel": {
+     "kind": "lacquer",
+     "color": "#1E1C1B",
+     "color2": null,
+     "texture": "luxury/panel.jpg"
+    }
+   },
+   "normalMap": "luxury/normal_deck.png",
+   "fonts": {
+    "display": "Cinzel.ttf",
+    "label": "CormorantGaramond.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=30) gold bezel with engraved minute track",
+    "shutter": "gold crown button in a fluted gold bezel",
+    "dial": "guilloche watch-dial knob, gold hands",
+    "switches": "gold sliders in lacquer channels",
+    "counter": "gold-on-black aperture date window",
+    "timer": "chronograph pusher",
+    "album": "gold-framed well",
+    "nameplate": "engraved gold plaque",
+    "pro": "gold bar with fluted ends",
+    "flash": "gold block with sapphire window",
+    "strap": "black alligator-texture strap, gold buckle",
+    "ornament": "gold screws, sapphire jewel"
+   },
+   "motion": {
+    "spring": "response 0.4 damping 0.95 (weighty)",
+    "transition": "slow gold-light sweep across the screen",
+    "idle": "light sweep across lacquer every 6 s"
+   },
+   "soundPack": "luxury",
+   "album": {
+    "surface": "black marble with gold veins",
+    "attach": "gold corner mounts",
+    "layout": "museum grid, generous spacing, no tilt, gold engraved plaque under each print with the date",
+    "header": "gold buttons"
+   },
+   "printFrame": "black frame with gold hairline",
+   "develop": "print slides out on a gold tray, develops with a gold shimmer",
+   "settings": {
+    "bg": "black lacquer",
+    "card": "lacquer cards with a gold hairline border",
+    "list": "grouped list, small caps headings",
+    "icons": "gold coins",
+    "cta": "gold pill with black text"
+   },
+   "screens": {
+    "viewer": "print on a black easel under a spotlight",
+    "chooser": "cameras in a watch-winder display",
+    "share": "black card with gold foil",
+    "empty": "black marble with a gold plaque: \"Your collection begins.\"",
+    "toast": "gold engraved bar fades in",
+    "permission": "gold-foil invitation card"
+   },
+   "signature": "Signature: shutter is a crown \u2014 press to fire, rotate the crown (drag around it) to change exposure.",
+   "iconVariant": "black and gold camera",
+   "lensTint": "gold, glamour, soft-focus lenses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 30
+    },
+    "shutter": "crown",
+    "glyph": "none",
+    "look": "knurled",
+    "switch": "slide",
+    "counter": "window",
+    "timer": "pusher",
+    "album": "well",
+    "nameplate": "engraved",
+    "pro": "bar",
+    "ornament": "screws",
+    "develop": "goldTray",
+    "albumLayout": "museum",
+    "attach": "corner",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "crownExposure",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.4,
+     "damping": 0.95
+    }
+   },
+   "textures": {
+    "body": "w_luxury_body",
+    "deck": "w_luxury_deck",
+    "controls": "w_luxury_controls",
+    "trim": "w_luxury_trim",
+    "board": "w_luxury_board",
+    "panel": "w_luxury_panel"
+   },
+   "fontFiles": {
+    "display": "Cinzel",
+    "label": "CormorantGaramond"
+   }
+  },
+  {
+   "id": "royal",
+   "number": 5,
+   "name": "Royal",
+   "group": "mood",
+   "free": false,
+   "variant": "console",
+   "palette": {
+    "body": "#5B2A86",
+    "body2": "#3E1A5E",
+    "accent": "#E7C25A",
+    "cream": "#F4EDFA",
+    "ink": "#F4EDFA",
+    "glow": "#C1364F",
+    "bg_top": "#2A1340",
+    "bg_bottom": "#140820"
+   },
+   "materials": {
+    "body": {
+     "kind": "velvet",
+     "color": "#5B2A86",
+     "color2": null,
+     "texture": "royal/body.jpg"
+    },
+    "deck": {
+     "kind": "velvet",
+     "color": "#4A2070",
+     "color2": null,
+     "texture": "royal/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#E7C25A",
+     "color2": null,
+     "texture": "royal/controls.jpg"
+    },
+    "trim": {
+     "kind": "pearl",
+     "color": "#F4EDFA",
+     "color2": null,
+     "texture": "royal/trim.jpg"
+    },
+    "board": {
+     "kind": "velvet",
+     "color": "#3E1A5E",
+     "color2": null,
+     "texture": "royal/board.jpg"
+    },
+    "panel": {
+     "kind": "velvet",
+     "color": "#4A2070",
+     "color2": null,
+     "texture": "royal/panel.jpg"
+    }
+   },
+   "normalMap": "royal/normal_deck.png",
+   "fonts": {
+    "display": "Cinzel.ttf",
+    "label": "Marcellus-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "arch-topped frame with gold filigree",
+    "shutter": "ruby crest medallion in a gold wreath",
+    "dial": "gold sceptre-dial with jewel index",
+    "switches": "gold fleur toggles",
+    "counter": "roman numerals window (I, II, III ... then digits)",
+    "timer": "hourglass",
+    "album": "gold picture frame",
+    "nameplate": "gold cartouche \"ROYAL\"",
+    "pro": "tassel pull",
+    "flash": "gold crown flash",
+    "strap": "gold chain",
+    "ornament": "gold crown topper"
+   },
+   "motion": {
+    "spring": "response 0.45 damping 0.9",
+    "transition": "curtain draw (velvet curtains part)",
+    "idle": "jewel glints"
+   },
+   "soundPack": "royal",
+   "album": {
+    "surface": "purple velvet gallery wall",
+    "attach": "ornate gold frames hung on cords",
+    "layout": "salon hang (mixed sizes)",
+    "header": "gold crest buttons"
+   },
+   "printFrame": "ivory frame with gold filigree corners",
+   "develop": "print presented on a velvet cushion",
+   "settings": {
+    "bg": "deep purple velvet",
+    "card": "velvet cards with gold filigree corners",
+    "list": "grouped list with gold rule",
+    "icons": "gold crests",
+    "cta": "gold pill"
+   },
+   "screens": {
+    "viewer": "frame lifts off the wall",
+    "chooser": "cameras on a throne pedestal",
+    "share": "royal decree scroll card",
+    "empty": "an empty gold frame",
+    "toast": "gold scroll unrolls",
+    "permission": "sealed decree"
+   },
+   "signature": "Signature: the crown topper tilts as you tilt the phone; shutter press = royal seal stamp.",
+   "iconVariant": "purple and gold camera with crown",
+   "lensTint": "crowns, jewels",
+   "r1": {
+    "bezel": {
+     "shape": "arch",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "crest",
+    "look": "rotary",
+    "switch": "pearl",
+    "counter": "roman",
+    "timer": "hourglass",
+    "album": "well",
+    "nameplate": "cartouche",
+    "pro": "tassel",
+    "ornament": "crown",
+    "develop": "velvetRise",
+    "albumLayout": "salon",
+    "attach": "ribbon",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "tiltCrown",
+    "chooserStage": "podium",
+    "spring": {
+     "response": 0.45,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_royal_body",
+    "deck": "w_royal_deck",
+    "controls": "w_royal_controls",
+    "trim": "w_royal_trim",
+    "board": "w_royal_board",
+    "panel": "w_royal_panel"
+   },
+   "fontFiles": {
+    "display": "Cinzel",
+    "label": "Marcellus-Regular"
+   }
+  },
+  {
+   "id": "rage",
+   "number": 3,
+   "name": "Rage",
+   "group": "mood",
+   "free": false,
+   "variant": "arcade",
+   "palette": {
+    "body": "#2A2426",
+    "body2": "#151213",
+    "accent": "#D7262B",
+    "cream": "#E6E2DA",
+    "ink": "#E6E2DA",
+    "glow": "#FF3B30",
+    "bg_top": "#1A0D0E",
+    "bg_bottom": "#0A0506"
+   },
+   "materials": {
+    "body": {
+     "kind": "diamond",
+     "color": "#3A3436",
+     "color2": null,
+     "texture": "rage/body.jpg"
+    },
+    "deck": {
+     "kind": "diamond",
+     "color": "#2E2A2B",
+     "color2": null,
+     "texture": "rage/deck.jpg"
+    },
+    "controls": {
+     "kind": "rust",
+     "color": "#5A555E",
+     "color2": null,
+     "texture": "rage/controls.jpg"
+    },
+    "trim": {
+     "kind": "enamel",
+     "color": "#B01E23",
+     "color2": null,
+     "texture": "rage/trim.jpg"
+    },
+    "board": {
+     "kind": "rust",
+     "color": "#4A4446",
+     "color2": null,
+     "texture": "rage/board.jpg"
+    },
+    "panel": {
+     "kind": "brushed",
+     "color": "#2A2426",
+     "color2": null,
+     "texture": "rage/panel.jpg"
+    }
+   },
+   "normalMap": "rage/normal_deck.png",
+   "fonts": {
+    "display": "BowlbyOneSC-Regular.ttf",
+    "label": "Oswald.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=12) steel frame with welded bolts",
+    "shutter": "huge red mushroom emergency button in a yellow-black hazard ring",
+    "dial": "heavy rotary encoder with red LED ring",
+    "switches": "bat toggles under red flip guards",
+    "counter": "red 7-segment LED",
+    "timer": "red push button with LED countdown",
+    "album": "riveted steel box",
+    "nameplate": "stencil-painted plate",
+    "pro": "coin flap",
+    "flash": "caged work-lamp",
+    "strap": "steel chain",
+    "ornament": "hazard stripes, scratches"
+   },
+   "motion": {
+    "spring": "response 0.2 damping 0.6 (hard)",
+    "transition": "slam cut with a camera shake",
+    "idle": "LED flicker"
+   },
+   "soundPack": "rage",
+   "album": {
+    "surface": "rusted steel plate",
+    "attach": "bolts + red gaffer tape",
+    "layout": "grid, slight tilt, one print torn at the corner",
+    "header": "steel buttons with red rims"
+   },
+   "printFrame": "black frame with red stencil number",
+   "develop": "print is punched out of the slot with a clunk",
+   "settings": {
+    "bg": "diamond plate",
+    "card": "steel panels with welded bolts, 8pt corners",
+    "list": "grouped list, stencil headings",
+    "icons": "red rivets",
+    "cta": "hazard-striped bar"
+   },
+   "screens": {
+    "viewer": "print yanked forward",
+    "chooser": "cameras on a hydraulic lift",
+    "share": "stencil card",
+    "empty": "empty steel plate with bolt holes",
+    "toast": "red stencil slams in",
+    "permission": "warning sign with camera glyph"
+   },
+   "signature": "Signature: flip the red guard before toggling CAPTURE/CAMERA; slam the mushroom shutter (screen shakes 4 px).",
+   "iconVariant": "red and black hazard camera",
+   "lensTint": "fire, cracks, angry eyes",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 12
+    },
+    "shutter": "mushroom",
+    "glyph": "none",
+    "look": "encoder",
+    "switch": "bat",
+    "counter": "sevenseg",
+    "timer": "redbutton",
+    "album": "well",
+    "nameplate": "stencil",
+    "pro": "coinflap",
+    "ornament": "stripes",
+    "develop": "punch",
+    "albumLayout": "tilted",
+    "attach": "bolt",
+    "dateForm": "stencil",
+    "settingsList": "grouped",
+    "signature": "guardSlam",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.2,
+     "damping": 0.6
+    }
+   },
+   "textures": {
+    "body": "w_rage_body",
+    "deck": "w_rage_deck",
+    "controls": "w_rage_controls",
+    "trim": "w_rage_trim",
+    "board": "w_rage_board",
+    "panel": "w_rage_panel"
+   },
+   "fontFiles": {
+    "display": "BowlbyOneSC-Regular",
+    "label": "Oswald"
+   }
+  },
+  {
+   "id": "horror",
+   "number": 6,
+   "name": "Horror",
+   "group": "mood",
+   "free": false,
+   "variant": "lever",
+   "palette": {
+    "body": "#34402F",
+    "body2": "#1A2117",
+    "accent": "#8DBA3F",
+    "cream": "#E6E2CF",
+    "ink": "#E6E2CF",
+    "glow": "#A8E05A",
+    "bg_top": "#141A12",
+    "bg_bottom": "#070906"
+   },
+   "materials": {
+    "body": {
+     "kind": "rust",
+     "color": "#3A3F35",
+     "color2": null,
+     "texture": "horror/body.jpg"
+    },
+    "deck": {
+     "kind": "rust",
+     "color": "#2E332A",
+     "color2": null,
+     "texture": "horror/deck.jpg"
+    },
+    "controls": {
+     "kind": "bone",
+     "color": "#E6E2CF",
+     "color2": null,
+     "texture": "horror/controls.jpg"
+    },
+    "trim": {
+     "kind": "pewter",
+     "color": "#5E7A3A",
+     "color2": null,
+     "texture": "horror/trim.jpg"
+    },
+    "board": {
+     "kind": "rust",
+     "color": "#2A2620",
+     "color2": null,
+     "texture": "horror/board.jpg"
+    },
+    "panel": {
+     "kind": "rust",
+     "color": "#262B22",
+     "color2": null,
+     "texture": "horror/panel.jpg"
+    }
+   },
+   "normalMap": "horror/normal_deck.png",
+   "fonts": {
+    "display": "Creepster-Regular.ttf",
+    "label": "SpecialElite-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=16) cracked glass in an iron frame",
+    "shutter": "creaky iron lever on the right edge with a bone knob (pull down)",
+    "dial": "bone-handled rotary with a rusty pointer",
+    "switches": "rusty knife switches",
+    "counter": "mechanical drum with scratched digits",
+    "timer": "cracked pocket-watch dial",
+    "album": "iron coffin-lid drawer",
+    "nameplate": "bone tag on a nail",
+    "pro": "rusty chain pull",
+    "flash": "cracked bulb in a cage",
+    "strap": "frayed rope",
+    "ornament": "cobweb in the top-left corner"
+   },
+   "motion": {
+    "spring": "response 0.6 damping 0.7 (sluggish)",
+    "transition": "flicker-cut (2 dark frames)",
+    "idle": "rare (every 20 s) phosphor flicker"
+   },
+   "soundPack": "horror",
+   "album": {
+    "surface": "rusted iron wall",
+    "attach": "bent nails, torn edges",
+    "layout": "crooked grid, prints at odd angles",
+    "header": "bone buttons"
+   },
+   "printFrame": "yellowed frame with stains",
+   "develop": "print bleeds in from black, green phosphor first",
+   "settings": {
+    "bg": "rusted dark",
+    "card": "iron plates with rivets",
+    "list": "scratched ledger",
+    "icons": "bone discs",
+    "cta": "phosphor-green bar"
+   },
+   "screens": {
+    "viewer": "print swings on its nail",
+    "chooser": "cameras behind a foggy glass",
+    "share": "weathered card",
+    "empty": "a nail and a torn corner",
+    "toast": "scratched text flickers in",
+    "permission": "old tintype camera"
+   },
+   "signature": "Signature: pull the creaky lever slowly (it creaks louder the slower you pull); viewfinder flickers on release.",
+   "iconVariant": "rusted camera with green glow",
+   "lensTint": "spooky: zombie skin, glowing eyes",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 16
+    },
+    "shutter": "lever",
+    "glyph": "none",
+    "look": "rotary",
+    "switch": "knife",
+    "counter": "drum",
+    "timer": "clockwork",
+    "album": "drawer",
+    "nameplate": "bonetag",
+    "pro": "chain",
+    "ornament": "web",
+    "develop": "scanline",
+    "albumLayout": "crooked",
+    "attach": "nail",
+    "dateForm": "typed",
+    "settingsList": "ledger",
+    "signature": "creakyLever",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.6,
+     "damping": 0.7
+    }
+   },
+   "textures": {
+    "body": "w_horror_body",
+    "deck": "w_horror_deck",
+    "controls": "w_horror_controls",
+    "trim": "w_horror_trim",
+    "board": "w_horror_board",
+    "panel": "w_horror_panel"
+   },
+   "fontFiles": {
+    "display": "Creepster-Regular",
+    "label": "SpecialElite-Regular"
+   }
+  },
+  {
+   "id": "party",
+   "number": 7,
+   "name": "Party",
+   "group": "mood",
+   "free": false,
+   "variant": "arcade",
+   "palette": {
+    "body": "#7B2FF7",
+    "body2": "#3A1480",
+    "accent": "#22E1FF",
+    "cream": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "glow": "#FF2E9A",
+    "bg_top": "#2A1850",
+    "bg_bottom": "#120A26"
+   },
+   "materials": {
+    "body": {
+     "kind": "neon",
+     "color": "#2A1850",
+     "color2": null,
+     "texture": "party/body.jpg"
+    },
+    "deck": {
+     "kind": "neon",
+     "color": "#1C1036",
+     "color2": null,
+     "texture": "party/deck.jpg"
+    },
+    "controls": {
+     "kind": "glitter",
+     "color": "#7B2FF7",
+     "color2": null,
+     "texture": "party/controls.jpg"
+    },
+    "trim": {
+     "kind": "neon",
+     "color": "#FF2E9A",
+     "color2": null,
+     "texture": "party/trim.jpg"
+    },
+    "board": {
+     "kind": "neon",
+     "color": "#120A26",
+     "color2": null,
+     "texture": "party/board.jpg"
+    },
+    "panel": {
+     "kind": "neon",
+     "color": "#1F1240",
+     "color2": null,
+     "texture": "party/panel.jpg"
+    }
+   },
+   "normalMap": "party/normal_deck.png",
+   "fonts": {
+    "display": "Monoton-Regular.ttf",
+    "label": "Audiowide-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=28) with a magenta neon tube rim",
+    "shutter": "glowing cyan arcade button",
+    "dial": "LED-ring encoder",
+    "switches": "glowing toggles",
+    "counter": "LED segments",
+    "timer": "countdown light bar",
+    "album": "backlit lightbox",
+    "nameplate": "neon sign \"PARTY\"",
+    "pro": "glowing coin flap",
+    "flash": "disco ball mini flash",
+    "strap": "glow lanyard",
+    "ornament": "neon tubes"
+   },
+   "motion": {
+    "spring": "response 0.3 damping 0.55",
+    "transition": "strobe flash cut",
+    "idle": "neon breathing"
+   },
+   "soundPack": "party",
+   "album": {
+    "surface": "black wall with string lights",
+    "attach": "mini clips on a fairy-light string",
+    "layout": "prints hang in zig-zag",
+    "header": "neon buttons"
+   },
+   "printFrame": "black frame with neon edge",
+   "develop": "print flashes under strobe",
+   "settings": {
+    "bg": "dark purple",
+    "card": "acrylic cards with neon edge glow",
+    "list": "grouped list",
+    "icons": "neon rings",
+    "cta": "magenta neon pill"
+   },
+   "screens": {
+    "viewer": "spotlight sweep",
+    "chooser": "cameras on a spinning DJ deck",
+    "share": "neon flyer",
+    "empty": "a lone glowing clip",
+    "toast": "neon sign flickers on",
+    "permission": "neon camera sign"
+   },
+   "signature": "Signature: neon pulses to music volume from the mic in video mode; shutter triggers a strobe.",
+   "iconVariant": "neon purple camera",
+   "lensTint": "glow, glitter, neon lenses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 28
+    },
+    "shutter": "arcade",
+    "glyph": "none",
+    "look": "encoder",
+    "switch": "pearl",
+    "counter": "sevenseg",
+    "timer": "redbutton",
+    "album": "lightbox",
+    "nameplate": "neon",
+    "pro": "coinflap",
+    "ornament": "neon",
+    "develop": "strobe",
+    "albumLayout": "zigzag",
+    "attach": "clip",
+    "dateForm": "lcd",
+    "settingsList": "grouped",
+    "signature": "strobeBeat",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.3,
+     "damping": 0.55
+    }
+   },
+   "textures": {
+    "body": "w_party_body",
+    "deck": "w_party_deck",
+    "controls": "w_party_controls",
+    "trim": "w_party_trim",
+    "board": "w_party_board",
+    "panel": "w_party_panel"
+   },
+   "fontFiles": {
+    "display": "Monoton-Regular",
+    "label": "Audiowide-Regular"
+   }
+  },
+  {
+   "id": "chill",
+   "number": 9,
+   "name": "Chill",
+   "group": "mood",
+   "free": false,
+   "variant": "radio",
+   "palette": {
+    "body": "#9EE3D2",
+    "body2": "#2E8F9E",
+    "accent": "#FFB45C",
+    "cream": "#FFFFFF",
+    "ink": "#1E3B3A",
+    "glow": "#BFF3E8",
+    "bg_top": "#EFFCF8",
+    "bg_bottom": "#CDEFE9"
+   },
+   "materials": {
+    "body": {
+     "kind": "frost",
+     "color": "#9EE3D2",
+     "color2": null,
+     "texture": "chill/body.jpg"
+    },
+    "deck": {
+     "kind": "frost",
+     "color": "#8ED8C6",
+     "color2": null,
+     "texture": "chill/deck.jpg"
+    },
+    "controls": {
+     "kind": "matte",
+     "color": "#FFB45C",
+     "color2": null,
+     "texture": "chill/controls.jpg"
+    },
+    "trim": {
+     "kind": "wood",
+     "color": "#C8B49A",
+     "color2": "#8E7A62",
+     "texture": "chill/trim.jpg"
+    },
+    "board": {
+     "kind": "sand",
+     "color": "#E6D6B8",
+     "color2": null,
+     "texture": "chill/board.jpg"
+    },
+    "panel": {
+     "kind": "frost",
+     "color": "#D8F3EC",
+     "color2": null,
+     "texture": "chill/panel.jpg"
+    }
+   },
+   "normalMap": "chill/normal_deck.png",
+   "fonts": {
+    "display": "Quicksand.ttf",
+    "label": "Quicksand.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=56) driftwood frame",
+    "shutter": "apricot round button in a sea-glass grille",
+    "dial": "wave-scale tuning window",
+    "switches": "soft piano keys",
+    "counter": "tide meter",
+    "timer": "shell key",
+    "album": "round sea-glass porthole",
+    "nameplate": "driftwood plank with carved name",
+    "pro": "rope pull",
+    "flash": "frosted dome",
+    "strap": "rope",
+    "ornament": "tiny starfish"
+   },
+   "motion": {
+    "spring": "response 0.7 damping 0.9 (slow)",
+    "transition": "slow wave wipe",
+    "idle": "water caustics drift over the body"
+   },
+   "soundPack": "chill",
+   "album": {
+    "surface": "sand",
+    "attach": "prints weighed down with pebbles and shells",
+    "layout": "loose scatter, small tilt",
+    "header": "sea-glass pebbles"
+   },
+   "printFrame": "white frame, mint dot",
+   "develop": "print fades in like a tide coming in",
+   "settings": {
+    "bg": "mint gradient",
+    "card": "frosted sea-glass cards",
+    "list": "airy grouped list",
+    "icons": "pebbles",
+    "cta": "apricot pill"
+   },
+   "screens": {
+    "viewer": "print lifted from the sand, grains fall",
+    "chooser": "cameras float on water",
+    "share": "postcard with a wave stamp",
+    "empty": "footprints in sand",
+    "toast": "a message in a bottle drifts in",
+    "permission": "sea-glass camera"
+   },
+   "signature": "Signature: slow-motion everything; holding the shutter takes a 1.5 s long exposure \"chill shot\".",
+   "iconVariant": "mint sea-glass camera",
+   "lensTint": "soft, dreamy lenses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 56
+    },
+    "shutter": "knob",
+    "glyph": "none",
+    "look": "tuning",
+    "switch": "piano",
+    "counter": "window",
+    "timer": "key",
+    "album": "porthole",
+    "nameplate": "plank",
+    "pro": "bead",
+    "ornament": "starfish",
+    "develop": "tide",
+    "albumLayout": "scatter",
+    "attach": "pebble",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "longExposureHold",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.7,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_chill_body",
+    "deck": "w_chill_deck",
+    "controls": "w_chill_controls",
+    "trim": "w_chill_trim",
+    "board": "w_chill_board",
+    "panel": "w_chill_panel"
+   },
+   "fontFiles": {
+    "display": "Quicksand",
+    "label": "Quicksand"
+   }
+  },
+  {
+   "id": "mystery",
+   "number": 10,
+   "name": "Mystery",
+   "group": "mood",
+   "free": false,
+   "variant": "deck",
+   "palette": {
+    "body": "#2E2646",
+    "body2": "#1A1628",
+    "accent": "#B6A8F0",
+    "cream": "#E9E4FA",
+    "ink": "#E9E4FA",
+    "glow": "#B6A8F0",
+    "bg_top": "#221C36",
+    "bg_bottom": "#0E0C18"
+   },
+   "materials": {
+    "body": {
+     "kind": "enamel",
+     "color": "#2E2646",
+     "color2": null,
+     "texture": "mystery/body.jpg"
+    },
+    "deck": {
+     "kind": "enamel",
+     "color": "#241E38",
+     "color2": null,
+     "texture": "mystery/deck.jpg"
+    },
+    "controls": {
+     "kind": "brass",
+     "color": "#B9975A",
+     "color2": null,
+     "texture": "mystery/controls.jpg"
+    },
+    "trim": {
+     "kind": "brass",
+     "color": "#8C7040",
+     "color2": null,
+     "texture": "mystery/trim.jpg"
+    },
+    "board": {
+     "kind": "felt",
+     "color": "#2A2240",
+     "color2": null,
+     "texture": "mystery/board.jpg"
+    },
+    "panel": {
+     "kind": "enamel",
+     "color": "#2A2340",
+     "color2": null,
+     "texture": "mystery/panel.jpg"
+    }
+   },
+   "normalMap": "mystery/normal_deck.png",
+   "fonts": {
+    "display": "Marcellus-Regular.ttf",
+    "label": "CormorantGaramond.ttf"
+   },
+   "parts": {
+    "viewfinder": "circle (porthole) with brass astrolabe ring",
+    "shutter": "brass button engraved with a moon phase",
+    "dial": "astrolabe rete dial (looks as constellations)",
+    "switches": "brass sliders",
+    "counter": "zodiac ring window",
+    "timer": "orrery dial",
+    "album": "round brass well",
+    "nameplate": "brass plate with constellation",
+    "pro": "brass bar",
+    "flash": "lantern lens",
+    "strap": "velvet cord",
+    "ornament": "tiny stars glow on the deck"
+   },
+   "motion": {
+    "spring": "response 0.5 damping 0.85",
+    "transition": "iris close-open",
+    "idle": "stars twinkle"
+   },
+   "soundPack": "mystery",
+   "album": {
+    "surface": "midnight felt with a star chart",
+    "attach": "brass pins",
+    "layout": "prints placed on a constellation path",
+    "header": "brass buttons"
+   },
+   "printFrame": "violet frame with a tiny star",
+   "develop": "print emerges from dark violet smoke",
+   "settings": {
+    "bg": "midnight violet",
+    "card": "enamel cards with brass rim",
+    "list": "grouped list, star bullets",
+    "icons": "brass coins with symbols",
+    "cta": "lavender pill"
+   },
+   "screens": {
+    "viewer": "print rotates into view",
+    "chooser": "cameras orbit like planets",
+    "share": "star chart card",
+    "empty": "an empty star chart",
+    "toast": "constellation draws in",
+    "permission": "astrolabe sketch"
+   },
+   "signature": "Signature: the look dial is a star map; each look is a constellation that lights up.",
+   "iconVariant": "violet and brass camera",
+   "lensTint": "mystic: masks, stars",
+   "r1": {
+    "bezel": {
+     "shape": "circle",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "moon",
+    "look": "astrolabe",
+    "switch": "slide",
+    "counter": "zodiac",
+    "timer": "clockwork",
+    "album": "porthole",
+    "nameplate": "engraved",
+    "pro": "bar",
+    "ornament": "stars",
+    "develop": "smoke",
+    "albumLayout": "constellation",
+    "attach": "pin",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "constellationDial",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.5,
+     "damping": 0.85
+    }
+   },
+   "textures": {
+    "body": "w_mystery_body",
+    "deck": "w_mystery_deck",
+    "controls": "w_mystery_controls",
+    "trim": "w_mystery_trim",
+    "board": "w_mystery_board",
+    "panel": "w_mystery_panel"
+   },
+   "fontFiles": {
+    "display": "Marcellus-Regular",
+    "label": "CormorantGaramond"
+   }
+  },
+  {
+   "id": "sad",
+   "number": 11,
+   "name": "Sad",
+   "group": "mood",
+   "free": false,
+   "variant": "instant",
+   "palette": {
+    "body": "#8FA3B8",
+    "body2": "#4E6378",
+    "accent": "#C7D3DF",
+    "cream": "#E3EAF1",
+    "ink": "#1F2A36",
+    "glow": "#E3EAF1",
+    "bg_top": "#EEF2F6",
+    "bg_bottom": "#D3DCE6"
+   },
+   "materials": {
+    "body": {
+     "kind": "frost",
+     "color": "#8FA3B8",
+     "color2": null,
+     "texture": "sad/body.jpg"
+    },
+    "deck": {
+     "kind": "frost",
+     "color": "#7F93A8",
+     "color2": null,
+     "texture": "sad/deck.jpg"
+    },
+    "controls": {
+     "kind": "satin",
+     "color": "#C7D3DF",
+     "color2": null,
+     "texture": "sad/controls.jpg"
+    },
+    "trim": {
+     "kind": "satin",
+     "color": "#4E6378",
+     "color2": null,
+     "texture": "sad/trim.jpg"
+    },
+    "board": {
+     "kind": "frost",
+     "color": "#B6C4D2",
+     "color2": null,
+     "texture": "sad/board.jpg"
+    },
+    "panel": {
+     "kind": "frost",
+     "color": "#C9D4DF",
+     "color2": null,
+     "texture": "sad/panel.jpg"
+    }
+   },
+   "normalMap": "sad/normal_deck.png",
+   "fonts": {
+    "display": "Italiana-Regular.ttf",
+    "label": "SpaceGrotesk.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=40) frosted glass with raindrops",
+    "shutter": "satin steel button with a droplet",
+    "dial": "roller with a rain gauge window",
+    "switches": "satin sliders",
+    "counter": "grey flip digits",
+    "timer": "small satin knob",
+    "album": "stack of prints behind rainy glass",
+    "nameplate": "etched glass plate",
+    "pro": "satin tab",
+    "flash": "frosted dome",
+    "strap": "grey wool",
+    "ornament": "raindrops run down the body (animated)"
+   },
+   "motion": {
+    "spring": "response 0.6 damping 0.95",
+    "transition": "rain-streak dissolve",
+    "idle": "raindrops slide down slowly"
+   },
+   "soundPack": "sad",
+   "album": {
+    "surface": "rainy window glass",
+    "attach": "prints stuck with clear tape behind glass",
+    "layout": "straight grid, raindrops over the glass",
+    "header": "frosted buttons"
+   },
+   "printFrame": "grey-white frame",
+   "develop": "print slowly fades in, cool to neutral",
+   "settings": {
+    "bg": "grey-blue",
+    "card": "frosted glass cards",
+    "list": "quiet grouped list",
+    "icons": "satin dots",
+    "cta": "slate pill"
+   },
+   "screens": {
+    "viewer": "glass wipes clear over the print",
+    "chooser": "cameras behind rainy glass",
+    "share": "rain-streaked card",
+    "empty": "rain on glass: \"Quiet here.\"",
+    "toast": "fogged text appears",
+    "permission": "fogged window with a drawn camera"
+   },
+   "signature": "Signature: wipe the viewfinder glass with a finger to clear raindrops (cosmetic overlay only, never on the photo).",
+   "iconVariant": "blue-grey frosted camera",
+   "lensTint": "rain, blue tears, soft blur",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 40
+    },
+    "shutter": "dome",
+    "glyph": "droplet",
+    "look": "roller",
+    "switch": "slide",
+    "counter": "flip",
+    "timer": "knob",
+    "album": "stack",
+    "nameplate": "engraved",
+    "pro": "tab",
+    "ornament": "rain",
+    "develop": "fadeCool",
+    "albumLayout": "grid",
+    "attach": "tape",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "wipeRain",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.6,
+     "damping": 0.95
+    }
+   },
+   "textures": {
+    "body": "w_sad_body",
+    "deck": "w_sad_deck",
+    "controls": "w_sad_controls",
+    "trim": "w_sad_trim",
+    "board": "w_sad_board",
+    "panel": "w_sad_panel"
+   },
+   "fontFiles": {
+    "display": "Italiana-Regular",
+    "label": "SpaceGrotesk"
+   }
+  },
+  {
+   "id": "energy",
+   "number": 12,
+   "name": "Energy",
+   "group": "mood",
+   "free": false,
+   "variant": "arcade",
+   "palette": {
+    "body": "#C6F432",
+    "body2": "#9BC21E",
+    "accent": "#FF4D2E",
+    "cream": "#F7FFE2",
+    "ink": "#111111",
+    "glow": "#C6F432",
+    "bg_top": "#F7FFE2",
+    "bg_bottom": "#E2F7A8"
+   },
+   "materials": {
+    "body": {
+     "kind": "soft",
+     "color": "#C6F432",
+     "color2": null,
+     "texture": "energy/body.jpg"
+    },
+    "deck": {
+     "kind": "carbon",
+     "color": "#1A1A1A",
+     "color2": null,
+     "texture": "energy/deck.jpg"
+    },
+    "controls": {
+     "kind": "matte",
+     "color": "#111111",
+     "color2": null,
+     "texture": "energy/controls.jpg"
+    },
+    "trim": {
+     "kind": "gloss",
+     "color": "#FF4D2E",
+     "color2": null,
+     "texture": "energy/trim.jpg"
+    },
+    "board": {
+     "kind": "carbon",
+     "color": "#151515",
+     "color2": null,
+     "texture": "energy/board.jpg"
+    },
+    "panel": {
+     "kind": "carbon",
+     "color": "#1C1C1C",
+     "color2": null,
+     "texture": "energy/panel.jpg"
+    }
+   },
+   "normalMap": "energy/normal_deck.png",
+   "fonts": {
+    "display": "Orbitron.ttf",
+    "label": "BarlowCondensed-SemiBold.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=20) black rubber bumper",
+    "shutter": "orange-red start button with a lime ring",
+    "dial": "lap-timer bezel",
+    "switches": "rubber rocker switches",
+    "counter": "lime LCD segments",
+    "timer": "stopwatch pusher",
+    "album": "carbon well",
+    "nameplate": "lime decal",
+    "pro": "rubber pull tab",
+    "flash": "strobe bar",
+    "strap": "lime sport band",
+    "ornament": "speed stripes"
+   },
+   "motion": {
+    "spring": "response 0.18 damping 0.75 (snappy)",
+    "transition": "speed-line whip pan",
+    "idle": "LCD blinks"
+   },
+   "soundPack": "energy",
+   "album": {
+    "surface": "black carbon",
+    "attach": "lime zip-ties",
+    "layout": "tight grid, no tilt",
+    "header": "rubber buttons"
+   },
+   "printFrame": "black frame with lime bar",
+   "develop": "print shoots out with a whoosh",
+   "settings": {
+    "bg": "lime/black split",
+    "card": "carbon cards with lime edge",
+    "list": "grouped list, italic caps",
+    "icons": "lime squircle",
+    "cta": "orange-red bar"
+   },
+   "screens": {
+    "viewer": "whip-pan in",
+    "chooser": "cameras on a podium",
+    "share": "scoreboard card",
+    "empty": "empty scoreboard 000",
+    "toast": "lime LCD message",
+    "permission": "stopwatch"
+   },
+   "signature": "Signature: burst by holding the shutter (10 fps), the LCD shows the count live.",
+   "iconVariant": "lime and black camera",
+   "lensTint": "sport: sweat drops, speed lines",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 20
+    },
+    "shutter": "start",
+    "glyph": "star",
+    "look": "encoder",
+    "switch": "rocker",
+    "counter": "lcd",
+    "timer": "pusher",
+    "album": "well",
+    "nameplate": "sticker",
+    "pro": "tab",
+    "ornament": "stripes",
+    "develop": "whoosh",
+    "albumLayout": "grid",
+    "attach": "ziptie",
+    "dateForm": "lcd",
+    "settingsList": "grouped",
+    "signature": "burstHold",
+    "chooserStage": "podium",
+    "spring": {
+     "response": 0.18,
+     "damping": 0.75
+    }
+   },
+   "textures": {
+    "body": "w_energy_body",
+    "deck": "w_energy_deck",
+    "controls": "w_energy_controls",
+    "trim": "w_energy_trim",
+    "board": "w_energy_board",
+    "panel": "w_energy_panel"
+   },
+   "fontFiles": {
+    "display": "Orbitron",
+    "label": "BarlowCondensed-SemiBold"
+   }
+  },
+  {
+   "id": "mint",
+   "number": 14,
+   "name": "Mint",
+   "group": "classic",
+   "free": false,
+   "variant": "radio",
+   "palette": {
+    "body": "#8CD1B5",
+    "body2": "#5FB596",
+    "accent": "#F08775",
+    "cream": "#FAF0DE",
+    "ink": "#24342E",
+    "glow": "#F8D5C8",
+    "bg_top": "#F2FAF6",
+    "bg_bottom": "#D6EEE3"
+   },
+   "materials": {
+    "body": {
+     "kind": "gloss",
+     "color": "#8CD1B5",
+     "color2": null,
+     "texture": "mint/body.jpg"
+    },
+    "deck": {
+     "kind": "gloss",
+     "color": "#83C9AC",
+     "color2": null,
+     "texture": "mint/deck.jpg"
+    },
+    "controls": {
+     "kind": "ceramic",
+     "color": "#FAF0DE",
+     "color2": null,
+     "texture": "mint/controls.jpg"
+    },
+    "trim": {
+     "kind": "chrome",
+     "color": "#D8DADE",
+     "color2": null,
+     "texture": "mint/trim.jpg"
+    },
+    "board": {
+     "kind": "terrazzo",
+     "color": "#EDE6D8",
+     "color2": "#8CD1B5",
+     "texture": "mint/board.jpg"
+    },
+    "panel": {
+     "kind": "gloss",
+     "color": "#DDF2E8",
+     "color2": null,
+     "texture": "mint/panel.jpg"
+    }
+   },
+   "normalMap": "mint/normal_deck.png",
+   "fonts": {
+    "display": "Shrikhand-Regular.ttf",
+    "label": "Quicksand.ttf"
+   },
+   "parts": {
+    "viewfinder": "tv(rounded-square) cream rim",
+    "shutter": "coral bakelite knob",
+    "dial": "cream tuning scale with coral needle",
+    "switches": "cream piano keys",
+    "counter": "small dial",
+    "timer": "cream key",
+    "album": "round chrome porthole",
+    "nameplate": "chrome script \"Mint\"",
+    "pro": "chrome lever",
+    "flash": "chrome hood",
+    "strap": "mint vinyl strap",
+    "ornament": "chrome grille bars"
+   },
+   "motion": {
+    "spring": "response 0.35 damping 0.8",
+    "transition": "horizontal tuning slide",
+    "idle": "none"
+   },
+   "soundPack": "mint",
+   "album": {
+    "surface": "terrazzo kitchen counter",
+    "attach": "fridge magnets (fruit-free original shapes: dots, stars)",
+    "layout": "grid, small tilt",
+    "header": "cream bakelite knobs"
+   },
+   "printFrame": "cream frame mint dot",
+   "develop": "print warms up like a valve",
+   "settings": {
+    "bg": "mint gradient",
+    "card": "bakelite cards",
+    "list": "grouped list",
+    "icons": "cream knobs",
+    "cta": "coral pill"
+   },
+   "screens": {
+    "viewer": "print slid off the counter",
+    "chooser": "radio dial",
+    "share": "recipe-card style",
+    "empty": "clean terrazzo",
+    "toast": "chrome ticker",
+    "permission": "bakelite radio sketch"
+   },
+   "signature": "Signature: piano keys latch with a bakelite clack; tuning dial.",
+   "iconVariant": "mint bakelite camera",
+   "lensTint": "pastel retro",
+   "r1": {
+    "bezel": {
+     "shape": "tv",
+     "radius": 36
+    },
+    "shutter": "knob",
+    "glyph": "none",
+    "look": "tuning",
+    "switch": "piano",
+    "counter": "window",
+    "timer": "key",
+    "album": "porthole",
+    "nameplate": "script",
+    "pro": "bandlever",
+    "ornament": "grille",
+    "develop": "sepiaWarm",
+    "albumLayout": "tilted",
+    "attach": "magnet",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "tuneNeedle",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.35,
+     "damping": 0.8
+    }
+   },
+   "textures": {
+    "body": "w_mint_body",
+    "deck": "w_mint_deck",
+    "controls": "w_mint_controls",
+    "trim": "w_mint_trim",
+    "board": "w_mint_board",
+    "panel": "w_mint_panel"
+   },
+   "fontFiles": {
+    "display": "Shrikhand-Regular",
+    "label": "Quicksand"
+   }
+  },
+  {
+   "id": "lilac",
+   "number": 15,
+   "name": "Lilac",
+   "group": "classic",
+   "free": false,
+   "variant": "instant",
+   "palette": {
+    "body": "#BAA6E5",
+    "body2": "#9A84CF",
+    "accent": "#FCDB78",
+    "cream": "#FBF6EA",
+    "ink": "#2E2442",
+    "glow": "#FCE7A8",
+    "bg_top": "#F6F1FC",
+    "bg_bottom": "#E4DAF6"
+   },
+   "materials": {
+    "body": {
+     "kind": "ceramic",
+     "color": "#BAA6E5",
+     "color2": null,
+     "texture": "lilac/body.jpg"
+    },
+    "deck": {
+     "kind": "ceramic",
+     "color": "#B19BDF",
+     "color2": null,
+     "texture": "lilac/deck.jpg"
+    },
+    "controls": {
+     "kind": "ceramic",
+     "color": "#FCDB78",
+     "color2": null,
+     "texture": "lilac/controls.jpg"
+    },
+    "trim": {
+     "kind": "ceramic",
+     "color": "#FBF6EA",
+     "color2": null,
+     "texture": "lilac/trim.jpg"
+    },
+    "board": {
+     "kind": "paper",
+     "color": "#EFE8F7",
+     "color2": null,
+     "texture": "lilac/board.jpg"
+    },
+    "panel": {
+     "kind": "ceramic",
+     "color": "#EDE6F8",
+     "color2": null,
+     "texture": "lilac/panel.jpg"
+    }
+   },
+   "normalMap": "lilac/normal_deck.png",
+   "fonts": {
+    "display": "Fredoka.ttf",
+    "label": "Quicksand.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=56) butter bezel",
+    "shutter": "butter ceramic dome",
+    "dial": "glazed roller",
+    "switches": "ceramic sliders",
+    "counter": "ceramic digits",
+    "timer": "ceramic knob",
+    "album": "stack of prints",
+    "nameplate": "glazed tile",
+    "pro": "ceramic tab",
+    "flash": "ceramic bump",
+    "strap": "lilac ribbon",
+    "ornament": "glaze crackle"
+   },
+   "motion": {
+    "spring": "response 0.42 damping 0.8",
+    "transition": "soft glaze dissolve",
+    "idle": "none"
+   },
+   "soundPack": "lilac",
+   "album": {
+    "surface": "handmade lilac paper",
+    "attach": "lilac washi tape with handwritten date",
+    "layout": "grid, small tilt",
+    "header": "ceramic buttons"
+   },
+   "printFrame": "cream frame lilac dot",
+   "develop": "print fades from lilac",
+   "settings": {
+    "bg": "lilac gradient",
+    "card": "glazed ceramic cards",
+    "list": "grouped list",
+    "icons": "butter chips",
+    "cta": "butter pill"
+   },
+   "screens": {
+    "viewer": "print lifted off paper",
+    "chooser": "ceramic turntable",
+    "share": "paper card",
+    "empty": "blank lilac paper",
+    "toast": "washi strip",
+    "permission": "ceramic camera"
+   },
+   "signature": "Signature: shutter \"tink\" like porcelain; roller look selector.",
+   "iconVariant": "lilac camera",
+   "lensTint": "pastel",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 56
+    },
+    "shutter": "dome",
+    "glyph": "none",
+    "look": "roller",
+    "switch": "slide",
+    "counter": "flip",
+    "timer": "knob",
+    "album": "stack",
+    "nameplate": "tile",
+    "pro": "tab",
+    "ornament": "crackle",
+    "develop": "fadeCool",
+    "albumLayout": "tilted",
+    "attach": "washi",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "porcelainTink",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.42,
+     "damping": 0.8
+    }
+   },
+   "textures": {
+    "body": "w_lilac_body",
+    "deck": "w_lilac_deck",
+    "controls": "w_lilac_controls",
+    "trim": "w_lilac_trim",
+    "board": "w_lilac_board",
+    "panel": "w_lilac_panel"
+   },
+   "fontFiles": {
+    "display": "Fredoka",
+    "label": "Quicksand"
+   }
+  },
+  {
+   "id": "allcream",
+   "number": 18,
+   "name": "Cream",
+   "group": "classic",
+   "free": false,
+   "variant": "instant",
+   "palette": {
+    "body": "#F2E6CF",
+    "body2": "#DBC7A8",
+    "accent": "#F08775",
+    "cream": "#FEFAF2",
+    "ink": "#3A3024",
+    "glow": "#F8D5C8",
+    "bg_top": "#FBF6EC",
+    "bg_bottom": "#EEE2CC"
+   },
+   "materials": {
+    "body": {
+     "kind": "paper",
+     "color": "#F2E6CF",
+     "color2": null,
+     "texture": "allcream/body.jpg"
+    },
+    "deck": {
+     "kind": "paper",
+     "color": "#EADCC2",
+     "color2": null,
+     "texture": "allcream/deck.jpg"
+    },
+    "controls": {
+     "kind": "ceramic",
+     "color": "#FEFAF2",
+     "color2": null,
+     "texture": "allcream/controls.jpg"
+    },
+    "trim": {
+     "kind": "matte",
+     "color": "#DBC7A8",
+     "color2": null,
+     "texture": "allcream/trim.jpg"
+    },
+    "board": {
+     "kind": "felt",
+     "color": "#E9DDC6",
+     "color2": null,
+     "texture": "allcream/board.jpg"
+    },
+    "panel": {
+     "kind": "paper",
+     "color": "#F5ECDC",
+     "color2": null,
+     "texture": "allcream/panel.jpg"
+    }
+   },
+   "normalMap": "allcream/normal_deck.png",
+   "fonts": {
+    "display": "PlayfairDisplay.ttf",
+    "label": "SpaceGrotesk.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=40) sand bezel",
+    "shutter": "coral button",
+    "dial": "linen roller",
+    "switches": "paper tabs",
+    "counter": "letterpress digits",
+    "timer": "small knob",
+    "album": "stack of prints",
+    "nameplate": "letterpress label",
+    "pro": "linen tab",
+    "flash": "cream bump",
+    "strap": "linen strap",
+    "ornament": "stitching"
+   },
+   "motion": {
+    "spring": "response 0.4 damping 0.9",
+    "transition": "paper page turn",
+    "idle": "none"
+   },
+   "soundPack": "allcream",
+   "album": {
+    "surface": "cream felt pinboard",
+    "attach": "brass paper clips",
+    "layout": "grid, small tilt",
+    "header": "paper buttons"
+   },
+   "printFrame": "cream frame sand dot",
+   "develop": "print fades in softly",
+   "settings": {
+    "bg": "cream",
+    "card": "paper cards with stitching",
+    "list": "grouped list",
+    "icons": "letterpress glyphs",
+    "cta": "coral pill"
+   },
+   "screens": {
+    "viewer": "page turn",
+    "chooser": "stationery tray",
+    "share": "letterpress card",
+    "empty": "blank felt",
+    "toast": "paper tag",
+    "permission": "letterpress camera"
+   },
+   "signature": "Signature: quiet; everything is letterpress and paper. Long-press any control shows its label in letterpress.",
+   "iconVariant": "cream camera",
+   "lensTint": "soft",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 40
+    },
+    "shutter": "dome",
+    "glyph": "none",
+    "look": "roller",
+    "switch": "tab",
+    "counter": "flip",
+    "timer": "knob",
+    "album": "stack",
+    "nameplate": "letterpress",
+    "pro": "tab",
+    "ornament": "stitching",
+    "develop": "fadeCool",
+    "albumLayout": "tilted",
+    "attach": "paperclip",
+    "dateForm": "typed",
+    "settingsList": "grouped",
+    "signature": "letterpressHints",
+    "chooserStage": "tray",
+    "spring": {
+     "response": 0.4,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_allcream_body",
+    "deck": "w_allcream_deck",
+    "controls": "w_allcream_controls",
+    "trim": "w_allcream_trim",
+    "board": "w_allcream_board",
+    "panel": "w_allcream_panel"
+   },
+   "fontFiles": {
+    "display": "PlayfairDisplay",
+    "label": "SpaceGrotesk"
+   }
+  },
+  {
+   "id": "berry",
+   "number": 19,
+   "name": "Berry",
+   "group": "classic",
+   "free": false,
+   "variant": "radio",
+   "palette": {
+    "body": "#D9547A",
+    "body2": "#B53A5E",
+    "accent": "#FCC2CF",
+    "cream": "#FDF2EE",
+    "ink": "#3A1222",
+    "glow": "#FF8FB1",
+    "bg_top": "#FDEEF2",
+    "bg_bottom": "#F6CFDA"
+   },
+   "materials": {
+    "body": {
+     "kind": "gloss",
+     "color": "#D9547A",
+     "color2": null,
+     "texture": "berry/body.jpg"
+    },
+    "deck": {
+     "kind": "gloss",
+     "color": "#C94A6E",
+     "color2": null,
+     "texture": "berry/deck.jpg"
+    },
+    "controls": {
+     "kind": "chrome",
+     "color": "#F2C9D2",
+     "color2": null,
+     "texture": "berry/controls.jpg"
+    },
+    "trim": {
+     "kind": "gloss",
+     "color": "#FCC2CF",
+     "color2": null,
+     "texture": "berry/trim.jpg"
+    },
+    "board": {
+     "kind": "terrazzo",
+     "color": "#F6DDE4",
+     "color2": "#D9547A",
+     "texture": "berry/board.jpg"
+    },
+    "panel": {
+     "kind": "gloss",
+     "color": "#F7D8E1",
+     "color2": null,
+     "texture": "berry/panel.jpg"
+    }
+   },
+   "normalMap": "berry/normal_deck.png",
+   "fonts": {
+    "display": "Shrikhand-Regular.ttf",
+    "label": "Fredoka.ttf"
+   },
+   "parts": {
+    "viewfinder": "arch-topped jukebox window",
+    "shutter": "pink chrome push bar",
+    "dial": "jukebox song-selector scale",
+    "switches": "selector buttons",
+    "counter": "record counter",
+    "timer": "selector key",
+    "album": "round record well",
+    "nameplate": "chrome script",
+    "pro": "coin slot",
+    "flash": "light tube",
+    "strap": "candy strap",
+    "ornament": "bubble tubes"
+   },
+   "motion": {
+    "spring": "response 0.35 damping 0.7",
+    "transition": "record spin-in",
+    "idle": "bubbles rise in tubes"
+   },
+   "soundPack": "berry",
+   "album": {
+    "surface": "candy terrazzo",
+    "attach": "heart-shaped pins (original)",
+    "layout": "grid",
+    "header": "pink chrome buttons"
+   },
+   "printFrame": "pink frame berry dot",
+   "develop": "print drops like a record",
+   "settings": {
+    "bg": "berry gradient",
+    "card": "glossy cards",
+    "list": "grouped list",
+    "icons": "chrome buttons",
+    "cta": "pink pill"
+   },
+   "screens": {
+    "viewer": "record-sleeve slide",
+    "chooser": "jukebox carousel",
+    "share": "record-sleeve card",
+    "empty": "empty jukebox",
+    "toast": "bubble",
+    "permission": "jukebox"
+   },
+   "signature": "Signature: choosing a look = pressing a jukebox selector; a record drops.",
+   "iconVariant": "berry camera",
+   "lensTint": "candy",
+   "r1": {
+    "bezel": {
+     "shape": "arch",
+     "radius": 36
+    },
+    "shutter": "pushbar",
+    "glyph": "none",
+    "look": "tuning",
+    "switch": "bubble",
+    "counter": "window",
+    "timer": "key",
+    "album": "porthole",
+    "nameplate": "script",
+    "pro": "coinflap",
+    "ornament": "bubbles",
+    "develop": "recordDrop",
+    "albumLayout": "grid",
+    "attach": "heart",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "jukeboxDrop",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.35,
+     "damping": 0.7
+    }
+   },
+   "textures": {
+    "body": "w_berry_body",
+    "deck": "w_berry_deck",
+    "controls": "w_berry_controls",
+    "trim": "w_berry_trim",
+    "board": "w_berry_board",
+    "panel": "w_berry_panel"
+   },
+   "fontFiles": {
+    "display": "Shrikhand-Regular",
+    "label": "Fredoka"
+   }
+  },
+  {
+   "id": "christmas",
+   "number": 20,
+   "name": "Christmas",
+   "group": "occasion",
+   "free": false,
+   "variant": "toy",
+   "palette": {
+    "body": "#B3232F",
+    "body2": "#7E1620",
+    "accent": "#E2B24E",
+    "cream": "#F6F0E4",
+    "ink": "#F6F0E4",
+    "glow": "#FFD37A",
+    "bg_top": "#1B3A2B",
+    "bg_bottom": "#0C1D15"
+   },
+   "materials": {
+    "body": {
+     "kind": "lacquer",
+     "color": "#B3232F",
+     "color2": null,
+     "texture": "christmas/body.jpg"
+    },
+    "deck": {
+     "kind": "knit",
+     "color": "#9E1D28",
+     "color2": null,
+     "texture": "christmas/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#E2B24E",
+     "color2": null,
+     "texture": "christmas/controls.jpg"
+    },
+    "trim": {
+     "kind": "felt",
+     "color": "#1E5A3A",
+     "color2": null,
+     "texture": "christmas/trim.jpg"
+    },
+    "board": {
+     "kind": "knit",
+     "color": "#8C1A24",
+     "color2": null,
+     "texture": "christmas/board.jpg"
+    },
+    "panel": {
+     "kind": "felt",
+     "color": "#1E4A33",
+     "color2": null,
+     "texture": "christmas/panel.jpg"
+    }
+   },
+   "normalMap": "christmas/normal_deck.png",
+   "fonts": {
+    "display": "MountainsofChristmas-Bold.ttf",
+    "label": "Marcellus-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=36) gold bezel with holly corners",
+    "shutter": "glass bauble dome (gold cap) centre",
+    "dial": "wooden gear with gold teeth",
+    "switches": "wooden bubble buttons",
+    "counter": "3 baubles light up",
+    "timer": "wind-up key (music box)",
+    "album": "round wreath window",
+    "nameplate": "gold stamped ribbon",
+    "pro": "candy-stripe pull string",
+    "flash": "star",
+    "strap": "red-knit scarf strap",
+    "ornament": "snow on the top edge"
+   },
+   "motion": {
+    "spring": "response 0.45 damping 0.6",
+    "transition": "snow flurry wipe",
+    "idle": "light snowfall over the body"
+   },
+   "soundPack": "christmas",
+   "album": {
+    "surface": "red knit wool",
+    "attach": "mini wooden clothes-pegs on a string of warm lights",
+    "layout": "hanging lines",
+    "header": "gold baubles"
+   },
+   "printFrame": "cream frame with holly",
+   "develop": "print develops while snow settles on it",
+   "settings": {
+    "bg": "evergreen",
+    "card": "felt cards with gold stitching",
+    "list": "grouped list",
+    "icons": "baubles",
+    "cta": "gold ribbon"
+   },
+   "screens": {
+    "viewer": "print unwraps like a gift",
+    "chooser": "cameras on a tree",
+    "share": "greeting card",
+    "empty": "empty stocking",
+    "toast": "gift tag",
+    "permission": "wrapped gift with camera tag"
+   },
+   "signature": "Signature: timer key plays a music-box tune while unwinding; snow falls on shutter.",
+   "iconVariant": "red and gold camera",
+   "lensTint": "santa hats, snow, antlers",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 36
+    },
+    "shutter": "bauble",
+    "glyph": "none",
+    "look": "gear",
+    "switch": "bubble",
+    "counter": "baubles",
+    "timer": "windup",
+    "album": "porthole",
+    "nameplate": "ribbon",
+    "pro": "bead",
+    "ornament": "snow",
+    "develop": "snowSettle",
+    "albumLayout": "lines",
+    "attach": "peg",
+    "dateForm": "handwritten",
+    "settingsList": "grouped",
+    "signature": "musicBoxTimer",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.45,
+     "damping": 0.6
+    }
+   },
+   "textures": {
+    "body": "w_christmas_body",
+    "deck": "w_christmas_deck",
+    "controls": "w_christmas_controls",
+    "trim": "w_christmas_trim",
+    "board": "w_christmas_board",
+    "panel": "w_christmas_panel"
+   },
+   "fontFiles": {
+    "display": "MountainsofChristmas-Bold",
+    "label": "Marcellus-Regular"
+   }
+  },
+  {
+   "id": "halloween",
+   "number": 21,
+   "name": "Halloween",
+   "group": "occasion",
+   "free": false,
+   "variant": "lever",
+   "palette": {
+    "body": "#EE7A1E",
+    "body2": "#B8560E",
+    "accent": "#8FD14F",
+    "cream": "#FFE6C4",
+    "ink": "#1C1420",
+    "glow": "#FFB347",
+    "bg_top": "#2B1838",
+    "bg_bottom": "#120A18"
+   },
+   "materials": {
+    "body": {
+     "kind": "gloss",
+     "color": "#EE7A1E",
+     "color2": null,
+     "texture": "halloween/body.jpg"
+    },
+    "deck": {
+     "kind": "enamel",
+     "color": "#3A1F52",
+     "color2": null,
+     "texture": "halloween/deck.jpg"
+    },
+    "controls": {
+     "kind": "bone",
+     "color": "#E8DCC0",
+     "color2": null,
+     "texture": "halloween/controls.jpg"
+    },
+    "trim": {
+     "kind": "rust",
+     "color": "#1C1420",
+     "color2": null,
+     "texture": "halloween/trim.jpg"
+    },
+    "board": {
+     "kind": "wood",
+     "color": "#3A2416",
+     "color2": "#1E120A",
+     "texture": "halloween/board.jpg"
+    },
+    "panel": {
+     "kind": "rust",
+     "color": "#2E1A40",
+     "color2": null,
+     "texture": "halloween/panel.jpg"
+    }
+   },
+   "normalMap": "halloween/normal_deck.png",
+   "fonts": {
+    "display": "Creepster-Regular.ttf",
+    "label": "Rye-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "jack-o-lantern carved oval",
+    "shutter": "witch-broom lever on the right edge",
+    "dial": "cauldron knob",
+    "switches": "bone toggles",
+    "counter": "candle stubs light",
+    "timer": "bat-wing dial",
+    "album": "crooked wooden crate",
+    "nameplate": "carved wood sign",
+    "pro": "spider on a thread (pull)",
+    "flash": "candle flame",
+    "strap": "black cord",
+    "ornament": "spider web"
+   },
+   "motion": {
+    "spring": "response 0.5 damping 0.6",
+    "transition": "bat swarm wipe",
+    "idle": "candle flicker"
+   },
+   "soundPack": "halloween",
+   "album": {
+    "surface": "dark wooden fence",
+    "attach": "rusty nails + paper bats",
+    "layout": "crooked",
+    "header": "pumpkin buttons"
+   },
+   "printFrame": "orange frame with bats",
+   "develop": "print appears through green smoke",
+   "settings": {
+    "bg": "purple-black",
+    "card": "iron panels",
+    "list": "grouped list",
+    "icons": "pumpkins",
+    "cta": "slime-green bar"
+   },
+   "screens": {
+    "viewer": "print swings on a nail",
+    "chooser": "cameras on a fence",
+    "share": "trick-or-treat card",
+    "empty": "empty crate",
+    "toast": "bat flies in",
+    "permission": "carved pumpkin with camera"
+   },
+   "signature": "Signature: the spider PRO pull drops down on its thread; candle flame flickers to sound.",
+   "iconVariant": "pumpkin camera",
+   "lensTint": "masks, skull paint, witch hat",
+   "r1": {
+    "bezel": {
+     "shape": "jack",
+     "radius": 36
+    },
+    "shutter": "lever",
+    "glyph": "none",
+    "look": "cauldron",
+    "switch": "pearl",
+    "counter": "candles",
+    "timer": "clockwork",
+    "album": "crate",
+    "nameplate": "plank",
+    "pro": "spider",
+    "ornament": "web",
+    "develop": "smoke",
+    "albumLayout": "crooked",
+    "attach": "nail",
+    "dateForm": "typed",
+    "settingsList": "grouped",
+    "signature": "spiderPull",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.5,
+     "damping": 0.6
+    }
+   },
+   "textures": {
+    "body": "w_halloween_body",
+    "deck": "w_halloween_deck",
+    "controls": "w_halloween_controls",
+    "trim": "w_halloween_trim",
+    "board": "w_halloween_board",
+    "panel": "w_halloween_panel"
+   },
+   "fontFiles": {
+    "display": "Creepster-Regular",
+    "label": "Rye-Regular"
+   }
+  },
+  {
+   "id": "ramadan",
+   "number": 22,
+   "name": "Ramadan",
+   "group": "occasion",
+   "free": false,
+   "variant": "arch",
+   "palette": {
+    "body": "#1F2B5E",
+    "body2": "#0F1A40",
+    "accent": "#D9B25F",
+    "cream": "#E9CF8A",
+    "ink": "#F4E8C8",
+    "glow": "#FFD27A",
+    "bg_top": "#17224A",
+    "bg_bottom": "#0A1026"
+   },
+   "materials": {
+    "body": {
+     "kind": "lacquer",
+     "color": "#1F2B5E",
+     "color2": null,
+     "texture": "ramadan/body.jpg"
+    },
+    "deck": {
+     "kind": "lacquer",
+     "color": "#18234D",
+     "color2": null,
+     "texture": "ramadan/deck.jpg"
+    },
+    "controls": {
+     "kind": "brass",
+     "color": "#D9B25F",
+     "color2": null,
+     "texture": "ramadan/controls.jpg"
+    },
+    "trim": {
+     "kind": "enamel",
+     "color": "#0F5B64",
+     "color2": null,
+     "texture": "ramadan/trim.jpg"
+    },
+    "board": {
+     "kind": "stone",
+     "color": "#C8B490",
+     "color2": null,
+     "texture": "ramadan/board.jpg"
+    },
+    "panel": {
+     "kind": "lacquer",
+     "color": "#1B2752",
+     "color2": null,
+     "texture": "ramadan/panel.jpg"
+    }
+   },
+   "normalMap": "ramadan/normal_deck.png",
+   "fonts": {
+    "display": "ElMessiri.ttf",
+    "label": "Marcellus-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "mihrab arch with brass filigree rim",
+    "shutter": "brass lantern dome that glows",
+    "dial": "8-point star dial",
+    "switches": "arched brass pills",
+    "counter": "lantern lamps",
+    "timer": "crescent dial",
+    "album": "arched niche",
+    "nameplate": "brass cartouche",
+    "pro": "tassel pull",
+    "flash": "lantern",
+    "strap": "woven kilim strap",
+    "ornament": "crescent topper + glowing lattice"
+   },
+   "motion": {
+    "spring": "response 0.55 damping 0.9",
+    "transition": "lattice light sweep",
+    "idle": "lantern glow breathes"
+   },
+   "soundPack": "ramadan",
+   "album": {
+    "surface": "lantern-lit sandstone shelf (niches)",
+    "attach": "prints stand in arched niches lit by small lanterns",
+    "layout": "shelf rows",
+    "header": "brass buttons"
+   },
+   "printFrame": "cream frame with geometric border",
+   "develop": "print warms in lantern light",
+   "settings": {
+    "bg": "midnight blue",
+    "card": "lacquer cards with brass geometric border",
+    "list": "grouped list",
+    "icons": "brass stars",
+    "cta": "brass pill"
+   },
+   "screens": {
+    "viewer": "niche lights up",
+    "chooser": "cameras in arched niches",
+    "share": "greeting card with lattice",
+    "empty": "an empty lit niche",
+    "toast": "lantern swings in",
+    "permission": "lantern with camera"
+   },
+   "signature": "Signature: the lattice glow brightens at iftar time (sunset in the user's time zone, on-device only); lantern shutter.",
+   "iconVariant": "blue and brass lantern camera",
+   "lensTint": "lantern glow, crescent",
+   "r1": {
+    "bezel": {
+     "shape": "mihrab",
+     "radius": 36
+    },
+    "shutter": "lantern",
+    "glyph": "none",
+    "look": "star",
+    "switch": "arch",
+    "counter": "lamps",
+    "timer": "crescent",
+    "album": "niche",
+    "nameplate": "cartouche",
+    "pro": "tassel",
+    "ornament": "crescent",
+    "develop": "lanternWarm",
+    "albumLayout": "shelf",
+    "attach": "stand",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "iftarGlow",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.55,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_ramadan_body",
+    "deck": "w_ramadan_deck",
+    "controls": "w_ramadan_controls",
+    "trim": "w_ramadan_trim",
+    "board": "w_ramadan_board",
+    "panel": "w_ramadan_panel"
+   },
+   "fontFiles": {
+    "display": "ElMessiri",
+    "label": "Marcellus-Regular"
+   }
+  },
+  {
+   "id": "birthday",
+   "number": 23,
+   "name": "Birthday",
+   "group": "occasion",
+   "free": false,
+   "variant": "toy",
+   "palette": {
+    "body": "#5BB8EE",
+    "body2": "#3C99D0",
+    "accent": "#FF5C9A",
+    "cream": "#FFFFFF",
+    "ink": "#1E2A3A",
+    "glow": "#FFD23F",
+    "bg_top": "#EAF6FF",
+    "bg_bottom": "#CDE9FB"
+   },
+   "materials": {
+    "body": {
+     "kind": "frosting",
+     "color": "#5BB8EE",
+     "color2": null,
+     "texture": "birthday/body.jpg"
+    },
+    "deck": {
+     "kind": "frosting",
+     "color": "#56B0E4",
+     "color2": null,
+     "texture": "birthday/deck.jpg"
+    },
+    "controls": {
+     "kind": "gloss",
+     "color": "#FF5C9A",
+     "color2": null,
+     "texture": "birthday/controls.jpg"
+    },
+    "trim": {
+     "kind": "gold",
+     "color": "#E8C050",
+     "color2": null,
+     "texture": "birthday/trim.jpg"
+    },
+    "board": {
+     "kind": "paper",
+     "color": "#FFF4E4",
+     "color2": null,
+     "texture": "birthday/board.jpg"
+    },
+    "panel": {
+     "kind": "frosting",
+     "color": "#DDF0FC",
+     "color2": null,
+     "texture": "birthday/panel.jpg"
+    }
+   },
+   "normalMap": "birthday/normal_deck.png",
+   "fonts": {
+    "display": "Baloo2.ttf",
+    "label": "Fredoka.ttf"
+   },
+   "parts": {
+    "viewfinder": "scallop frosting frame",
+    "shutter": "candle dome (blow-out = flame puff)",
+    "dial": "cake-slice wheel",
+    "switches": "candy buttons",
+    "counter": "candles",
+    "timer": "party-horn key",
+    "album": "round cake-plate window",
+    "nameplate": "gold foil banner",
+    "pro": "ribbon pull",
+    "flash": "candle",
+    "strap": "ribbon",
+    "ornament": "sprinkles"
+   },
+   "motion": {
+    "spring": "response 0.4 damping 0.5",
+    "transition": "confetti burst",
+    "idle": "candle flicker"
+   },
+   "soundPack": "birthday",
+   "album": {
+    "surface": "gift-wrap paper",
+    "attach": "curling ribbons",
+    "layout": "scatter",
+    "header": "candy buttons"
+   },
+   "printFrame": "white frame confetti",
+   "develop": "confetti pops as it develops",
+   "settings": {
+    "bg": "sky gradient",
+    "card": "frosting cards",
+    "list": "separate cards",
+    "icons": "candles",
+    "cta": "pink pill"
+   },
+   "screens": {
+    "viewer": "gift unwrap",
+    "chooser": "cake carousel",
+    "share": "party card",
+    "empty": "an empty cake plate",
+    "toast": "balloon floats in",
+    "permission": "cake with camera candle"
+   },
+   "signature": "Signature: blow into the mic to fire the shutter (optional, off by default in Settings); candle puffs out.",
+   "iconVariant": "blue cake camera",
+   "lensTint": "party hat, confetti",
+   "r1": {
+    "bezel": {
+     "shape": "scallop",
+     "radius": 36
+    },
+    "shutter": "candle",
+    "glyph": "none",
+    "look": "cake",
+    "switch": "bubble",
+    "counter": "candles",
+    "timer": "key",
+    "album": "porthole",
+    "nameplate": "ribbon",
+    "pro": "ribbon",
+    "ornament": "sprinkles",
+    "develop": "confetti",
+    "albumLayout": "scatter",
+    "attach": "ribbon",
+    "dateForm": "handwritten",
+    "settingsList": "cards",
+    "signature": "blowToShoot",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.4,
+     "damping": 0.5
+    }
+   },
+   "textures": {
+    "body": "w_birthday_body",
+    "deck": "w_birthday_deck",
+    "controls": "w_birthday_controls",
+    "trim": "w_birthday_trim",
+    "board": "w_birthday_board",
+    "panel": "w_birthday_panel"
+   },
+   "fontFiles": {
+    "display": "Baloo2",
+    "label": "Fredoka"
+   }
+  },
+  {
+   "id": "eid",
+   "number": 24,
+   "name": "Eid",
+   "group": "occasion",
+   "free": false,
+   "variant": "arch",
+   "palette": {
+    "body": "#17866A",
+    "body2": "#0E5C48",
+    "accent": "#E0B54F",
+    "cream": "#FBF5E6",
+    "ink": "#FBF5E6",
+    "glow": "#F6D98A",
+    "bg_top": "#EFFAF4",
+    "bg_bottom": "#CFEDDD"
+   },
+   "materials": {
+    "body": {
+     "kind": "enamel",
+     "color": "#17866A",
+     "color2": null,
+     "texture": "eid/body.jpg"
+    },
+    "deck": {
+     "kind": "enamel",
+     "color": "#14795F",
+     "color2": null,
+     "texture": "eid/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#E0B54F",
+     "color2": null,
+     "texture": "eid/controls.jpg"
+    },
+    "trim": {
+     "kind": "marble",
+     "color": "#FBF5E6",
+     "color2": "#D8CDB0",
+     "texture": "eid/trim.jpg"
+    },
+    "board": {
+     "kind": "marble",
+     "color": "#F4EFE2",
+     "color2": "#C9B98E",
+     "texture": "eid/board.jpg"
+    },
+    "panel": {
+     "kind": "marble",
+     "color": "#F7F2E6",
+     "color2": "#D8CDB0",
+     "texture": "eid/panel.jpg"
+    }
+   },
+   "normalMap": "eid/normal_deck.png",
+   "fonts": {
+    "display": "ElMessiri.ttf",
+    "label": "Marcellus-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rounded arch with gold geometric rim",
+    "shutter": "gold star medallion",
+    "dial": "star dial",
+    "switches": "arched pills",
+    "counter": "gold lamps",
+    "timer": "crescent dial",
+    "album": "arched niche",
+    "nameplate": "gold cartouche",
+    "pro": "tassel",
+    "flash": "star lamp",
+    "strap": "emerald cord",
+    "ornament": "crescent + star"
+   },
+   "motion": {
+    "spring": "response 0.45 damping 0.85",
+    "transition": "geometric pattern reveal",
+    "idle": "sun glint"
+   },
+   "soundPack": "eid",
+   "album": {
+    "surface": "ivory marble with gold inlay",
+    "attach": "gold photo corners",
+    "layout": "arched gallery",
+    "header": "gold buttons"
+   },
+   "printFrame": "white frame with gold pattern",
+   "develop": "print emerges with gold sparkle",
+   "settings": {
+    "bg": "mint to ivory",
+    "card": "marble cards with gold border",
+    "list": "grouped list",
+    "icons": "gold stars",
+    "cta": "emerald pill"
+   },
+   "screens": {
+    "viewer": "arch frames the print",
+    "chooser": "cameras under arches",
+    "share": "Eid greeting card",
+    "empty": "an empty arch",
+    "toast": "gold star",
+    "permission": "arch with camera"
+   },
+   "signature": "Signature: gold geometric pattern draws itself on the deck on first open of the day.",
+   "iconVariant": "emerald and gold camera",
+   "lensTint": "gold, sparkle",
+   "r1": {
+    "bezel": {
+     "shape": "arch",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "star",
+    "look": "star",
+    "switch": "arch",
+    "counter": "lamps",
+    "timer": "crescent",
+    "album": "niche",
+    "nameplate": "cartouche",
+    "pro": "tassel",
+    "ornament": "crescent",
+    "develop": "goldSparkle",
+    "albumLayout": "grid2",
+    "attach": "corner",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "patternReveal",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.45,
+     "damping": 0.85
+    }
+   },
+   "textures": {
+    "body": "w_eid_body",
+    "deck": "w_eid_deck",
+    "controls": "w_eid_controls",
+    "trim": "w_eid_trim",
+    "board": "w_eid_board",
+    "panel": "w_eid_panel"
+   },
+   "fontFiles": {
+    "display": "ElMessiri",
+    "label": "Marcellus-Regular"
+   }
+  },
+  {
+   "id": "wedding",
+   "number": 25,
+   "name": "Wedding",
+   "group": "occasion",
+   "free": false,
+   "variant": "console",
+   "palette": {
+    "body": "#F6EEE6",
+    "body2": "#E6D6C8",
+    "accent": "#D8B48A",
+    "cream": "#FFFFFF",
+    "ink": "#3A2E28",
+    "glow": "#F2DCC0",
+    "bg_top": "#FFF7F2",
+    "bg_bottom": "#F3DED6"
+   },
+   "materials": {
+    "body": {
+     "kind": "pearl",
+     "color": "#F6EEE6",
+     "color2": null,
+     "texture": "wedding/body.jpg"
+    },
+    "deck": {
+     "kind": "lace",
+     "color": "#F3E9DF",
+     "color2": null,
+     "texture": "wedding/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#D8B48A",
+     "color2": null,
+     "texture": "wedding/controls.jpg"
+    },
+    "trim": {
+     "kind": "pearl",
+     "color": "#FFFFFF",
+     "color2": null,
+     "texture": "wedding/trim.jpg"
+    },
+    "board": {
+     "kind": "lace",
+     "color": "#F8F1EA",
+     "color2": null,
+     "texture": "wedding/board.jpg"
+    },
+    "panel": {
+     "kind": "pearl",
+     "color": "#FBF4EE",
+     "color2": null,
+     "texture": "wedding/panel.jpg"
+    }
+   },
+   "normalMap": "wedding/normal_deck.png",
+   "fonts": {
+    "display": "GreatVibes-Regular.ttf",
+    "label": "CormorantGaramond.ttf"
+   },
+   "parts": {
+    "viewfinder": "oval with pearl string rim",
+    "shutter": "pearl medallion in champagne gold",
+    "dial": "champagne bezel ring",
+    "switches": "pearl toggles",
+    "counter": "engraved window",
+    "timer": "small rose",
+    "album": "lace-edged frame",
+    "nameplate": "calligraphy plate",
+    "pro": "satin ribbon",
+    "flash": "pearl",
+    "strap": "pearl strand",
+    "ornament": "lace edge"
+   },
+   "motion": {
+    "spring": "response 0.55 damping 0.9",
+    "transition": "veil dissolve",
+    "idle": "petals drift (rare)"
+   },
+   "soundPack": "wedding",
+   "album": {
+    "surface": "lace guestbook pages",
+    "attach": "pearl-headed pins and lace tape",
+    "layout": "guestbook: print + space for signature",
+    "header": "pearl buttons"
+   },
+   "printFrame": "ivory frame with lace border",
+   "develop": "print develops under a veil",
+   "settings": {
+    "bg": "ivory",
+    "card": "satin cards with lace edges",
+    "list": "grouped list, calligraphy headings",
+    "icons": "pearls",
+    "cta": "champagne pill"
+   },
+   "screens": {
+    "viewer": "guestbook page turn",
+    "chooser": "cameras on a cake stand",
+    "share": "invitation card",
+    "empty": "blank guestbook page",
+    "toast": "ribbon",
+    "permission": "invitation"
+   },
+   "signature": "Signature: guestbook mode \u2014 after each shot a guest can sign the print (Write on print opens automatically when the setting is on).",
+   "iconVariant": "ivory pearl camera",
+   "lensTint": "veil, flower crown",
+   "r1": {
+    "bezel": {
+     "shape": "oval",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "pearl",
+    "look": "bezel",
+    "switch": "pearl",
+    "counter": "window",
+    "timer": "knob",
+    "album": "well",
+    "nameplate": "script",
+    "pro": "ribbon",
+    "ornament": "lace",
+    "develop": "veil",
+    "albumLayout": "guestbook",
+    "attach": "pearl",
+    "dateForm": "calligraphy",
+    "settingsList": "grouped",
+    "signature": "guestbook",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.55,
+     "damping": 0.9
+    }
+   },
+   "textures": {
+    "body": "w_wedding_body",
+    "deck": "w_wedding_deck",
+    "controls": "w_wedding_controls",
+    "trim": "w_wedding_trim",
+    "board": "w_wedding_board",
+    "panel": "w_wedding_panel"
+   },
+   "fontFiles": {
+    "display": "GreatVibes-Regular",
+    "label": "CormorantGaramond"
+   }
+  },
+  {
+   "id": "newyear",
+   "number": 26,
+   "name": "New Year",
+   "group": "occasion",
+   "free": false,
+   "variant": "arcade",
+   "palette": {
+    "body": "#1B1F33",
+    "body2": "#0B0E1C",
+    "accent": "#F2C14E",
+    "cream": "#D9DCE6",
+    "ink": "#D9DCE6",
+    "glow": "#F2C14E",
+    "bg_top": "#141A2E",
+    "bg_bottom": "#05070F"
+   },
+   "materials": {
+    "body": {
+     "kind": "brushed",
+     "color": "#1B1F33",
+     "color2": null,
+     "texture": "newyear/body.jpg"
+    },
+    "deck": {
+     "kind": "brushed",
+     "color": "#161A2B",
+     "color2": null,
+     "texture": "newyear/deck.jpg"
+    },
+    "controls": {
+     "kind": "silver",
+     "color": "#D9DCE6",
+     "color2": null,
+     "texture": "newyear/controls.jpg"
+    },
+    "trim": {
+     "kind": "gold",
+     "color": "#F2C14E",
+     "color2": null,
+     "texture": "newyear/trim.jpg"
+    },
+    "board": {
+     "kind": "glitter",
+     "color": "#141A2E",
+     "color2": null,
+     "texture": "newyear/board.jpg"
+    },
+    "panel": {
+     "kind": "brushed",
+     "color": "#1A1E30",
+     "color2": null,
+     "texture": "newyear/panel.jpg"
+    }
+   },
+   "normalMap": "newyear/normal_deck.png",
+   "fonts": {
+    "display": "Bungee-Regular.ttf",
+    "label": "Oswald.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=20) silver frame with bulb lights",
+    "shutter": "gold countdown button",
+    "dial": "split-flap selector",
+    "switches": "silver toggles",
+    "counter": "split-flap digits",
+    "timer": "countdown 10..1",
+    "album": "lightbox",
+    "nameplate": "split-flap board",
+    "pro": "gold lever",
+    "flash": "firework burst",
+    "strap": "silver chain",
+    "ornament": "bulb lights"
+   },
+   "motion": {
+    "spring": "response 0.3 damping 0.7",
+    "transition": "split-flap flip",
+    "idle": "bulbs chase"
+   },
+   "soundPack": "newyear",
+   "album": {
+    "surface": "night sky glitter",
+    "attach": "gold star clips",
+    "layout": "grid with sparkles",
+    "header": "silver buttons"
+   },
+   "printFrame": "navy frame with gold year",
+   "develop": "print revealed by fireworks",
+   "settings": {
+    "bg": "midnight",
+    "card": "brushed navy cards with gold edge",
+    "list": "grouped list",
+    "icons": "gold stars",
+    "cta": "gold pill"
+   },
+   "screens": {
+    "viewer": "split-flap reveal",
+    "chooser": "countdown board",
+    "share": "midnight card",
+    "empty": "countdown at 00:00",
+    "toast": "split-flap message",
+    "permission": "countdown board camera"
+   },
+   "signature": "Signature: timer runs a big split-flap countdown with a firework on zero.",
+   "iconVariant": "navy and gold camera",
+   "lensTint": "party glasses, sparkle",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 20
+    },
+    "shutter": "countdown",
+    "glyph": "none",
+    "look": "splitflap",
+    "switch": "pearl",
+    "counter": "splitflap",
+    "timer": "redbutton",
+    "album": "lightbox",
+    "nameplate": "splitflap",
+    "pro": "bandlever",
+    "ornament": "bulbs",
+    "develop": "fireworks",
+    "albumLayout": "grid",
+    "attach": "star",
+    "dateForm": "splitflap",
+    "settingsList": "grouped",
+    "signature": "splitFlapCountdown",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.3,
+     "damping": 0.7
+    }
+   },
+   "textures": {
+    "body": "w_newyear_body",
+    "deck": "w_newyear_deck",
+    "controls": "w_newyear_controls",
+    "trim": "w_newyear_trim",
+    "board": "w_newyear_board",
+    "panel": "w_newyear_panel"
+   },
+   "fontFiles": {
+    "display": "Bungee-Regular",
+    "label": "Oswald"
+   }
+  },
+  {
+   "id": "kids",
+   "number": 27,
+   "name": "Kids",
+   "group": "occasion",
+   "free": false,
+   "variant": "toy",
+   "palette": {
+    "body": "#FF4B3E",
+    "body2": "#D63328",
+    "accent": "#2F7DF6",
+    "cream": "#FFFFFF",
+    "ink": "#1A1A1A",
+    "glow": "#FFD23A",
+    "bg_top": "#FFF9E8",
+    "bg_bottom": "#FFEBB8"
+   },
+   "materials": {
+    "body": {
+     "kind": "gloss",
+     "color": "#FF4B3E",
+     "color2": null,
+     "texture": "kids/body.jpg"
+    },
+    "deck": {
+     "kind": "gloss",
+     "color": "#2F7DF6",
+     "color2": null,
+     "texture": "kids/deck.jpg"
+    },
+    "controls": {
+     "kind": "gloss",
+     "color": "#FFD23A",
+     "color2": null,
+     "texture": "kids/controls.jpg"
+    },
+    "trim": {
+     "kind": "gloss",
+     "color": "#3CC66B",
+     "color2": null,
+     "texture": "kids/trim.jpg"
+    },
+    "board": {
+     "kind": "gloss",
+     "color": "#3CC66B",
+     "color2": null,
+     "texture": "kids/board.jpg"
+    },
+    "panel": {
+     "kind": "gloss",
+     "color": "#FFF1C8",
+     "color2": null,
+     "texture": "kids/panel.jpg"
+    }
+   },
+   "normalMap": "kids/normal_deck.png",
+   "fonts": {
+    "display": "Baloo2.ttf",
+    "label": "Fredoka.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=60) studded block frame",
+    "shutter": "giant yellow dome",
+    "dial": "chunky shape-sorter wheel (circle, square, star...)",
+    "switches": "big bubble buttons",
+    "counter": "three bead abacus",
+    "timer": "wind-up key",
+    "album": "round block window",
+    "nameplate": "block letters",
+    "pro": "pull string",
+    "flash": "green block",
+    "strap": "rubber strap",
+    "ornament": "studs on top"
+   },
+   "motion": {
+    "spring": "response 0.4 damping 0.5",
+    "transition": "blocks stack in",
+    "idle": "none"
+   },
+   "soundPack": "kids",
+   "album": {
+    "surface": "green stud baseplate",
+    "attach": "prints clipped by colourful blocks",
+    "layout": "grid with big prints",
+    "header": "block buttons"
+   },
+   "printFrame": "white frame with primary dots",
+   "develop": "print pops out with stars",
+   "settings": {
+    "bg": "yellow",
+    "card": "block cards",
+    "list": "separate cards",
+    "icons": "block studs",
+    "cta": "blue block"
+   },
+   "screens": {
+    "viewer": "block opens",
+    "chooser": "block tower",
+    "share": "block card",
+    "empty": "empty baseplate",
+    "toast": "block falls in",
+    "permission": "block camera"
+   },
+   "signature": "Signature: extra-big touch targets (72 pt), no small controls; every press has a cheerful sound.",
+   "iconVariant": "primary block camera",
+   "lensTint": "animal ears, stars",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 60
+    },
+    "shutter": "dome",
+    "glyph": "none",
+    "look": "shapes",
+    "switch": "bubble",
+    "counter": "abacus",
+    "timer": "windup",
+    "album": "porthole",
+    "nameplate": "block",
+    "pro": "bead",
+    "ornament": "studs",
+    "develop": "springPop",
+    "albumLayout": "grid2",
+    "attach": "block",
+    "dateForm": "handwritten",
+    "settingsList": "cards",
+    "signature": "bigTargets",
+    "chooserStage": "turntable",
+    "spring": {
+     "response": 0.4,
+     "damping": 0.5
+    }
+   },
+   "textures": {
+    "body": "w_kids_body",
+    "deck": "w_kids_deck",
+    "controls": "w_kids_controls",
+    "trim": "w_kids_trim",
+    "board": "w_kids_board",
+    "panel": "w_kids_panel"
+   },
+   "fontFiles": {
+    "display": "Baloo2",
+    "label": "Fredoka"
+   }
+  },
+  {
+   "id": "graduation",
+   "number": 28,
+   "name": "Graduation",
+   "group": "occasion",
+   "free": false,
+   "variant": "deck",
+   "palette": {
+    "body": "#14284B",
+    "body2": "#0B1A33",
+    "accent": "#E8C35A",
+    "cream": "#F4EFE2",
+    "ink": "#F4EFE2",
+    "glow": "#F2D58A",
+    "bg_top": "#16233F",
+    "bg_bottom": "#080E1C"
+   },
+   "materials": {
+    "body": {
+     "kind": "leather",
+     "color": "#14284B",
+     "color2": null,
+     "texture": "graduation/body.jpg"
+    },
+    "deck": {
+     "kind": "leather",
+     "color": "#112243",
+     "color2": null,
+     "texture": "graduation/deck.jpg"
+    },
+    "controls": {
+     "kind": "gold",
+     "color": "#E8C35A",
+     "color2": null,
+     "texture": "graduation/controls.jpg"
+    },
+    "trim": {
+     "kind": "paper",
+     "color": "#F4EFE2",
+     "color2": null,
+     "texture": "graduation/trim.jpg"
+    },
+    "board": {
+     "kind": "wood",
+     "color": "#5A3A22",
+     "color2": "#3A2414",
+     "texture": "graduation/board.jpg"
+    },
+    "panel": {
+     "kind": "leather",
+     "color": "#152A50",
+     "color2": null,
+     "texture": "graduation/panel.jpg"
+    }
+   },
+   "normalMap": "graduation/normal_deck.png",
+   "fonts": {
+    "display": "Cinzel.ttf",
+    "label": "Marcellus-Regular.ttf"
+   },
+   "parts": {
+    "viewfinder": "rrect(r=24) gold-embossed frame",
+    "shutter": "gold crest seal button",
+    "dial": "gold knurled knob with laurel",
+    "switches": "gold sliders",
+    "counter": "gold digits",
+    "timer": "key",
+    "album": "diploma frame well",
+    "nameplate": "embossed gold plate",
+    "pro": "tassel pull",
+    "flash": "gold block",
+    "strap": "navy strap",
+    "ornament": "mortarboard tassel that swings"
+   },
+   "motion": {
+    "spring": "response 0.35 damping 0.85",
+    "transition": "diploma unroll",
+    "idle": "tassel sway"
+   },
+   "soundPack": "graduation",
+   "album": {
+    "surface": "oak bookshelf / cork notice board",
+    "attach": "gold pins",
+    "layout": "notice-board grid",
+    "header": "gold buttons"
+   },
+   "printFrame": "navy frame gold crest",
+   "develop": "print embossed in gold",
+   "settings": {
+    "bg": "navy",
+    "card": "leather cards with gold emboss",
+    "list": "grouped list",
+    "icons": "gold crests",
+    "cta": "gold pill"
+   },
+   "screens": {
+    "viewer": "diploma unroll",
+    "chooser": "cameras on a podium",
+    "share": "certificate card",
+    "empty": "empty notice board",
+    "toast": "paper notice",
+    "permission": "diploma"
+   },
+   "signature": "Signature: the tassel swings with phone motion; shutter press = embossing stamp.",
+   "iconVariant": "navy and gold camera",
+   "lensTint": "mortarboard, glasses",
+   "r1": {
+    "bezel": {
+     "shape": "rrect",
+     "radius": 24
+    },
+    "shutter": "medallion",
+    "glyph": "crest",
+    "look": "knurled",
+    "switch": "slide",
+    "counter": "flip",
+    "timer": "key",
+    "album": "well",
+    "nameplate": "engraved",
+    "pro": "tassel",
+    "ornament": "tassel",
+    "develop": "emboss",
+    "albumLayout": "grid",
+    "attach": "pin",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "tasselSway",
+    "chooserStage": "podium",
+    "spring": {
+     "response": 0.35,
+     "damping": 0.85
+    }
+   },
+   "textures": {
+    "body": "w_graduation_body",
+    "deck": "w_graduation_deck",
+    "controls": "w_graduation_controls",
+    "trim": "w_graduation_trim",
+    "board": "w_graduation_board",
+    "panel": "w_graduation_panel"
+   },
+   "fontFiles": {
+    "display": "Cinzel",
+    "label": "Marcellus-Regular"
+   }
+  },
+  {
+   "id": "engagement",
+   "number": 29,
+   "name": "Engagement",
+   "group": "occasion",
+   "free": false,
+   "variant": "console",
+   "palette": {
+    "body": "#F2A7B6",
+    "body2": "#C9837A",
+    "accent": "#C9837A",
+    "cream": "#FFF5EF",
+    "ink": "#4A2A2A",
+    "glow": "#FFE0E6",
+    "bg_top": "#FFF1F3",
+    "bg_bottom": "#F8D6DD"
+   },
+   "materials": {
+    "body": {
+     "kind": "velvet",
+     "color": "#E99AAA",
+     "color2": null,
+     "texture": "engagement/body.jpg"
+    },
+    "deck": {
+     "kind": "velvet",
+     "color": "#DE8E9F",
+     "color2": null,
+     "texture": "engagement/deck.jpg"
+    },
+    "controls": {
+     "kind": "rosegold",
+     "color": "#E6B9A0",
+     "color2": null,
+     "texture": "engagement/controls.jpg"
+    },
+    "trim": {
+     "kind": "pearl",
+     "color": "#FFF5EF",
+     "color2": null,
+     "texture": "engagement/trim.jpg"
+    },
+    "board": {
+     "kind": "velvet",
+     "color": "#F0B9C4",
+     "color2": null,
+     "texture": "engagement/board.jpg"
+    },
+    "panel": {
+     "kind": "velvet",
+     "color": "#F6CBD3",
+     "color2": null,
+     "texture": "engagement/panel.jpg"
+    }
+   },
+   "normalMap": "engagement/normal_deck.png",
+   "fonts": {
+    "display": "GreatVibes-Regular.ttf",
+    "label": "PlayfairDisplay.ttf"
+   },
+   "parts": {
+    "viewfinder": "oval with rose-gold claw prongs",
+    "shutter": "faceted diamond solitaire in rose-gold claws",
+    "dial": "ring-band bezel",
+    "switches": "pearl toggles",
+    "counter": "engraved band window",
+    "timer": "small key",
+    "album": "ring-box slot",
+    "nameplate": "engraved rose-gold plate",
+    "pro": "satin ribbon",
+    "flash": "diamond",
+    "strap": "rose-gold chain",
+    "ornament": "sparkle glints"
+   },
+   "motion": {
+    "spring": "response 0.5 damping 0.88",
+    "transition": "ring box lid",
+    "idle": "diamond glint follows gyro"
+   },
+   "soundPack": "engagement",
+   "album": {
+    "surface": "blush velvet ring-box tray",
+    "attach": "prints stand in velvet slots",
+    "layout": "slot rows",
+    "header": "rose-gold buttons"
+   },
+   "printFrame": "blush frame with a tiny diamond",
+   "develop": "print sparkles in",
+   "settings": {
+    "bg": "blush",
+    "card": "velvet cards with rose-gold edge",
+    "list": "grouped list",
+    "icons": "rose-gold rings",
+    "cta": "rose-gold pill"
+   },
+   "screens": {
+    "viewer": "lid opens",
+    "chooser": "ring tray",
+    "share": "save-the-date card",
+    "empty": "empty ring slot",
+    "toast": "ribbon",
+    "permission": "ring box"
+   },
+   "signature": "Signature: opening the album = opening a ring box (lid hinge); diamond shutter sparkles with phone tilt.",
+   "iconVariant": "blush camera with diamond",
+   "lensTint": "sparkle, hearts",
+   "r1": {
+    "bezel": {
+     "shape": "oval",
+     "radius": 36
+    },
+    "shutter": "medallion",
+    "glyph": "diamond",
+    "look": "bezel",
+    "switch": "pearl",
+    "counter": "window",
+    "timer": "key",
+    "album": "slot",
+    "nameplate": "engraved",
+    "pro": "ribbon",
+    "ornament": "sparkle",
+    "develop": "goldSparkle",
+    "albumLayout": "slots",
+    "attach": "stand",
+    "dateForm": "engraved",
+    "settingsList": "grouped",
+    "signature": "ringBoxLid",
+    "chooserStage": "tray",
+    "spring": {
+     "response": 0.5,
+     "damping": 0.88
+    }
+   },
+   "textures": {
+    "body": "w_engagement_body",
+    "deck": "w_engagement_deck",
+    "controls": "w_engagement_controls",
+    "trim": "w_engagement_trim",
+    "board": "w_engagement_board",
+    "panel": "w_engagement_panel"
+   },
+   "fontFiles": {
+    "display": "GreatVibes-Regular",
+    "label": "PlayfairDisplay"
+   }
+  }
+ ]
+}
