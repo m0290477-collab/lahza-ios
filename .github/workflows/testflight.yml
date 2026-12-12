@@ -119,9 +119,10 @@ jobs:
       - name: Gate 3 - unit tests
         if: inputs.tests != 'none'
         run: |
+          R=0
           xcodebuild -project app2/Lahza.xcodeproj -scheme Lahza -destination "id=$SIM" -derivedDataPath build/dd \
-            -only-testing:LahzaTests -resultBundlePath out/unit.xcresult test-without-building > /tmp/unit.log 2>&1; R=$?
-          grep -E "Test Case .*(passed|failed)|error: |XCTAssert" /tmp/unit.log | sed 's/^.*Test Case/Test Case/' | head -150
+            -only-testing:LahzaTests -resultBundlePath out/unit.xcresult test-without-building > /tmp/unit.log 2>&1 || R=$?
+          grep -E "Test Case .*(passed|failed)|error: |XCTAssert|failed -" /tmp/unit.log | sed 's/^.*Test Case/Test Case/' | head -150
           grep -E "Executed [0-9]+ tests" /tmp/unit.log | tail -2
           exit $R
       - name: Gate 4 - UI gate tests
