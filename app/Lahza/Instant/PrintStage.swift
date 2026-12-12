@@ -71,12 +71,14 @@ struct PrintFlight: View {
         let angle: Double = {
             switch phase {
             case .presented: return -2.5
-            case .flying: return 14
+            case .flying: return lay.deck != nil ? -3 : 14
             case .ejecting, .released: return 1.5
             case .inside: return 0
             }
         }()
-        let scale: CGFloat = phase == .flying ? 0.14 : (phase == .presented ? fitK : 1)
+        // build 66: the print lands in the deck's photo well (bigger target, same tilt as the print under the glass)
+        let flyScale: CGFloat = lay.deck != nil ? min(1, lay.albumD * 0.72 / w) : 0.14
+        let scale: CGFloat = phase == .flying ? flyScale : (phase == .presented ? fitK : 1)
         Group {
             if print.strip {
                 StripCard(image: print.image, develop: develop, width: w)

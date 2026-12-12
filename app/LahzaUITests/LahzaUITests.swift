@@ -1337,8 +1337,10 @@ final class LahzaUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(sw.frame.width, 44, "hit target width")
         XCTAssertGreaterThanOrEqual(sw.frame.height, 44, "hit target height")
         XCTAssertEqual(sw.label, "Photo")
+        // build 66 (Instant Deck): the CAPTURE switch leads the switch row under the print slot, left of the CAMERA
+        // switch and above the album well and the shutter
         let roll = el("btn.roll").frame, flip = el("toggle.flip").frame, shutter = el("btn.shutter").frame
-        XCTAssertGreaterThan(sw.frame.minX, roll.maxX - 2, "clear of the album")
+        XCTAssertLessThan(sw.frame.maxY, roll.minY + 4, "clear of the album")
         XCTAssertLessThan(sw.frame.maxX, flip.minX + 2, "clear of the selfie switch")
         XCTAssertLessThan(sw.frame.maxY, shutter.minY + 4, "clear of the shutter")
         shot("62_body_switch_photo")

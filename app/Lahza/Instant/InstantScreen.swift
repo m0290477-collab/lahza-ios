@@ -95,6 +95,16 @@ struct BodyLayout {
     let printRoom: CGFloat
     /// Extra body height (portrait) beyond the 1.95 W mockup proportion, so the object fills the screen height.
     let stretch: CGFloat
+    /// Build 66 (owner picked layout 3b "Instant Deck" with the photo-well album): the machined control deck under
+    /// the viewfinder (portrait only; nil in landscape). Every control below is placed on the deck's own plate grid
+    /// (1066 x 828 px, the render's size), so the pre-rendered deck and the live parts line up on every size.
+    let deck: CGRect?
+    let counterRect: CGRect
+    let timerRect: CGRect
+    let plaqueRect: CGRect
+    let lookLabel: CGPoint
+    /// Plate px -> points on this deck.
+    static let deckPlate = CGSize(width: 1066, height: 828)
 
     /// Maps a y given in body widths on the 1.95 W mockup body to the screen, on the stretched body: the top
     /// band (nameplate) grows by 35 % of the stretch, the gap under the viewfinder by 25 %, and the gap above
@@ -117,10 +127,11 @@ struct BodyLayout {
             // (build 14: a mood topper such as the Royal crown gets its own room above the flash)
             let availH0: CGFloat = size.height - insets.top - 6 - max(insets.bottom, 8) - 8
             let liftK: CGFloat = 0.14 * shape.flashLift
-            let W0: CGFloat = max(200, min(size.width * 0.88, availH0 / (1.95 + liftK + topper)))
+            // build 66: 2.0 W leaves the deck its room under the viewfinder on every phone
+            let W0: CGFloat = max(200, min(size.width * 0.88, availH0 / (2.0 + liftK + topper)))
             let top: CGFloat = insets.top + 6 + topper * W0
             let availH: CGFloat = availH0 - topper * W0
-            let W: CGFloat = max(200, min(size.width * 0.88, availH / (1.95 + liftK)))
+            let W: CGFloat = max(200, min(size.width * 0.88, availH / (2.0 + liftK)))
             let lift: CGFloat = liftK * W
             // owner (build 10, device): no empty bands above the flash or under the body; the body grows taller
             // (up to 2.25 W) so the object fills the height between the safe areas with equal margins
@@ -141,33 +152,40 @@ struct BodyLayout {
             interior = CGSize(width: iw, height: ih)
             let win = CGRect(x: b.midX - ww / 2, y: y0 + 0.10 * W + 0.35 * e, width: ww, height: ih + 2 * ring)
             window = win
-            let rowY: CGFloat = win.maxY + 0.085 * W + 0.25 * e
-            albumD = 0.115 * W
-            albumCenter = CGPoint(x: b.minX + 0.155 * W, y: rowY)
-            flipSize = CGSize(width: 0.19 * W, height: 0.095 * W)
-            flipCenter = CGPoint(x: b.maxX - 0.17 * W, y: rowY)
-            // same size as the selfie switch (same rendered track), centred in the gap between the album and the
-            // selfie switch, a little higher so its 44 pt hit area stays clear of the shutter
-            modeSize = CGSize(width: 0.19 * W, height: 0.095 * W)
-            let gapL: CGFloat = albumCenter.x + albumD / 2, gapR: CGFloat = flipCenter.x - flipSize.width / 2
-            modeCenter = CGPoint(x: (gapL + gapR) / 2, y: rowY - 0.02 * W)
-            shutterD = 0.29 * W
-            let sy: CGFloat = rowY + 0.2 * W
-            shutterCenter = CGPoint(x: b.midX - 0.02 * W, y: sy)
-            dialD = 0.235 * W
-            dialCenter = CGPoint(x: b.maxX - 0.17 * W, y: sy + 0.005 * W)
-            let slotH: CGFloat = 0.13 * W
-            let s = CGRect(x: b.minX + 0.07 * W, y: b.maxY - 0.055 * W - slotH, width: 0.86 * W, height: slotH)
-            slot = s
-            // the PRO tab sits half way between the shutter and the slot (same gap above and below)
-            handle = CGRect(x: b.midX - 0.15 * W, y: s.minY - 0.0275 * W - 0.07 * W, width: 0.30 * W, height: 0.07 * W)
+            // build 66: the deck fills the body under the viewfinder (centred in the room left there)
+            let roomTop: CGFloat = win.maxY + 0.018 * W
+            let roomBottom: CGFloat = b.maxY - 0.022 * W
+            let pw: CGFloat = Self.deckPlate.width, ph: CGFloat = Self.deckPlate.height
+            let dW: CGFloat = min(0.948 * W, (roomBottom - roomTop) * pw / ph)
+            let dH: CGFloat = dW * ph / pw
+            let dk = CGRect(x: b.midX - dW / 2, y: roomTop + max(0, (roomBottom - roomTop - dH) / 2), width: dW, height: dH)
+            deck = dk
+            let k: CGFloat = dW / pw
+            func R(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGRect {
+                CGRect(x: dk.minX + x0 * k, y: dk.minY + y0 * k, width: (x1 - x0) * k, height: (y1 - y0) * k)
+            }
+            func Pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: dk.minX + x * k, y: dk.minY + y * k) }
+            slot = R(48, 40, 1018, 116)
+            let cap = R(48, 176, 250, 248), cams = R(272, 176, 474, 248)
+            modeCenter = CGPoint(x: cap.midX, y: cap.midY); modeSize = cap.size
+            flipCenter = CGPoint(x: cams.midX, y: cams.midY); flipSize = cams.size
+            counterRect = R(610, 180, 790, 244)
+            timerRect = R(826, 182, 1018, 244)
+            let well = R(52, 318, 300, 566)
+            albumCenter = CGPoint(x: well.midX, y: well.midY); albumD = well.width
+            dialCenter = Pt(470, 446); dialD = 200 * k
+            shutterCenter = Pt(805, 450); shutterD = 292 * k
+            plaqueRect = R(48, 704, 340, 790)
+            handle = R(396, 718, 1018, 778)
+            lookLabel = Pt(470, 606)
             let fw: CGFloat = 0.21 * W
             let fh: CGFloat = lift + 0.14 * W
             flash = CGRect(x: b.maxX - 0.27 * W - fw / 2, y: y0 - lift, width: fw, height: fh)
             lamp = CGPoint(x: b.minX + 0.11 * W, y: y0 + 0.05 * W + 0.175 * e)
             lug = CGPoint(x: b.minX - 0.01 * W, y: win.minY + win.height * 0.42)
+            // the PRO drawer slides up from the PRO bar at the bottom of the deck
             let dTop: CGFloat = win.minY + 0.12 * W
-            let dBottom: CGFloat = handle.minY - 0.01 * W
+            let dBottom: CGFloat = handle.minY - 0.012 * W
             drawer = CGRect(x: b.minX + 0.03 * W, y: dTop, width: W * 0.94, height: dBottom - dTop)
             printRoom = size.height - b.maxY
         } else {
@@ -221,6 +239,8 @@ struct BodyLayout {
             lug = CGPoint(x: b.minX - 0.01 * H, y: y0 + 0.3 * H)
             drawer = win.insetBy(dx: 0.01 * H, dy: 0.0)
             printRoom = 0
+            deck = nil
+            counterRect = .zero; timerRect = .zero; plaqueRect = .zero; lookLabel = .zero
         }
     }
 
@@ -270,9 +290,12 @@ struct InstantCamera: View {
                 RealSheen(lay: lay)
                     .introPart(1)
                 // build 40 (owner): crisp, readable "lahza" nameplate and model label drawn over the rendered ones
-                RealBodyLabels(t: themeStore.theme, lay: lay)
-                    .drawingGroup()
-                    .introPart(9)
+                // (build 66: the deck's badge and N° plate replace them in portrait)
+                if lay.deck == nil {
+                    RealBodyLabels(t: themeStore.theme, lay: lay)
+                        .drawingGroup()
+                        .introPart(9)
+                }
             } else {
                 CameraShell(lay: lay)
                     .frame(width: lay.size.width, height: lay.size.height, alignment: .topLeading)
@@ -290,32 +313,34 @@ struct InstantCamera: View {
             ViewfinderWindow(lay: lay)
                 .introPart(2)
             RecLampBadge(lay: lay)
-            AlbumButton(d: lay.albumD, u: lay.u)
-                .flattened(pad: 14 * lay.u)
-                .introPart(4)
-                .position(lay.albumCenter)
-            SelfieSwitch(size: lay.flipSize)
-                .flattened(pad: 10 * lay.u)
-                .introPart(4)
-                .position(lay.flipCenter)
-            BodyModeSwitch(size: lay.modeSize)
-                .introPart(4)
-                .position(lay.modeCenter)
-            ShutterButton(d: lay.shutterD, u: lay.u)
-                .flattened(pad: 16 * lay.u)
-                .introPart(5)
-                .position(lay.shutterCenter)
-            LookDial(d: lay.dialD, u: lay.u)
-                .flattened(pad: 34 * lay.u)
-                .introPart(6)
-                .position(lay.dialCenter)
-            DetailsLive(lay: lay)
-                .introPart(7)
-            PrintSlot(u: lay.u)
-                .frame(width: lay.slot.width, height: lay.slot.height)
-                .flattened(pad: 8 * lay.u)
-                .introPart(7)
-                .position(x: lay.slot.midX, y: lay.slot.midY)
+            if lay.deck == nil {
+                AlbumButton(d: lay.albumD, u: lay.u)
+                    .flattened(pad: 14 * lay.u)
+                    .introPart(4)
+                    .position(lay.albumCenter)
+                SelfieSwitch(size: lay.flipSize)
+                    .flattened(pad: 10 * lay.u)
+                    .introPart(4)
+                    .position(lay.flipCenter)
+                BodyModeSwitch(size: lay.modeSize)
+                    .introPart(4)
+                    .position(lay.modeCenter)
+                ShutterButton(d: lay.shutterD, u: lay.u)
+                    .flattened(pad: 16 * lay.u)
+                    .introPart(5)
+                    .position(lay.shutterCenter)
+                LookDial(d: lay.dialD, u: lay.u)
+                    .flattened(pad: 34 * lay.u)
+                    .introPart(6)
+                    .position(lay.dialCenter)
+                DetailsLive(lay: lay)
+                    .introPart(7)
+                PrintSlot(u: lay.u)
+                    .frame(width: lay.slot.width, height: lay.slot.height)
+                    .flattened(pad: 8 * lay.u)
+                    .introPart(7)
+                    .position(x: lay.slot.midX, y: lay.slot.midY)
+            }
             if real {
                 RealStrap(t: themeStore.theme, lay: lay)
                     .introPart(8)
@@ -333,12 +358,21 @@ struct InstantCamera: View {
                     .drawingGroup()
                     .introPart(10)
             }
+            if lay.deck != nil {
+                // build 66: the Instant Deck (over the body's lower half and any mood pins there) + the new badge
+                InstantDeck(lay: lay)
+                    .introPart(5)
+                DeckBadge(lay: lay)
+                    .introPart(9)
+            }
             // build 54: a showcase camera (chooser, Customize) always shows the PRO drawer closed
             if !showcase { ProDrawer(lay: lay) }
-            DrawerHandle(u: lay.u)
-                .frame(width: lay.handle.width, height: lay.handle.height)
-                .introPart(7)
-                .position(x: lay.handle.midX, y: lay.handle.midY)
+            if lay.deck == nil {
+                DrawerHandle(u: lay.u)
+                    .frame(width: lay.handle.width, height: lay.handle.height)
+                    .introPart(7)
+                    .position(x: lay.handle.midX, y: lay.handle.midY)
+            }
             PrintStage(lay: lay)
         }
         .frame(width: lay.size.width, height: lay.size.height)

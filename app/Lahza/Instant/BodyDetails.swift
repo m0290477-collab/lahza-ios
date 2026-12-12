@@ -201,7 +201,7 @@ struct DetailsLive: View {
 /// Health audit: a practically invisible 44 x 44 pt square. SwiftUI sizes an accessibility element to what its
 /// children draw (a 6 pt LED, a 27 x 13 pt counter), so this gives those controls a 44 pt VoiceOver / hit frame
 /// without changing how the body looks.
-private struct A11yTarget: View {
+struct A11yTarget: View {
     var body: some View {
         Rectangle().fill(Color.black.opacity(0.011)).frame(width: 44, height: 44).allowsHitTesting(false)
     }
