@@ -89,6 +89,12 @@ enum VariantGeometry {
         return CGRect(x: r.midX - w / 2, y: r.midY - h / 2, width: w, height: h)
     }
 
+    /// A screen rect grown (about its centre) to at least `m` points each way.
+    static func grow(_ r: CGRect, to m: CGFloat) -> CGRect {
+        let w = max(r.width, m), h = max(r.height, m)
+        return CGRect(x: r.midX - w / 2, y: r.midY - h / 2, width: w, height: h)
+    }
+
     /// Uniform scale and origin for a screen size.
     static func fit(_ size: CGSize) -> (k: CGFloat, origin: CGPoint) {
         let k = min(size.width / canvas.width, size.height / canvas.height)

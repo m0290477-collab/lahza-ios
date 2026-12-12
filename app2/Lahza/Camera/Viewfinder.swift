@@ -29,6 +29,10 @@ struct ViewfinderView: View {
     @EnvironmentObject var settings: AppSettings
     @State private var dragAxis: Int = 0
     @State private var lastSteps: Int = 0
+    /// Where the finger went down (for the long-press AE/AF lock).
+    @State private var touchStart: CGPoint?
+    /// A long press just locked: the lift that ends it is not a tap.
+    @State private var suppressTap = false
     @AppStorage("coach.viewfinder.seen") private var coachSeen = false
 
     var body: some View {
@@ -71,7 +75,7 @@ struct ViewfinderView: View {
                     .allowsHitTesting(false)
                 }
                 if settings.grid { GridOverlay() }
-                if let p = model.focusPoint { FocusReticle().position(p) }
+                if let p = model.focusPoint { FocusReticle(locked: model.aeafLocked).position(p) }
                 FlashBurst(trigger: model.flashBurst)
                 if engine.authorized == false { PermissionOverlay() }
                 if engine.asleep && !showcase { SleepCover().transition(.opacity) }
@@ -80,12 +84,25 @@ struct ViewfinderView: View {
             .gesture(SpatialTapGesture().onEnded { v in
                 if !coachSeen { coachSeen = true }
                 let p = CGPoint(x: v.location.x / max(1, geo.size.width), y: v.location.y / max(1, geo.size.height))
+                if suppressTap { suppressTap = false; return }
+                if model.aeafLocked { model.unlockAEAF(sound: false) }
                 model.focusPoint = v.location
                 model.feel.play(.focusTick)
                 engine.focus(at: p)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                     if model.focusPoint == v.location { model.focusPoint = nil }
                 }
+            })
+            // long press: AE/AF lock at the finger (B10); a tap anywhere unlocks
+            .simultaneousGesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in if touchStart == nil { touchStart = v.startLocation; suppressTap = false } }
+                .onEnded { _ in touchStart = nil })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.55, maximumDistance: 12).onEnded { _ in
+                guard !showcase, let loc = touchStart else { return }
+                if !coachSeen { coachSeen = true }
+                let p = CGPoint(x: loc.x / max(1, geo.size.width), y: loc.y / max(1, geo.size.height))
+                suppressTap = true
+                model.lockAEAF(at: p, viewPoint: loc)
             })
             .simultaneousGesture(DragGesture(minimumDistance: 14)
                 .onChanged { v in
@@ -219,17 +236,41 @@ struct ViewfinderHUD: View {
                     .accessibilityIdentifier("vf.lookToast")
             }
             if let c = model.countdown {
-                Text(verbatim: "\(c)")
-                    .font(W.font(96 * u, .heavy))
-                    .foregroundStyle(Color.white)
-                    .shadow(color: Color.black.opacity(0.5), radius: 0, y: 4)
-                    .rotationEffect(.degrees(model.iconAngle))
-                    .transition(.scale.combined(with: .opacity))
-                    .id(c)
-                    .accessibilityIdentifier("vf.countdown")
+                if WorldStore.shared.world.parts.signature == .splitFlapCountdown {
+                    SplitFlapDigit(value: c, u: u)
+                        .rotationEffect(.degrees(model.iconAngle))
+                        .accessibilityIdentifier("vf.countdown")
+                } else {
+                    Text(verbatim: "\(c)")
+                        .font(W.font(96 * u, .heavy))
+                        .foregroundStyle(Color.white)
+                        .shadow(color: Color.black.opacity(0.5), radius: 0, y: 4)
+                        .rotationEffect(.degrees(model.iconAngle))
+                        .transition(.scale.combined(with: .opacity))
+                        .id(c)
+                        .accessibilityIdentifier("vf.countdown")
+                }
+            }
+            if model.aeafLocked {
+                VStack {
+                    Text(verbatim: "AE/AF LOCK")
+                        .font(W.font(11 * u, .heavy)).tracking(1.2)
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, 10 * u).frame(height: 22 * u)
+                        .background(Capsule().fill(Color(red: 1, green: 0.8, blue: 0.2)))
+                        .padding(.top, 40 * u)
+                        .rotationEffect(.degrees(model.iconAngle))
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityIdentifier("vf.aeaf")
+                .accessibilityLabel("Focus and exposure locked")
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: model.countdown)
+        .animation(.easeOut(duration: 0.2), value: model.aeafLocked)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: model.lookToast)
         .animation(.easeOut(duration: 0.2), value: model.scrub)
         .animation(.easeOut(duration: 0.25), value: model.doubleGhost != nil)
@@ -415,11 +456,12 @@ struct GridOverlay: View {
 }
 
 struct FocusReticle: View {
+    var locked = false
     @State private var shown = false
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(W.accent, lineWidth: 2)
-            Circle().fill(W.accent).frame(width: 5, height: 5)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(locked ? Color(red: 1, green: 0.8, blue: 0.2) : W.accent, lineWidth: locked ? 2.5 : 2)
+            Circle().fill(locked ? Color(red: 1, green: 0.8, blue: 0.2) : W.accent).frame(width: 5, height: 5)
         }
         .frame(width: shown ? 58 : 86, height: shown ? 58 : 86)
         .opacity(shown ? 1 : 0.2)
@@ -612,4 +654,33 @@ enum DemoArt {
         if let u = Bundle.main.url(forResource: "demo_scene", withExtension: "jpg"), let i = UIImage(contentsOfFile: u.path) { return i }
         return UIImage()
     }()
+}
+
+
+/// New Year: the self-timer as a split-flap digit (top half flips down on every second).
+struct SplitFlapDigit: View {
+    let value: Int
+    let u: CGFloat
+    @State private var flip = 0.0
+    var body: some View {
+        let w = 92 * u, h = 120 * u
+        ZStack {
+            RoundedRectangle(cornerRadius: 10 * u).fill(Color(white: 0.08))
+            Text(verbatim: "\(value)").font(.system(size: 84 * u, weight: .heavy, design: .monospaced)).foregroundStyle(Color(white: 0.95))
+            Rectangle().fill(Color.black).frame(height: 2 * u)
+            // the falling flap
+            RoundedRectangle(cornerRadius: 10 * u).fill(Color(white: 0.14))
+                .frame(width: w, height: h / 2)
+                .offset(y: -h / 4)
+                .rotation3DEffect(.degrees(flip), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
+                .opacity(flip < 89 ? 1 : 0)
+        }
+        .frame(width: w, height: h)
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
+        .onChange(of: value) { _, _ in
+            flip = 0
+            withAnimation(.easeIn(duration: 0.22)) { flip = 90 }
+        }
+        .onAppear { withAnimation(.easeIn(duration: 0.22)) { flip = 90 } }
+    }
 }

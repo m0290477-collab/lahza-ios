@@ -264,6 +264,34 @@ extension CameraEngine {
         }
     }
 
+    /// Long-press / half-press AE/AF lock (B10): focus and meter at the point once, then hold both until unlocked.
+    func lockFocusExposure(at p: CGPoint?) {
+        guard !isDemo, let dev = device else { return }
+        if let p { focus(at: p) }
+        let isManual = manual
+        sessionQueue.asyncAfter(deadline: .now() + 0.45) {
+            guard !isManual, (try? dev.lockForConfiguration()) != nil else { return }
+            if dev.isFocusModeSupported(.locked) { dev.focusMode = .locked }
+            if dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
+            dev.isSubjectAreaChangeMonitoringEnabled = false
+            dev.unlockForConfiguration()
+        }
+    }
+
+    /// Back to continuous auto focus + exposure (centre), unless the person is in manual.
+    func unlockFocusExposure() {
+        guard !isDemo, let dev = device else { return }
+        let isManual = manual
+        sessionQueue.async {
+            guard !isManual, (try? dev.lockForConfiguration()) != nil else { return }
+            if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+            if dev.isExposurePointOfInterestSupported { dev.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            dev.unlockForConfiguration()
+        }
+    }
+
     func cycleFlash() {
         guard flashAvailable else { return }
         if mode == .video {

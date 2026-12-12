@@ -60,6 +60,13 @@ struct ShutterPart: View {
     @State private var down = false
     @State private var pull: CGFloat = 0
     @State private var lastTick = 0
+    /// Rage: the safety guard over the button is up (it slams shut 3 s after the last shot).
+    @State private var guardOpen = false
+    @State private var guardWork: DispatchWorkItem?
+    /// Luxury: a circular drag around the crown sets exposure instead of firing.
+    @State private var crownTurning = false
+    @State private var crownAngle: Double = 0
+    @State private var crownSteps = 0
 
     var body: some View {
         let kind = store.world.parts.shutter
@@ -94,15 +101,79 @@ struct ShutterPart: View {
                 Circle().strokeBorder(W.rec, lineWidth: 3).frame(width: d * 0.98, height: d * 0.98)
             }
         }
+        .overlay { if store.world.parts.signature == .guardSlam { guardFlap(d: d) } }
+        .rotationEffect(.degrees(store.world.parts.signature == .crownExposure ? crownAngle : 0))
         .contentShape(Circle().inset(by: -max(0, (VariantGeometry.minTarget - d) / 2)))
         .gesture(DragGesture(minimumDistance: 0)
-            .onChanged { _ in if !down { down = true; model.pressShutter() } }
+            .onChanged { v in
+                if !down { down = true; crownTurning = false; crownSteps = 0; model.pressShutter(); openGuard() }
+                if store.world.parts.signature == .crownExposure { turnCrown(v, d: d) }
+            }
             .onEnded { v in
                 let inside = abs(v.translation.width) < d && abs(v.translation.height) < d
                 down = false
-                model.releaseShutter(fire: inside)
+                let turned = crownTurning
+                crownTurning = false
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { crownAngle = 0 }
+                model.releaseShutter(fire: inside && !turned)
+                scheduleGuardClose()
             })
         .animation(.spring(response: 0.16, dampingFraction: 0.6), value: down)
+    }
+
+    // Rage (guardSlam): the striped safety guard flips up on the first press (the press still fires) and slams
+    // back down 3 s after the last shot.
+    private func guardFlap(d: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: d * 0.18, style: .continuous)
+            .fill(stripes)
+            .overlay(RoundedRectangle(cornerRadius: d * 0.18, style: .continuous).fill(Color.black.opacity(0.18)))
+            .overlay(RoundedRectangle(cornerRadius: d * 0.18, style: .continuous).strokeBorder(Color.black.opacity(0.6), lineWidth: 1.5))
+            .frame(width: d * 0.86, height: d * 0.86)
+            .rotation3DEffect(.degrees(guardOpen ? -112 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
+            .opacity(guardOpen ? 0.85 : 0.92)
+            .shadow(color: .black.opacity(0.4), radius: 3, y: 3)
+            .allowsHitTesting(false)
+            .animation(.spring(response: guardOpen ? 0.22 : 0.16, dampingFraction: guardOpen ? 0.55 : 0.9), value: guardOpen)
+    }
+
+    private func openGuard() {
+        guard store.world.parts.signature == .guardSlam, !guardOpen else { return }
+        guardWork?.cancel()
+        Feedback.shared.play(.toggle)
+        guardOpen = true
+    }
+
+    private func scheduleGuardClose() {
+        guard store.world.parts.signature == .guardSlam else { return }
+        guardWork?.cancel()
+        let w = DispatchWorkItem {
+            guardOpen = false
+            Feedback.shared.play(.endStop)
+        }
+        guardWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
+    }
+
+    // Luxury (crownExposure): drag around the crown like a watch crown; every 20° is 1/3 EV.
+    private func turnCrown(_ v: DragGesture.Value, d: CGFloat) {
+        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let a0 = atan2(v.startLocation.y - c.y, v.startLocation.x - c.x)
+        let a1 = atan2(v.location.y - c.y, v.location.x - c.x)
+        var da = (a1 - a0) * 180 / .pi
+        if da > 180 { da -= 360 }
+        if da < -180 { da += 360 }
+        let dist = hypot(v.translation.width, v.translation.height)
+        if !crownTurning && dist > 14 && abs(da) > 12 {
+            crownTurning = true
+            Feedback.shared.play(.setClick)
+        }
+        guard crownTurning else { return }
+        crownAngle = da
+        let steps = Int((da / 20).rounded(.towardZero))
+        if steps != crownSteps {
+            model.rotor(.ev).step(steps - crownSteps)
+            crownSteps = steps
+        }
     }
 
     private var stripes: some ShapeStyle {
@@ -171,7 +242,12 @@ struct ShutterPart: View {
                 let p = raw < 0.3 ? raw : 0.3 + (raw - 0.3) * 0.8
                 pull = p
                 let tick = Int(p * 10)
-                if tick > lastTick { lastTick = tick; Feedback.shared.play(.leverRatchet, intensity: Float(0.4 + p * 0.6)) }
+                if tick > lastTick {
+                    lastTick = tick
+                    Feedback.shared.play(.leverRatchet, intensity: Float(0.4 + p * 0.6))
+                    // Horror (creakyLever): the old lever creaks as it goes down
+                    if store.world.parts.signature == .creakyLever && tick % 2 == 0 { Feedback.shared.play(.leverWind, intensity: 0.35 + Float(p) * 0.3) }
+                }
             }
             .onEnded { v in
                 let fired = pull >= 0.56 || (abs(v.translation.height) < 6 && abs(v.translation.width) < 6)
@@ -192,6 +268,7 @@ struct LookPart: View {
     @ObservedObject var rotor: DetentRotor
     @State private var dragging = false
     @State private var lastX: CGFloat = 0
+    @State private var lastStatic = Date.distantPast
 
     var body: some View {
         let kind = store.world.parts.look
@@ -209,6 +286,14 @@ struct LookPart: View {
                 let step = linear ? max(26, size.width / 7) : 26
                 rotor.drag(by: Double((dx - lastX) / step))
                 lastX = dx
+                // Sunny, Mint (tuneNeedle): soft radio static between stations
+                if store.world.parts.signature == .tuneNeedle {
+                    let off = abs(rotor.position - rotor.position.rounded())
+                    if off > 0.3, Date().timeIntervalSince(lastStatic) > 0.18 {
+                        lastStatic = Date()
+                        Feedback.shared.play(.paint, intensity: 0.25)
+                    }
+                }
             }
             .onEnded { v in
                 dragging = false
@@ -732,8 +817,12 @@ struct ProOpenerPart: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(depth: 1.5))
+        .offset(y: k == .spider && model.drawerOpen ? 6 : 0)
         .gesture(DragGesture(minimumDistance: 12).onEnded { v in
-            if v.translation.height < -10 { model.setDrawer(true) } else if v.translation.height > 10 { model.setDrawer(false) }
+            if k == .spider || k == .chain || k == .bead {
+                // Halloween (spiderPull) and the pull-strings: pull down on the thread to open, pull again to close
+                if v.translation.height > 10 { model.setDrawer(!model.drawerOpen) } else if v.translation.height < -10 { model.setDrawer(true) }
+            } else if v.translation.height < -10 { model.setDrawer(true) } else if v.translation.height > 10 { model.setDrawer(false) }
         })
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("drawer.handle")
