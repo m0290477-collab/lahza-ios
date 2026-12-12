@@ -1025,6 +1025,23 @@ def write_wav(path, x):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(d)
 
 
+def decoded_peak(path):
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", "1", "-"], capture_output=True, check=True)
+    y = np.frombuffer(r.stdout, "<f4")
+    return float(np.abs(y).max()) if len(y) else 0.0
+
+
+def encode(wav, dst, x, ceiling=10 ** (-1.05 / 20)):
+    """AAC can overshoot the source peak by a dB or two: re-encode lower until the DECODED peak is <= -1 dBFS."""
+    for _ in range(4):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "aac", "-b:a", BITRATE, "-movflags", "+faststart", dst], check=True)
+        pk = decoded_peak(dst)
+        if pk <= ceiling:
+            return
+        x = x * (ceiling / pk) * 0.995
+        write_wav(wav, x)
+
+
 def main():
     out = OUT
     args = sys.argv[1:]
@@ -1054,7 +1071,7 @@ def main():
             write_wav(wav, x)
             if not keep_wav:
                 caf = os.path.join(out, f"{T.name}__{feel}.m4a")
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "aac", "-b:a", BITRATE, "-movflags", "+faststart", caf], check=True)
+                encode(wav, caf, x)
                 os.remove(wav)
         print(T.name, "ok", flush=True)
     with open(os.path.join(out, "haptics.json"), "w") as f:
