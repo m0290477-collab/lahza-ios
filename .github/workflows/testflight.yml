@@ -129,6 +129,21 @@ jobs:
         run: |
           xcodebuild -project app2/Lahza.xcodeproj -scheme Lahza -destination "id=$SIM" -derivedDataPath build/dd \
             -only-testing:LahzaUITests/GateUITests -resultBundlePath out/ui.xcresult test-without-building > /tmp/ui.log 2>&1; R=$?
+          xcrun xcresulttool get test-results tests --path out/ui.xcresult > /tmp/tr.json 2>/dev/null || true
+          python3 - <<'PYR'
+          import json
+          try:
+              d = json.load(open('/tmp/tr.json'))
+          except Exception as e:
+              print('no test-results', e); raise SystemExit
+          def walk(n):
+              t = n.get('nodeType', '')
+              if t == 'Test Case': print('TC', n.get('result', ''), n.get('name', ''), n.get('duration', ''))
+              if t == 'Failure Message': print('   FAIL:', n.get('name', '')[:500])
+              for c in n.get('children', []): walk(c)
+          for t in d.get('testNodes', []): walk(t)
+          PYR
+          tail -25 /tmp/ui.log | cut -c1-300
           grep -iE "test case .*(passed|failed)|error: |GATE_|LAUNCH_|XCTAssert|failed -|assertion" /tmp/ui.log | sed 's/^.*Test Case/Test Case/' | head -150
           grep -E "Executed [0-9]+ tests" /tmp/ui.log | tail -2
           exit $R
