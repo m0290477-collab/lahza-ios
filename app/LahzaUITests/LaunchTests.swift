@@ -91,9 +91,13 @@ final class IntentTests: XCTestCase {
         sleep(2)
         XCTAssertEqual(el(app, "camera.theme").value as? String, "sunny", "Open Sunny in Lahza")
         app.terminate()
-        // a Lahza Pro camera asks to unlock instead
+        // build 66: Pro is off (ProGate), so a former Pro camera opens straight away, with no unlock sheet
         app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--locked", "-intent-open", "royal", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(el(app, "pro.sheet").waitForExistence(timeout: 10), "locked camera from Siri opens the unlock sheet")
+        XCTAssertTrue(el(app, "btn.shutter").waitForExistence(timeout: 10))
+        sleep(2)
+        XCTAssertFalse(el(app, "pro.sheet").exists, "no unlock sheet while Pro is off")
+        XCTAssertEqual(el(app, "camera.theme").value as? String, "royal", "Open Royal in Lahza")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'lock.'")).firstMatch.exists, "no lock badges")
     }
 }

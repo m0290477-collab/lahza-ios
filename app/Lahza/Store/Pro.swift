@@ -2,6 +2,14 @@ import StoreKit
 import SwiftUI
 import UIKit
 
+/// Build 66 (owner 2026-12-12 02:29: "remove Pro for now so I can test everything"): the single switch for
+/// Lahza Pro. OFF: all 29 cameras are open, no lock badges, no unlock sheet, StoreKit is never asked. The purchase
+/// code below stays as it is; set `enabled` back to true to bring Pro back. (UI tests can still exercise the gated
+/// app with --progate.)
+enum ProGate {
+    static let enabled: Bool = false || (LaunchArgs.uiTesting && LaunchArgs.has("--progate"))
+}
+
 /// Launch build: Lahza Pro, ONE non-consumable in-app purchase (com.irqus.lahza.pro) that unlocks every camera.
 /// Six cameras are free. No subscriptions. StoreKit 2; the entitlement is cached so launch never waits for it.
 final class Pro: ObservableObject {
@@ -29,12 +37,13 @@ final class Pro: ObservableObject {
         }
     }
 
-    func isLocked(_ id: String) -> Bool { !unlocked && !Self.free.contains(id) }
+    func isLocked(_ id: String) -> Bool { ProGate.enabled && !unlocked && !Self.free.contains(id) }
     var lockedCount: Int { CameraTheme.presets.filter { !Self.free.contains($0.id) }.count }
     var priceLabel: String { product?.displayPrice ?? Self.fallbackPrice }
 
     /// Call once at launch (off the critical path): product info, current entitlement, and the updates listener.
     func start() {
+        guard ProGate.enabled else { return }
         guard updates == nil else { return }
         updates = Task.detached(priority: .background) { [weak self] in
             for await result in Transaction.updates {
@@ -128,6 +137,8 @@ final class UnlockPresenter {
     private var onDone: ((Bool) -> Void)?
 
     func show(camera id: String?, done: ((Bool) -> Void)? = nil, attempt: Int = 0) {
+        // build 66: Pro is off, so nothing is ever locked and there is no sheet to show
+        guard ProGate.enabled else { done?(true); return }
         guard window == nil else { return }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else {
@@ -309,7 +320,7 @@ struct ProLockBadge: View {
     var size: CGFloat = 20
     @ObservedObject private var pro = Pro.shared
     var body: some View {
-        if pro.isLocked(id) {
+        if ProGate.enabled && pro.isLocked(id) {
             Image(systemName: "lock.fill")
                 .font(.system(size: size * 0.5, weight: .bold))
                 .foregroundStyle(.white)
