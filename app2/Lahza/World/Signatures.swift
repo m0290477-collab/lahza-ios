@@ -273,7 +273,13 @@ struct SignatureLayer: View {
     }
 
     static func seedDrops() -> [CGPoint] {
-        (0..<14).map { i in CGPoint(x: 0.2 + Double((i * 37) % 60) / 100, y: 0.01 + Double((i * 13) % 5) / 250) }
+        var out: [CGPoint] = []
+        for i in 0..<14 {
+            let x: Double = 0.2 + Double((i * 37) % 60) / 100
+            let y: Double = 0.01 + Double((i * 13) % 5) / 250
+            out.append(CGPoint(x: x, y: y))
+        }
+        return out
     }
 
     // Nostalgia: the film-advance lever on the top right swings after each shot and ratchets back.
