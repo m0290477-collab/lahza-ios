@@ -69,13 +69,10 @@ struct ShotModeButton: View {
     var body: some View {
         let on = model.shotMode != .single
         Button { model.cycleShotMode() } label: {
-            Image(systemName: model.shotMode.icon)
-                .font(.system(size: 14 * u, weight: .bold))
-                .foregroundStyle(on ? Warm.ink(on: ThemeStore.shared.theme.rgb(.body)) : Warm.ink)
-                .frame(width: 33 * u, height: 33 * u)
-                .background(Circle().fill(on ? Clay.coral : Warm.card))
-                .overlay(Circle().strokeBorder(Warm.deep, lineWidth: 1.5))
-                .shadow(color: Clay.shadow.opacity(0.25), radius: 2, y: 2)
+            // build 64 (Machined Deck): a machined puck, the accent when a fun mode is on
+            DeckPuck(on: on, d: 29 * u, u: u) {
+                Image(systemName: model.shotMode.icon).font(.system(size: 13 * u, weight: .bold))
+            }
         }
         .buttonStyle(SquishStyle())
             .accessibilityIdentifier("btn.shotMode")

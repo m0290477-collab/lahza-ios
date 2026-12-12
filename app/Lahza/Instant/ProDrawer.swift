@@ -43,12 +43,17 @@ struct DrawerTray: View {
                     .layoutPriority(2)
                 // build 55 (owner): photo / video moved onto the camera body (BodyModeSwitch)
                 Spacer(minLength: 8 * u)
-                Button { model.feel.play(.pop); model.showCustomize = true } label: { Image(systemName: "paintpalette.fill") }
-                    .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .coral, feel: nil))
+                // build 64 (Machined Deck): two machined pucks, Settings in the camera's accent
+                Button { model.feel.play(.pop); model.showCustomize = true } label: {
+                    DeckPuck(on: false, d: 28 * u, u: u) { Image(systemName: "paintpalette.fill").font(.system(size: 12 * u, weight: .bold)) }
+                }
+                    .buttonStyle(SquishStyle())
                     .accessibilityIdentifier("btn.customize")
                     .accessibilityLabel(L("hub.customize"))
-                Button { model.showSettings = true } label: { Image(systemName: "gearshape.fill") }
-                    .buttonStyle(ClayButtonStyle(size: 30 * u, tone: .sky, feel: .pop))
+                Button { model.feel.play(.pop); model.showSettings = true } label: {
+                    DeckPuck(on: true, d: 28 * u, u: u) { Image(systemName: "gearshape.fill").font(.system(size: 13 * u, weight: .bold)) }
+                }
+                    .buttonStyle(SquishStyle())
                     .accessibilityIdentifier("btn.settings")
                     .accessibilityLabel(L("a11y.settings"))
             }
@@ -60,19 +65,8 @@ struct DrawerTray: View {
         }
         .padding(.horizontal, 14 * u)
         .padding(.vertical, 12 * u)
-        .background(
-            ZStack {
-                Warm.fill(RoundedRectangle(cornerRadius: 22 * u, style: .continuous))
-                // side rails like a drawer front
-                HStack {
-                    Capsule().fill(Warm.deep.opacity(0.55)).frame(width: 5 * u)
-                    Spacer()
-                    Capsule().fill(Warm.deep.opacity(0.55)).frame(width: 5 * u)
-                }
-                .padding(.horizontal, 5 * u).padding(.vertical, 18 * u)
-            }
-            .shadow(color: Clay.shadow.opacity(0.35), radius: 10 * u, y: -2 * u)
-        )
+        // build 64 (owner picked style 1, Machined Deck): brushed graphite deck tinted by the body, bevel, screws
+        .background(DeckPlate(u: u))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("drawer.panel")
     }
@@ -90,8 +84,8 @@ struct ModeSegment: View {
             seg(L("mode.auto"), on: !man)
             seg(L("mode.manual"), on: man)
         }
-        .padding(2 * u)
-        .background(Capsule().fill(Warm.deep.opacity(0.6)))
+        .padding(2.5 * u)
+        .background(DeckWell(shape: Capsule(), u: u))
         .contentShape(Capsule())
         .onTapGesture { model.toggleManual() }
         .accessibilityElement(children: .ignore)
@@ -103,14 +97,17 @@ struct ModeSegment: View {
     }
 
     private func seg(_ t: String, on: Bool) -> some View {
-        Text(verbatim: t)
-            .font(Clay.font(11 * u, .heavy))
+        Text(verbatim: t.uppercased())
+            .font(.system(size: 10 * u, weight: .semibold))
+            .tracking(1.1)
             .lineLimit(1)
             .fixedSize()
-            .foregroundStyle(on ? Warm.ink(on: ThemeStore.shared.theme.rgb(.body)) : Warm.inkSoft)
-            .padding(.horizontal, 9 * u)
+            .foregroundStyle(on ? Deck.onAccent : Deck.creamDim)
+            .padding(.horizontal, 10 * u)
             .frame(height: 24 * u)
-            .background(Capsule().fill(on ? Clay.coral : Color.clear).shadow(color: Clay.shadow.opacity(on ? 0.3 : 0), radius: 2, y: 1))
+            .background(Capsule().fill(on ? LinearGradient(colors: [Deck.accentLight, Deck.accent, Deck.accentDeep], startPoint: .top, endPoint: .bottom)
+                                          : LinearGradient(colors: [Color.clear], startPoint: .top, endPoint: .bottom))
+                .shadow(color: Color.black.opacity(on ? 0.45 : 0), radius: 2, y: 1))
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: on)
     }
 }
@@ -165,13 +162,11 @@ struct KnobRow: View {
                 .accessibilityLabel(L("param.\(p.rawValue)"))
                 .accessibilityValue(model.knobLabel(p))
             Text(verbatim: model.knobLabel(p))
-                .font(Clay.font(11 * u, .heavy)).monospacedDigit()
-                .foregroundStyle(active ? Warm.accentText : Warm.inkSoft)
+                .font(.system(size: 11.5 * u, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(active ? Deck.cream : Deck.creamDim)
+                .shadow(color: Color.black.opacity(0.8), radius: 0, y: -0.6)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(verbatim: L("knob.\(p.rawValue)"))
-                .font(Clay.font(9 * u, .bold))
-                .foregroundStyle(Warm.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            Engraved(text: L("knob.\(p.rawValue)").uppercased(), size: 8 * u, weight: .medium)
         }
         .frame(maxWidth: .infinity)
     }
@@ -188,31 +183,15 @@ struct ClayKnob: View {
     var body: some View {
         let step = 270.0 / Double(max(1, count - 1))
         ZStack {
-            // tick arc
-            ForEach(0..<min(count, 14), id: \.self) { k in
-                let frac = Double(k) / Double(max(1, min(count, 14) - 1))
-                Circle().fill(Warm.ink.opacity(0.35))
-                    .frame(width: 2.6 * u, height: 2.6 * u)
-                    .offset(y: -d / 2 - 5 * u)
-                    .rotationEffect(.degrees(-135 + 270 * frac))
-            }
-            // build 23: a machined aluminium knob (spun finish, fine knurl, engraved accent pointer), no candy plastic
-            Circle().fill(Color.black.opacity(0.55)).frame(width: d, height: d).offset(y: 2 * u).blur(radius: 2 * u)
+            // build 64 (Machined Deck): cream tick scale, a knurled silver dial in a dark collar, accent pointer.
+            // The scale and the dial are flattened layers; turning only rotates the cached dial layer.
+            DeckTicks(count: count, d: d, u: u)
             ZStack {
-                Circle().fill(AngularGradient(colors: [Color(white: 0.86), Color(white: 0.62), Color(white: 0.92), Color(white: 0.58),
-                                                       Color(white: 0.88), Color(white: 0.64), Color(white: 0.86)], center: .center))
-                    .frame(width: d, height: d)
-                ForEach(0..<36, id: \.self) { k in
-                    Rectangle().fill(Color.black.opacity(0.22)).frame(width: 0.8 * u, height: 3.5 * u)
-                        .offset(y: -d / 2 + 1.75 * u)
-                        .rotationEffect(.degrees(Double(k) * 10))
-                }
-                Circle().fill(RadialGradient(colors: [Color(white: 0.9), Color(white: 0.74)], center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: d * 0.4))
-                    .frame(width: d * 0.72, height: d * 0.72)
-                    .overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.6))
-                Capsule().fill(Clay.pal.accentRGB.mixed(RGB(0.1, 0.1, 0.1), 0.25).color)
-                    .frame(width: 2.2 * u, height: d * 0.22)
-                    .offset(y: -d * 0.25)
+                DeckDialCap(d: d, u: u)
+                Capsule().fill(Deck.accent)
+                    .frame(width: 2.4 * u, height: d * 0.3)
+                    .offset(y: -d * 0.22)
+                    .shadow(color: Color.black.opacity(0.4), radius: 0.5, y: 0.5)
             }
             .rotationEffect(.degrees(-135 + rotor.position * step))
         }
@@ -237,8 +216,8 @@ struct FilmStripPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4 * u) {
             HStack(spacing: 6 * u) {
-                Text(verbatim: L("drawer.look")).font(Clay.font(9 * u, .bold)).foregroundStyle(Warm.inkSoft)
-                Text(verbatim: model.look.name).font(Clay.font(11 * u, .heavy)).foregroundStyle(Warm.accentText)
+                Engraved(text: L("drawer.look").uppercased(), size: 8.5 * u, weight: .medium)
+                Text(verbatim: model.look.name).font(.system(size: 11 * u, weight: .semibold)).foregroundStyle(Deck.accentLight)
                     .accessibilityIdentifier("drawer.lookName")
                 Spacer()
             }
@@ -254,7 +233,7 @@ struct FilmStripPicker: View {
                                 }
                                 .frame(width: 44 * u, height: 32 * u)
                                 .clipShape(RoundedRectangle(cornerRadius: 3 * u, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(on ? Clay.coral : Color.clear, lineWidth: 2.5 * u).padding(-2 * u))
+                                .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(on ? Deck.accent : Color.clear, lineWidth: 2.5 * u).padding(-2 * u))
                                 .scaleEffect(on ? 1.06 : 1)
                             }
                             .buttonStyle(.plain)
@@ -272,6 +251,8 @@ struct FilmStripPicker: View {
             }
             .frame(height: 46 * u)
             .clipShape(RoundedRectangle(cornerRadius: 6 * u, style: .continuous))
+            .padding(3 * u)
+            .background(DeckWell(shape: RoundedRectangle(cornerRadius: 8 * u, style: .continuous), u: u))
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.7), value: model.lookIndex)
     }
@@ -318,11 +299,12 @@ struct AidToggles: View {
             b.wrappedValue.toggle()
             model.toggleAid(b.wrappedValue)
         } label: {
-            VStack(spacing: 5 * u) {
-                Text(verbatim: caption).font(Clay.font(9 * u, .heavy)).foregroundStyle(Warm.ink).lineLimit(1).minimumScaleFactor(0.6)
-                PillSwitch(on: b.wrappedValue, width: 40 * u, height: 22 * u)
+            VStack(spacing: 3 * u) {
+                Engraved(text: caption.uppercased(), size: 8.5 * u, weight: .bold, color: Deck.cream, tracking: 1.0)
+                DeckToggle(on: b.wrappedValue, u: u)
             }
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -341,22 +323,16 @@ struct LensRow: View {
     var body: some View {
         HStack(spacing: 8 * u) {
             VStack(alignment: .leading, spacing: 3 * u) {
-                Text(verbatim: L("drawer.lens")).font(Clay.font(9 * u, .bold)).foregroundStyle(Warm.inkSoft)
-                HStack(spacing: 6 * u) {
+                Engraved(text: L("drawer.lens").uppercased(), size: 8.5 * u, weight: .medium)
+                HStack(spacing: 4 * u) {
                     if model.isFront {
-                        Text(verbatim: L("lens.front")).font(Clay.font(12 * u, .heavy)).foregroundStyle(Warm.ink)
+                        Text(verbatim: L("lens.front")).font(.system(size: 12 * u, weight: .semibold)).foregroundStyle(Deck.cream)
                     } else {
-                        LensChips(u: u * 0.86, prefix: "lens", light: true)
+                        DeckLensPucks(u: u)
                     }
                     if engine.macroSupported && engine.mode == .photo && !model.isFront {
                         Button { model.toggleMacro() } label: {
-                            Image(systemName: "camera.macro")
-                                .font(.system(size: 14 * u, weight: .bold))
-                                .foregroundStyle(engine.macroOn ? Warm.ink(on: ThemeStore.shared.theme.rgb(.buttons)) : Warm.ink)
-                                .frame(width: 33 * u, height: 33 * u)
-                                .background(Circle().fill(engine.macroOn ? Clay.sky : Warm.card))
-                                .overlay(Circle().strokeBorder(Warm.deep, lineWidth: 1.5))
-                                .shadow(color: Clay.shadow.opacity(0.25), radius: 2, y: 2)
+                            DeckPuck(on: engine.macroOn, d: 29 * u, u: u) { Image(systemName: "camera.macro").font(.system(size: 13 * u, weight: .bold)) }
                         }
                         .buttonStyle(SquishStyle())
                         .accessibilityIdentifier("btn.macro")
@@ -369,22 +345,49 @@ struct LensRow: View {
             // photo fun: single print / photo booth / double exposure
             ShotModeButton(u: u)
             Button { model.cycleTimer() } label: {
-                HStack(spacing: 5 * u) {
-                    Image(systemName: "timer").font(.system(size: 14 * u, weight: .bold))
-                    Text(verbatim: settings.timer == 0 ? L("timer.off") : "\(settings.timer)s")
-                        .font(Clay.font(12 * u, .heavy)).monospacedDigit()
+                DeckCapsule(on: settings.timer > 0, h: 31 * u, u: u) {
+                    HStack(spacing: 5 * u) {
+                        Image(systemName: "timer").font(.system(size: 13 * u, weight: .bold))
+                        // build 64: one line, never "O / FF"
+                        Text(verbatim: settings.timer == 0 ? L("timer.off").uppercased() : "\(settings.timer)s")
+                            .font(.system(size: 11.5 * u, weight: .bold)).tracking(0.8).monospacedDigit()
+                            .lineLimit(1).fixedSize()
+                    }
                 }
-                .foregroundStyle(settings.timer > 0 ? Warm.ink(on: ThemeStore.shared.theme.rgb(.body)) : Warm.ink)
-                .padding(.horizontal, 11 * u)
-                .frame(height: 33 * u)
-                .background(Capsule().fill(settings.timer > 0 ? Clay.coral : Warm.card))
-                .overlay(Capsule().strokeBorder(Warm.deep, lineWidth: 1.5))
-                .shadow(color: Clay.shadow.opacity(0.25), radius: 2, y: 2)
             }
             .buttonStyle(SquishStyle())
             .accessibilityIdentifier("btn.timer")
             .accessibilityLabel(L("drawer.timer"))
             .accessibilityValue(settings.timer == 0 ? L("a11y.off") : "\(settings.timer)")
+        }
+    }
+}
+
+
+/// Build 64 (Machined Deck): the lens buttons in the PRO drawer as machined pucks (selected one in the accent).
+/// Same behaviour and ids as LensChips ("lens.<id>").
+struct DeckLensPucks: View {
+    let u: CGFloat
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var engine: CameraEngine
+
+    var body: some View {
+        HStack(spacing: 3 * u) {
+            ForEach(model.backLenses) { slot in
+                let idx = slot.index, lens = slot.lens
+                let on = idx == engine.lensIndex && !engine.macroOn
+                Button { model.selectLens(idx) } label: {
+                    DeckPuck(on: on, d: 29 * u, u: u) {
+                        Text(verbatim: lens.label)
+                            .font(.system(size: 12 * u, weight: .bold)).monospacedDigit()
+                            .rotationEffect(.degrees(model.iconAngle))
+                    }
+                }
+                .buttonStyle(SquishStyle())
+                .accessibilityIdentifier("lens.\(lens.id)")
+                .accessibilityLabel(L("a11y.turret") + " " + lens.label)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
     }
 }
