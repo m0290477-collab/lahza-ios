@@ -122,9 +122,14 @@ final class NativePreviewUIView: UIView {
     /// build 168). `force` is kept for the callers; writes are guarded no-ops when already right.
     func applyRotation(force: Bool = false) {
         guard let e = engine else { return }
-        watch(previewLayer.connection)
-        let d = e.delivery
-        NativePreviewUIView.turn(previewLayer.connection, angle: d.angle, mirrored: d.mirrored)
+        if layerObs == nil {
+            layerObs = previewLayer.observe(\.connection, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.applyRotation() }
+            }
+        }
+        // build 63: the connection is read and turned on the engine's preview queue, never on main (a connection
+        // call waits while the session starts, stops or reconfigures: the main thread froze behind it)
+        e.turnLayer(previewLayer) { [weak self] c in self?.watch(c) }
     }
 
     /// Any thread: guarded writes of a preview connection's angle + mirroring.
@@ -141,19 +146,15 @@ final class NativePreviewUIView: UIView {
     private var angleObs: NSKeyValueObservation?
     private weak var watched: AVCaptureConnection?
 
-    /// Main: follow the layer's connection (it is replaced on a camera switch) and its angle.
+    /// Main: follow the layer's connection's angle (the connection itself is replaced on a camera switch).
     private func watch(_ c: AVCaptureConnection?) {
-        if layerObs == nil {
-            layerObs = previewLayer.observe(\.connection, options: [.new]) { [weak self] _, _ in
-                DispatchQueue.main.async { self?.applyRotation() }
-            }
-        }
         guard let c, c !== watched else { return }
         watched = c
-        angleObs = c.observe(\.videoRotationAngle, options: [.new]) { [weak self] c, _ in
+        angleObs = c.observe(\.videoRotationAngle, options: [.new]) { [weak self] _, _ in
+            // build 63: re-assert on the preview queue (it reads the connection), coalesced per layer
             DispatchQueue.main.async {
-                guard let self, let d = self.engine?.delivery, c.videoRotationAngle != d.angle else { return }
-                NativePreviewUIView.turn(c, angle: d.angle, mirrored: d.mirrored)
+                guard let self, let e = self.engine else { return }
+                e.turnLayer(self.previewLayer)
             }
         }
     }

@@ -129,6 +129,13 @@ final class Feedback {
     private var lastPlay: [Feel: CFTimeInterval] = [:]
     private var prepared = false
     private var hapticsStopped = false
+    /// Build 63 (owner, b62: taps in Settings and quick taps on the camera froze the app): starting the sound
+    /// engine, activating the audio session and starting the haptic engine are synchronous calls that can wait
+    /// for the media server for a second or more (longest while the camera session starts or stops). They now
+    /// run here, never on the main thread; a tap that lands while they warm up gets the system tap feel.
+    private let warmQueue = DispatchQueue(label: "lahza.feel.warm", qos: .userInitiated)
+    private var audioWarming = false
+    private var hapticWarming = false
     /// Observer for every sound/haptic played (the intro logs its events for the demo recording).
     var onPlay: ((Feel) -> Void)?
 
@@ -153,10 +160,41 @@ final class Feedback {
 
     /// Back in the foreground (or after an interruption): reactivate the audio session and restart both engines.
     func wake() {
-        try? AVAudioSession.sharedInstance().setActive(true)
-        if !audio.isRunning, !nodes.isEmpty { try? audio.start(); scheduleIdlePause() }
-        if let e = engine, hapticsStopped {
-            if (try? e.start()) != nil { hapticsStopped = false }
+        warmAudio(activate: true)
+        if hapticsStopped { warmHaptics() }
+    }
+
+    /// Main: start the sound engine (and the audio session) on the warm queue; `then` runs on main once running.
+    private func warmAudio(activate: Bool = false, then: (() -> Void)? = nil) {
+        guard !nodes.isEmpty, !audioWarming else { return }
+        if audio.isRunning && !activate { then?(); return }
+        audioWarming = true
+        idleWork?.cancel(); idleWork = nil
+        let a = audio
+        warmQueue.async { [weak self] in
+            Self.sessionLock.lock()
+            try? AVAudioSession.sharedInstance().setActive(true)
+            Self.sessionLock.unlock()
+            if !a.isRunning { try? a.start() }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.audioWarming = false
+                if self.audio.isRunning { self.scheduleIdlePause(); then?() }
+            }
+        }
+    }
+
+    /// Main: restart the haptic engine on the warm queue.
+    private func warmHaptics() {
+        guard let e = engine, !hapticWarming else { return }
+        hapticWarming = true
+        warmQueue.async { [weak self] in
+            let ok = (try? e.start()) != nil
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.hapticWarming = false
+                if ok { self.hapticsStopped = false }
+            }
         }
     }
 
@@ -174,7 +212,7 @@ final class Feedback {
     private func scheduleIdlePause() {
         idleWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
-            guard let self, self.audio.isRunning else { return }
+            guard let self, self.audio.isRunning, !self.audioWarming else { return }
             if self.nodes.contains(where: { $0.isPlaying && $0.engine != nil && self.isBusy($0) }) {
                 self.scheduleIdlePause(); return
             }
@@ -261,9 +299,8 @@ final class Feedback {
     }
 
     private func haptic(_ f: Feel, intensity: Float) {
-        if hapticsStopped, let e = engine {
-            if (try? e.start()) != nil { hapticsStopped = false }
-        }
+        // build 63: a stopped haptic engine restarts off the main thread; this tap uses the system feel
+        if hapticsStopped { warmHaptics() }
         guard let p = players[f], !hapticsStopped else {
             fallback(f)
             return
@@ -274,10 +311,10 @@ final class Feedback {
         do {
             try p.start(atTime: CHHapticTimeImmediate)
         } catch {
-            // engine went away under us: try once more after a restart, else use the simple generator
-            if let e = engine, (try? e.start()) != nil, (try? p.start(atTime: CHHapticTimeImmediate)) != nil { return }
+            // engine went away under us: the simple generator now, a restart off the main thread for the next tap
             hapticsStopped = true
             fallback(f)
+            warmHaptics()
         }
     }
 
@@ -314,6 +351,7 @@ final class Feedback {
     /// sound and the UI sounds keep playing out loud. Otherwise .ambient: UI sounds follow the silent switch
     /// (build 15, owner). Safe from any thread.
     static func setRecordingAudio(_ on: Bool) {
+        flagLock.lock(); wantRecordingFlag = on; flagLock.unlock()
         sessionLock.lock()
         wantRecording = on
         applyCategory()
@@ -323,15 +361,22 @@ final class Feedback {
 
     /// Back to the category the camera needs right now (after a sound print recorded or played).
     static func restoreAudioSession() {
-        sessionLock.lock()
-        applyCategory()
-        sessionLock.unlock()
-        if Thread.isMainThread { Feedback.shared.wake() } else { DispatchQueue.main.async { Feedback.shared.wake() } }
+        // build 63: the audio-session calls run off the main thread
+        DispatchQueue.global(qos: .userInitiated).async {
+            sessionLock.lock()
+            applyCategory()
+            sessionLock.unlock()
+            DispatchQueue.main.async { Feedback.shared.wake() }
+        }
     }
 
+    /// Build 63: read under its own small lock (sessionLock is held across slow audio-session calls; the main
+    /// thread never waits for it).
+    private static let flagLock = NSLock()
+    private static var wantRecordingFlag = false
     static var recordingAudio: Bool {
-        sessionLock.lock(); defer { sessionLock.unlock() }
-        return wantRecording
+        flagLock.lock(); defer { flagLock.unlock() }
+        return wantRecordingFlag
     }
 
     /// Caller holds sessionLock.
@@ -376,12 +421,9 @@ final class Feedback {
             audio.connect(n, to: audio.mainMixerNode, format: fmt)
             nodes.append(n)
         }
-        try? audio.start()
-        scheduleIdlePause()
+        warmAudio()
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            try? self.audio.start()
-            self.scheduleIdlePause()
+            self?.warmAudio()
         }
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
             self?.wake()
@@ -425,10 +467,15 @@ final class Feedback {
     private func sound(_ f: Feel, volume: Float) {
         guard let buf = buffers[f], !nodes.isEmpty else { return }
         if !audio.isRunning {
-            try? AVAudioSession.sharedInstance().setActive(true)
-            try? audio.start()
+            // build 63: the engine (paused after 2.5 s of quiet) restarts off the main thread; the sound follows
+            // as soon as it runs (a few ms normally), and is dropped if it would come late
+            let asked = CACurrentMediaTime()
+            warmAudio { [weak self] in
+                guard CACurrentMediaTime() - asked < 0.25 else { return }
+                self?.sound(f, volume: volume)
+            }
+            return
         }
-        guard audio.isRunning else { return }
         let n = nodes[nextNode % nodes.count]
         nextNode &+= 1
         // A node detached by an engine reset / audio-route change has no engine; play() on it raises.

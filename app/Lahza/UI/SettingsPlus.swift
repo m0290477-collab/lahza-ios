@@ -123,6 +123,7 @@ struct SNavRow: View {
 
     var body: some View {
         Button {
+            MainLag.shared.mark("settings")
             Feedback.shared.play(.pop, intensity: 0.7)
             action()
         } label: {
@@ -149,6 +150,7 @@ struct SToggleRow: View {
     var body: some View {
         SRow(icon: icon, tint: tint, title: title, sub: sub) {
             Toggle(isOn: Binding(get: { isOn }, set: { v in
+                MainLag.shared.mark("settings")
                 Feedback.shared.play(v ? .pop : .button, intensity: 0.7)
                 isOn = v
                 onChange?(v)
@@ -194,6 +196,7 @@ struct SettingsCameraHeader: View {
                         .sFont(13, .medium, mono: true).foregroundStyle(Warm.inkSoft)
                 }
                 Button {
+                    MainLag.shared.mark("settings")
                     Feedback.shared.play(.pop)
                     model.openChooser()
                 } label: {
@@ -233,6 +236,7 @@ struct SLaunchCard: View {
             SRow(icon: "power", tint: STint.accent, title: "Start with", sub: "The camera Lahza opens on") {
                 Menu {
                     Picker("Start with", selection: Binding(get: { settings.launchCamera }, set: { v in
+                        MainLag.shared.mark("settings")
                         Feedback.shared.play(.toggle, intensity: 0.6)
                         settings.launchCamera = v
                     })) {
@@ -254,6 +258,7 @@ struct SLaunchCard: View {
                 .accessibilityIdentifier("settings.launchCamera")
             }
             Button {
+                MainLag.shared.mark("settings")
                 Feedback.shared.play(.pop)
                 model.replayIntro()
             } label: {

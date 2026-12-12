@@ -145,6 +145,9 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         manager.requestWhenInUseAuthorization()
     }
 
+    /// Build 63: access was refused (or restricted): only the Settings app can turn it back on.
+    var denied: Bool { status == .denied || status == .restricted }
+
     func start() {
         guard authorized, !running else { return }
         running = true

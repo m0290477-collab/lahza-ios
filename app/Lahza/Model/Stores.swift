@@ -47,7 +47,7 @@ final class AppSettings: ObservableObject {
     /// Default values of every user setting (Reset all settings puts these back).
     static let defaults: [String: Any] = ["sounds": true, "haptics": true, "histogram": false, "grid": false,
                               "heif": true, "zebra": false, "peaking": false, "raw": false, "timer": 0,
-                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": false, "printFrame": true,
+                              "mirrorSelfie": true, "hdr": true, "maxResolution": true, "embedLocation": true, "printFrame": true,
                               "introEveryLaunch": true, "themedFrames": true, "shakeDevelop": true, "autoSave": true, "saveOriginal": false,
                               "photosAlbum": false, "dateStamp": false, "dateStampStyle": 0, "launchCamera": "",
                               "filmPack": false, "soundPrints": false]
@@ -84,6 +84,12 @@ final class AppSettings: ObservableObject {
         hdr = d.bool(forKey: "hdr")
         maxResolution = d.bool(forKey: "maxResolution")
         embedLocation = d.bool(forKey: "embedLocation")
+        // build 63 (owner: "Embed location must be on, or ask to turn it on"): on by default, and switched on once
+        // for phones that had it off; Lahza asks for location access after the camera is up (AppModel)
+        if !d.bool(forKey: "b63.locationOn") {
+            embedLocation = true
+            d.set(true, forKey: "b63.locationOn")
+        }
         printFrame = d.bool(forKey: "printFrame")
         introEveryLaunch = d.bool(forKey: "introEveryLaunch")
         themedFrames = d.bool(forKey: "themedFrames")
@@ -114,7 +120,7 @@ extension AppSettings {
         timer = 0
         sounds = v["sounds"] as! Bool; haptics = v["haptics"] as! Bool
         zebra = false; peaking = false; histogram = false; grid = false
-        heif = true; raw = false; mirrorSelfie = true; hdr = true; maxResolution = true; embedLocation = false
+        heif = true; raw = false; mirrorSelfie = true; hdr = true; maxResolution = true; embedLocation = true
         printFrame = true; introEveryLaunch = true; themedFrames = true; shakeDevelop = true
         autoSave = true; saveOriginal = false; photosAlbum = false; dateStamp = false; dateStampStyle = 0; launchCamera = ""
     }

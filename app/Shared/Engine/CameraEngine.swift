@@ -131,6 +131,20 @@ final class CameraEngine: NSObject, ObservableObject {
     let session = AVCaptureSession()
 
     let sessionQueue = DispatchQueue(label: "lahza.session")
+    /// Build 63 (owner, b62: Settings rows and quick taps on album / photo-video / flip / PRO / print slot froze
+    /// the app): every read or write of a preview connection runs here, never on the main thread. A connection
+    /// call waits for the capture session's own lock, which startRunning / stopRunning / a reconfiguration hold
+    /// for up to a second or more, so a main-thread turn of the preview froze every tap behind it.
+    let previewQueue = DispatchQueue(label: "lahza.preview", qos: .userInitiated)
+    /// Build 63: newest-wins. Each camera change (lens, flip, mode, start, stop) takes a number; a queued change
+    /// that a newer one has replaced is skipped, so twenty quick taps cost one reconfiguration, not twenty.
+    private let genLock = NSLock()
+    private var latestConfigGen = 0
+    private var latestRunGen = 0
+    /// Session queue: what the session is configured for (lens + mode options); a start with the same setup
+    /// only restarts the session (closing the album / Settings no longer rebuilds the camera).
+    private var configuredKey = ""
+    private var turnPending = Set<ObjectIdentifier>()
     let dataQueue = DispatchQueue(label: "lahza.data", qos: .userInteractive)
     let photoOutput = AVCapturePhotoOutput()
     let videoOutput = AVCaptureVideoDataOutput()
@@ -392,10 +406,13 @@ final class CameraEngine: NSObject, ObservableObject {
         renderer.setFrozen(true) // keep the last frame on the glass (no black flash on the way back)
         dataQueue.async { self.frameFlowing = false }
         hasFrame = false
+        let g = nextGen(config: false)
         sessionQueue.async {
+            // build 63: a start queued after this stop wins (album / Settings opened and closed quickly)
+            guard self.isLatest(g, config: false) else { return }
             self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
-            DispatchQueue.main.async { self.running = false }
+            DispatchQueue.main.async { if self.isLatest(g, config: false) { self.running = false } }
         }
         readoutTimer?.invalidate()
     }
@@ -418,9 +435,20 @@ final class CameraEngine: NSObject, ObservableObject {
         let opts = configOptions()
         beginSwitch(flip: false)
         lastKick = CACurrentMediaTime()
+        let g = nextGen(config: false)
+        let cg = nextGen(config: true)
         sessionQueue.async {
+            // build 63: a stop queued after this start wins; nothing to start
+            guard self.isLatest(g, config: false) else { return }
             self.wantRunning = true
-            if let l = lens { self.configure(lens: l, opts: opts) }
+            // build 63: closing the album / Settings restarts the session as it was; it is configured again only
+            // when the camera or mode changed (or a newer lens / mode tap is queued, which configures it itself)
+            if let l = lens, self.isLatest(cg, config: true),
+               !(self.configured && self.configuredKey == Self.configKey(l, opts) && self.videoInput != nil) {
+                self.configure(lens: l, opts: opts)
+            } else {
+                self.dataQueue.sync { self.awaitingFirstFrame = true } // the restart's first frame lifts the cover
+            }
             self.configured = true
             if !self.session.isRunning { self.session.startRunning() }
             DispatchQueue.main.async { self.running = self.session.isRunning }
@@ -561,7 +589,47 @@ final class CameraEngine: NSObject, ObservableObject {
     func reconfigure() {
         guard !isDemo, let lens = currentLens else { return }
         let opts = configOptions()
-        sessionQueue.async { self.configure(lens: lens, opts: opts) }
+        let g = nextGen(config: true)
+        sessionQueue.async {
+            // build 63: a newer tap already queued its own change: skip this one (newest wins)
+            guard self.isLatest(g, config: true) else { return }
+            self.configure(lens: lens, opts: opts)
+        }
+    }
+
+    /// Any thread: a new change number (config = lens/mode change, else start/stop).
+    func nextGen(config: Bool) -> Int {
+        genLock.lock(); defer { genLock.unlock() }
+        if config { latestConfigGen += 1; return latestConfigGen }
+        latestRunGen += 1; return latestRunGen
+    }
+
+    func isLatest(_ g: Int, config: Bool) -> Bool {
+        genLock.lock(); defer { genLock.unlock() }
+        return g == (config ? latestConfigGen : latestRunGen)
+    }
+
+    static func configKey(_ lens: LensOption, _ o: ConfigOptions) -> String {
+        "\(lens.id)|\(o.video)|\(o.macro)|\(o.raw)|\(o.manual)"
+    }
+
+    /// Main or any thread: turn a native preview layer to its camera's angle, off the main thread (coalesced:
+    /// one pending turn per layer). `then` gets the layer's connection on main (to watch it).
+    func turnLayer(_ layer: AVCaptureVideoPreviewLayer, then: ((AVCaptureConnection?) -> Void)? = nil) {
+        let id = ObjectIdentifier(layer)
+        layerLock.lock()
+        if turnPending.contains(id) { layerLock.unlock(); return }
+        turnPending.insert(id)
+        layerLock.unlock()
+        previewQueue.async { [weak self, weak layer] in
+            guard let self else { return }
+            self.layerLock.lock(); self.turnPending.remove(id); self.layerLock.unlock()
+            guard let layer else { return }
+            let c = layer.connection
+            let d = self.delivery
+            NativePreviewUIView.turn(c, angle: d.angle, mirrored: d.mirrored)
+            if let then { DispatchQueue.main.async { then(c) } }
+        }
     }
 
     struct ConfigOptions {
@@ -678,6 +746,7 @@ final class CameraEngine: NSObject, ObservableObject {
         layerLock.lock(); let layers = layersQ.compactMap { $0.l }; layerLock.unlock()
         for l in layers { NativePreviewUIView.turn(l.connection, angle: want, mirrored: front) }
         session.commitConfiguration()
+        configuredKey = (device === dev) ? Self.configKey(lens, opts) : ""
         dataQueue.sync {
             self.gateFrames = false
             self.skipFrames = CaptureSpec.skipFramesAfterSwitch // build 62: the first frame is already upright

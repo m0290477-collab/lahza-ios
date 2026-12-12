@@ -752,6 +752,7 @@ struct AlbumButton: View {
     var body: some View {
         let t = themeStore.theme
         Button {
+            MainLag.shared.mark("roll")
             model.feel.play(.printSlide)
             model.showRoll = true
         } label: {
@@ -1141,7 +1142,7 @@ struct PrintSlot: View {
             }
         }
         .contentShape(Capsule())
-        .onTapGesture { model.feel.play(.printSlide); model.showRoll = true }
+        .onTapGesture { MainLag.shared.mark("roll"); model.feel.play(.printSlide); model.showRoll = true }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("slot.print")
         .accessibilityLabel(Text(verbatim: "Album")) // launch build: VoiceOver

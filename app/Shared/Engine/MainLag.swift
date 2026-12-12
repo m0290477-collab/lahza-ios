@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import QuartzCore
 
@@ -15,9 +16,11 @@ final class MainLag {
     private var pending: [(name: String, at: CFTimeInterval)] = []
     private var results: [String: [(stall: Double, busy: Double)]] = [:]
     private var cached = "lag3=0"
+    private var lastPublish: CFTimeInterval = 0
 
     func start() {
         guard LaunchArgs.uiTesting else { return }
+        // build 63: started by the first mark as well (Settings can open before the camera's watchdog runs)
         q.async {
             guard self.timer == nil else { return }
             let t = DispatchSource.makeTimerSource(queue: self.q)
@@ -31,6 +34,7 @@ final class MainLag {
     /// A user action happened now (call on main).
     func mark(_ name: String) {
         guard LaunchArgs.uiTesting else { return }
+        start()
         let now = CACurrentMediaTime()
         q.async { self.pending.append((name, now)) }
     }
@@ -69,5 +73,19 @@ final class MainLag {
             parts.append("\(name)=\(r.count)/\(Int(st[st.count / 2]))/\(Int(st.last!))/\(Int(bu[bu.count / 2]))")
         }
         cached = parts.joined(separator: " ")
+        // build 63: also published on its own probe (qa.lag), which keeps updating while the camera is paused
+        // under Settings or the album (qa.engine only updates while the camera runs)
+        if now - lastPublish > 0.25 {
+            lastPublish = now
+            let c = cached
+            DispatchQueue.main.async { LagProbe.shared.text = c }
+        }
     }
+}
+
+
+/// UI tests only (build 63): the MainLag summary as its own accessibility probe (qa.lag).
+final class LagProbe: ObservableObject {
+    static let shared = LagProbe()
+    @Published var text = "lag3=0"
 }

@@ -76,6 +76,7 @@ struct SettingsHub: View {
     }
 
     private func go(_ r: HubRoute) {
+        MainLag.shared.mark("settings")
         Feedback.shared.play(.pop, intensity: 0.7)
         path.append(r)
     }
@@ -192,7 +193,7 @@ struct SubHeader: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         HStack {
-            Button { Feedback.shared.play(.pop); dismiss() } label: { Image(systemName: isArabicUI ? "chevron.right" : "chevron.left") }
+            Button { MainLag.shared.mark("settings"); Feedback.shared.play(.pop); dismiss() } label: { Image(systemName: isArabicUI ? "chevron.right" : "chevron.left") }
                 .buttonStyle(ClayButtonStyle(size: 40, tone: .cream, feel: nil))
                 .accessibilityIdentifier("hub.back")
                 .accessibilityLabel(L("a11y.close"))
@@ -206,7 +207,8 @@ struct SubHeader: View {
 
 struct CaptureSettingsView: View {
     @EnvironmentObject var settings: AppSettings
-    @EnvironmentObject var engine: CameraEngine
+    @Environment(\.openURL) private var openURL
+    @State private var locationDenied = LocationService.shared.denied
 
     var body: some View {
         ScrollView {
@@ -247,16 +249,33 @@ struct CaptureSettingsView: View {
                     PanelTitle(key: "cap.data")
                     SettingToggle(key: "cap.location", isOn: Binding(get: { settings.embedLocation }, set: { v in
                         settings.embedLocation = v
-                        // Location is asked for only here, when geotagging is turned on
-                        if v {
-                            LocationService.shared.request { ok in
-                                DispatchQueue.main.async {
-                                    if ok { LocationService.shared.start() } else { settings.embedLocation = false }
-                                }
+                        // build 63: turning it on asks for location access (system prompt, asynchronous); if access
+                        // was refused before, only the Settings app can allow it: offer to open it, switch stays off
+                        guard v, !LaunchArgs.uiTesting else { return }
+                        let loc = LocationService.shared
+                        if loc.denied {
+                            settings.embedLocation = false
+                            locationDenied = true
+                            return
+                        }
+                        loc.request { ok in
+                            DispatchQueue.main.async {
+                                if ok { loc.start() } else { settings.embedLocation = false; locationDenied = true }
                             }
                         }
                     }), id: "toggle.location")
                     Text(verbatim: L("cap.location.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
+                    if locationDenied {
+                        Button {
+                            if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+                        } label: {
+                            Text(verbatim: "Location access is off for Lahza. Open Settings to allow it.")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Warm.accentText)
+                                .multilineTextAlignment(.leading)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("location.openSettings")
+                    }
                     SettingToggle(key: "cap.mirror", isOn: $settings.mirrorSelfie, id: "toggle.mirror")
                     Text(verbatim: L("cap.mirror.s")).font(.footnote).foregroundStyle(Warm.inkSoft)
                 }

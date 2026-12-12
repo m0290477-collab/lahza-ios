@@ -1,5 +1,6 @@
 import AVFoundation
 import Combine
+import CoreLocation
 import ImageIO
 import SwiftUI
 import UIKit
@@ -139,7 +140,37 @@ final class AppModel: ObservableObject {
             engine.start()
             startedEarly = true
         }
+        // build 63: location access is asked a moment after the camera is up (after the intro on first launch)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.askLocationIfNeeded() }
     }
+
+    /// Build 63 (owner: Embed location on, or ask): once the camera is up and its own permission is answered,
+    /// ask for When-In-Use location access (the system prompt; asynchronous, never blocks the main thread or the
+    /// camera). Refused: the setting turns off (Settings › Capture can turn it on again via the Settings app).
+    func askLocationIfNeeded(tries: Int = 0) {
+        guard settings.embedLocation, !LaunchArgs.uiTesting, !engine.isDemo else { return }
+        let loc = LocationService.shared
+        if loc.denied { settings.embedLocation = false; return }
+        guard loc.status == .notDetermined else { return }
+        // wait for the camera's own permission prompt to be answered, and for no cover / intro on screen
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined || showIntro || showWelcome {
+            if tries < 60 { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.askLocationIfNeeded(tries: tries + 1) } }
+            return
+        }
+        loc.request { [weak self] ok in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if ok {
+                    if !(self.showRoll || self.showCustomize || self.showSettings || self.showIntro) { loc.start() }
+                } else {
+                    self.settings.embedLocation = false
+                }
+            }
+        }
+    }
+
+    /// Build 63: Settings is closing only to open the intro / chooser: keep the camera paused in between.
+    var coverHold = false
 
     /// The capture session was started from init (RootView does not start it a second time).
     var startedEarly = false
@@ -302,8 +333,15 @@ final class AppModel: ObservableObject {
                 }
                 if covered {
                     self.engine.pauseForCover()
+                } else if self.coverHold {
+                    // build 63: Settings closes only to open the intro / chooser 0.45 s later; the camera stays
+                    // paused instead of starting and stopping again in between (that start + stop overlapped
+                    // the taps and froze the app)
                 } else {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.engine.resumeAfterCover() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        guard !(self.showRoll || self.showCustomize || self.showSettings || self.showIntro) else { return }
+                        self.engine.resumeAfterCover()
+                    }
                 }
             }.store(in: &bag)
     }
@@ -462,6 +500,7 @@ final class AppModel: ObservableObject {
 
     /// The pill toggle on the body: back camera <-> selfie camera.
     func flipCamera() {
+        MainLag.shared.mark("flip")
         if shotMode == .dual { feel.play(.endStop); return }
         guard let f = frontIndex else { feel.play(.endStop); return }
         feel.play(.toggle)
@@ -505,6 +544,7 @@ final class AppModel: ObservableObject {
 
     func setDrawer(_ open: Bool) {
         guard open != drawerOpen else { return }
+        MainLag.shared.mark("drawer")
         engine.readoutFast = open
         feel.play(open ? .drawerOpen : .drawerClose)
         withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { drawerOpen = open }
@@ -925,20 +965,24 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             if !self.engine.running { self.engine.start() }
             if self.settings.embedLocation { self.location.start() }
+            // build 63: after the intro, with the camera's own permission: ask for location access
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.askLocationIfNeeded() }
         }
     }
 
     /// Build 40 (Settings > Change camera): the camera chooser on its own, as at launch.
     func openChooser() {
         introReturning = true; introPickerOnly = true
+        coverHold = true
         showSettings = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true; self.coverHold = false }
     }
 
     func replayIntro() {
         introReturning = false; introPickerOnly = false
+        coverHold = true
         showSettings = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.showIntro = true; self.coverHold = false }
     }
 
     func finishWelcome() {
@@ -946,6 +990,7 @@ final class AppModel: ObservableObject {
         settings.onboarded = true
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showWelcome = false }
         engine.start()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.askLocationIfNeeded() }
     }
 
     // MARK: demo content for screenshots

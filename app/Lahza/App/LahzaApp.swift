@@ -48,7 +48,7 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if LaunchArgs.uiTesting { FeelProbeView(); EngineProbeView() }
+            if LaunchArgs.uiTesting { FeelProbeView(); EngineProbeView(); LagProbeView() }
         }
         .overlay(alignment: .bottomLeading) {
             if LaunchArgs.uiTesting { LaunchProbeView() }
@@ -261,12 +261,25 @@ struct EngineProbeView: View {
     }
 }
 
+/// UI tests (build 63): main-thread stalls per marked action, readable on every screen.
+struct LagProbeView: View {
+    @ObservedObject var probe = LagProbe.shared
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityIdentifier("qa.lag")
+            .accessibilityLabel("lag")
+            .accessibilityValue(probe.text)
+            .allowsHitTesting(false)
+    }
+}
+
 extension View {
     /// UI tests: the sound/haptic counter on full-screen covers and sheets too.
     func qaProbe() -> some View {
         overlay(alignment: .bottomTrailing) {
             if LaunchArgs.uiTesting {
-                ZStack { FeelProbeView(); EngineProbeView() }
+                ZStack { FeelProbeView(); EngineProbeView(); LagProbeView() }
             }
         }
     }
