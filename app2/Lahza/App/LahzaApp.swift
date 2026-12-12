@@ -49,6 +49,7 @@ struct RootView: View {
             if router.showIntro {
                 IntroFlow().transition(.opacity).zIndex(3)
             }
+            if !router.showIntro { PermissionLayer() }
         }
         .overlay(alignment: .top) {
             if let msg = notice {

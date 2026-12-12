@@ -18,16 +18,31 @@ struct LockedCaptureView: View {
     @State private var lookIndex = 0
     @State private var count = 0
     @State private var pressed = false
+    @State private var theme: LahzaCaptureContext?
+
+    private func hex(_ s: String?, _ fb: Color) -> Color {
+        guard var h = s else { return fb }
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard let v = UInt32(h, radix: 16) else { return fb }
+        return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            LinearGradient(colors: [hex(theme?.body, .black).opacity(0.55), Color.black], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             VStack(spacing: 14) {
                 LockedTopBar(lookName: LookLibrary.shared.look(at: lookIndex).name, count: count, openApp: openApp)
+                if let t = theme, let n = t.worldName {
+                    Text(verbatim: "N\u{00BA}\(t.worldNumber ?? 0)  " + n.uppercased())
+                        .font(.system(size: 12, weight: .bold)).tracking(2)
+                        .foregroundStyle(hex(t.cream, .white))
+                        .padding(.horizontal, 12).frame(height: 24)
+                        .background(Capsule().fill(hex(t.accent, .gray).opacity(0.85)))
+                }
                 PreviewSurface(renderer: engine.renderer)
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.25), lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(hex(theme?.accent, .white).opacity(theme == nil ? 0.25 : 0.8), lineWidth: 2))
                     .onCameraCaptureEvent { e in
                         if e.phase == .ended { engine.capturePhoto() }
                     }
@@ -54,6 +69,7 @@ struct LockedCaptureView: View {
         }
         Task { @MainActor in
             if let ctx = try? await LahzaCaptureIntent.appContext {
+                theme = ctx
                 setLook(LookLibrary.shared.index(of: ctx.lookID))
             }
             engine.start()

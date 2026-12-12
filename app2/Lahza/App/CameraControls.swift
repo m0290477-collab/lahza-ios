@@ -287,6 +287,10 @@ final class CameraControls: ObservableObject {
         }
         installIntentHandling()
         installCameraControlPicker()
+        // R4: the Lock Screen camera takes the current camera's colours and name
+        WorldStore.shared.$world.map(\.id).removeDuplicates()
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateCaptureContext() }.store(in: &bag)
         // R3: lens colours + remembered lens follow the camera world (not while browsing the chooser)
         WorldStore.shared.$world.map(\.id).removeDuplicates()
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
@@ -493,7 +497,10 @@ final class CameraControls: ObservableObject {
     }
 
     private func updateCaptureContext() {
-        let ctx = LahzaCaptureContext(lookID: settings.lookID, front: engine.currentLens?.position == .front)
+        let w = WorldStore.shared.world
+        let ctx = LahzaCaptureContext(lookID: settings.lookID, front: engine.currentLens?.position == .front,
+                                      worldName: w.name, worldNumber: w.number, accent: w.palette.accent, body: w.palette.body,
+                                      ink: w.palette.ink, cream: w.palette.cream)
         Task { try? await LahzaCaptureIntent.updateAppContext(ctx) }
     }
 
@@ -544,6 +551,7 @@ final class CameraControls: ObservableObject {
         unlockAEAF(sound: false)
         guard m != engine.mode, !engine.isRecording else { return }
         if m == .video && shotMode != .single { shotMode = .single }
+        if m == .video { PermissionCenter.shared.checkMicrophone() }
         // audit M5: a sound print still recording (3 s after a photo) owns the mic and the audio session; finish it
         // now (the print keeps what was heard) before video takes the session and adds the mic to the capture session
         if m == .video { SoundPrints.shared.finishEarly() }
@@ -794,6 +802,7 @@ final class CameraControls: ObservableObject {
     }
 
     private func shutterFired() {
+        if settings.autoSave { PermissionCenter.shared.checkPhotos() }
         feel.play(.clack)
         if engine.flash != .off { feel.play(.pop, intensity: 0.7) }
         flashBurst &+= 1
