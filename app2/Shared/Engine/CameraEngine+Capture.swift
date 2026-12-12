@@ -191,7 +191,9 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         let front = self.front
         DispatchQueue.global(qos: .userInitiated).async {
             guard let shot = data else { done?(nil); return }
-            let original = FrameProcessor.uprightStill(data: shot, angle: angle, front: front, context: proc.stillContext) ?? shot
+            let upright = FrameProcessor.uprightStill(data: shot, angle: angle, front: front, context: proc.stillContext) ?? shot
+            // R3: the face lens on the photo, rendered on the still itself so it matches the preview
+            let original = LensEngine.shared.active ? (LensEngine.shared.renderStill(data: upright) ?? upright) : upright
             let baked = proc.renderStill(data: original, lookID: look, heif: useHeif) ?? original
             let ext = useHeif ? "heic" : "jpg"
             let media = CapturedMedia(kind: .photo, data: baked, fileURL: nil, rawURL: raw, fileExtension: ext,
