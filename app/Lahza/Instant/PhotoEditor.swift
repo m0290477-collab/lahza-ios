@@ -1377,7 +1377,20 @@ struct DecorateView: View {
                 return
             }
         }
-        guard EditSidecar.ensure(roll, item) != nil else { saving = false; return }
+        // build 60 (owner: taps feel heavy; CI: the save tap blocked the main thread): the progress shows at once,
+        // the original is kept aside off the main thread, then the export starts
+        exportProgress = 0
+        let roll = self.roll, item = self.item
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = EditSidecar.ensure(roll, item) != nil
+            Task { @MainActor in
+                guard ok else { saving = false; exportProgress = nil; return }
+                startVideoExport(src: src, geom: geom)
+            }
+        }
+    }
+
+    @MainActor private func startVideoExport(src: URL, geom: VideoGeom) {
         let withFrame = settings.printFrame
         let r = recipe
         let job = VideoEditExporter.Job(source: src, recipe: r, withFrame: withFrame)

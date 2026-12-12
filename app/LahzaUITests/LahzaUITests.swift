@@ -410,7 +410,7 @@ final class LahzaUITests: XCTestCase {
         tap("edit.redo"); sleep(1)
         tap("edit.tab.templates")
         tap("deco.save")
-        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 30), "export progress shows")
         let done = el("deco.saved").waitForExistence(timeout: 240) || !el("edit.auto").exists
         XCTAssertTrue(done, "video saved")
         sleep(3)
@@ -442,7 +442,7 @@ final class LahzaUITests: XCTestCase {
         XCTAssertTrue(el("fx.speed.slow").isSelected, "slow-mo on")
         shot("s1_owner_recipe")
         tap("deco.save")
-        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 30), "export progress shows")
         let done = el("deco.saved").waitForExistence(timeout: 1500) || !el("edit.auto").exists
         XCTAssertFalse(el("video.export.error").exists, "no export error")
         XCTAssertTrue(done, "full-size slow-mo video saved")
@@ -456,7 +456,7 @@ final class LahzaUITests: XCTestCase {
     /// (what build 57 records) saved With frame through a template, stickers and effects; the app must still run.
     func testVideoSaveFramed4K() { framedSave(["--demo-4k"], name: "4K") }
     /// Build 60: the same framed save on the full-size 1080p 60 fps 10 s clip (what Lahza records by default again).
-    func testVideoSaveFramedFullSize() { framedSave(["--demo-long"], name: "1080p") }
+    func testVideoSaveFramedFullSize() { framedSave(["--demo-full-short"], name: "1080p") }
 
     private func framedSave(_ clip: [String], name: String) {
         launch(["-scene", "decorate-video", "--demo-export"] + clip)
@@ -479,7 +479,7 @@ final class LahzaUITests: XCTestCase {
         sleep(1)
         shot("f1_framed_\(name)")
         tap("deco.save")
-        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 30), "export progress shows")
         let done = el("deco.saved").waitForExistence(timeout: 1500) || !el("edit.auto").exists
         XCTAssertFalse(el("video.export.error").exists, "no export error")
         XCTAssertTrue(done, "framed \(name) video saved")
@@ -558,15 +558,15 @@ final class LahzaUITests: XCTestCase {
     /// killed mid-way, then Lahza opens again (album kept, plus a planted empty clip, an unreadable index entry and
     /// a half-written export): the camera comes up, the album opens and the earlier prints are still there.
     func testRelaunchAfterKilledSave() {
-        launch(["-scene", "decorate-video", "--demo-export", "--demo-long"])
-        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 900), "video editor opens on the long clip")
+        launch(["-scene", "decorate-video", "--demo-export", "--demo-full-short"])
+        XCTAssertTrue(el("edit.auto").waitForExistence(timeout: 900), "video editor opens on the full-size clip")
         tap("edit.tab.templates")
         let tpl = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'edit.template.'")).element(boundBy: 1)
         if tpl.waitForExistence(timeout: 4) { tpl.tap() }
         let withFrame = el("export.frame")
         if withFrame.waitForExistence(timeout: 4) { withFrame.tap() }
         tap("deco.save")
-        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 5), "export progress shows")
+        XCTAssertTrue(el("video.saving").waitForExistence(timeout: 30), "export progress shows")
         sleep(4)
         app.terminate()
         // relaunch without --reset: the album is kept

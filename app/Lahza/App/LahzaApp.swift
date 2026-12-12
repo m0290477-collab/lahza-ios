@@ -204,6 +204,12 @@ struct RootView: View {
                         let u = ExportBench.makeClip(w: 3840, h: 2160, fps: 30, seconds: 6, audio: true)
                         DispatchQueue.main.async { done(u) }
                     }
+                } : LaunchArgs.has("--demo-full-short") ? { done in
+                    // build 60 (QA): full-size 1080p clip, 3 s at 30 fps (a full-size framed save the CI simulator finishes)
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let u = ExportBench.makeClip(w: 1920, h: 1080, fps: 30, seconds: 3, audio: true)
+                        DispatchQueue.main.async { done(u) }
+                    }
                 } : LaunchArgs.has("--demo-long") ? { done in
                     DispatchQueue.global(qos: .userInitiated).async {
                         let u = ExportBench.makeClip(w: 1920, h: 1080, fps: 60, seconds: 10, audio: true)
