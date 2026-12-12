@@ -175,10 +175,12 @@ final class ThemeStore: ObservableObject {
         Self.applyPack(t)
     }
 
-    /// Build 15: the camera theme picks its sound pack (Luxury, Funny, Rage, Love so far).
+    /// Build 15: the camera theme picks its sound pack. Build 65: every one of the 29 cameras has its own pack of
+    /// sounds + haptics (tools/make_feel_packs.py); a customised camera keeps its preset's pack.
+    static let soundPacks: Set<String> = Set(Mood.allCases.map(\.rawValue) + ["coral", "mint", "lilac", "sunny", "night", "allcream", "berry"])
     static func applyPack(_ t: CameraTheme) {
-        let packs: Set<String> = ["luxury", "funny", "rage", "love"]
-        Feedback.shared.setPack(t.mood.map(\.rawValue).flatMap { packs.contains($0) ? $0 : nil })
+        let id = soundPacks.contains(t.id) ? t.id : (t.mood?.rawValue).flatMap { soundPacks.contains($0) ? $0 : nil }
+        Feedback.shared.setPack(id ?? "coral")
     }
 
     /// Build 30: the camera the person picked (nil before any pick), for the intro that matches it.
@@ -187,6 +189,8 @@ final class ThemeStore: ObservableObject {
     /// Live change (not saved yet).
     func preview(_ t: CameraTheme) {
         guard t != theme else { return }
+        // build 65: browsing cameras already sounds and feels like each one (the pack loads off main, newest wins)
+        if self === ThemeStore.shared { Self.applyPack(t) }
         // build 14: the app's colours follow the camera, cross-fading
         withAnimation(.easeInOut(duration: 0.45)) {
             theme = t

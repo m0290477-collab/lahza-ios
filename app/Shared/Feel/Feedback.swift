@@ -12,6 +12,8 @@ enum Feel: String, CaseIterable {
     // instant camera
     case pop, snap, knob, clack, whirr, printSlide, drawerOpen, drawerClose, sparkle, flashPop, timerTick,
          whoosh, chime, paint, lensPop
+    // build 65: their own sounds (were borrowed from toggle / printSlide / pop / endStop)
+    case flip, albumOpen, like, share, error, develop, pin
 
     var soundFile: String {
         switch self {
@@ -50,6 +52,13 @@ enum Feel: String, CaseIterable {
         case .chime: return "chime"
         case .paint: return "paint_sweep"
         case .lensPop: return "lens_pop"
+        case .flip: return "camera_flip"
+        case .albumOpen: return "album_open"
+        case .like: return "like"
+        case .share: return "share"
+        case .error: return "error"
+        case .develop: return "develop"
+        case .pin: return "pin"
         }
     }
 
@@ -108,6 +117,13 @@ enum Feel: String, CaseIterable {
         case .chime: return [(0, 0.6, 0.9, 0), (0.14, 0.7, 1.0, 0)]
         case .paint: return [(0, 0.12, 0.6, 0.8)]
         case .lensPop: return [(0, 0.6, 0.6, 0)]
+        case .flip: return [(0, 0.5, 0.7, 0), (0.02, 0.2, 0.4, 0.14), (0.17, 1.0, 0.5, 0)]
+        case .albumOpen: return [(0, 0.15, 0.3, 0.06), (0.06, 0.9, 0.2, 0), (0.09, 0.2, 0.8, 0.15)]
+        case .like: return [(0, 0.5, 0.6, 0), (0.09, 0.7, 0.9, 0)]
+        case .share: return [(0, 0.6, 0.6, 0), (0.01, 0.2, 0.6, 0.18), (0.2, 0.5, 0.9, 0)]
+        case .error: return [(0, 0.9, 0.2, 0), (0.11, 0.8, 0.15, 0)]
+        case .develop: return [(0, 0.4, 0.6, 0), (0.02, 0.12, 0.8, 0.5), (0.25, 0.3, 0.9, 0)]
+        case .pin: return [(0, 0.6, 0.8, 0), (0.012, 0.8, 0.3, 0)]
         }
     }
 }
@@ -264,38 +280,105 @@ final class Feedback {
             e.resetHandler = { [weak self] in
                 guard let self else { return }
                 self.hapticsStopped = (try? self.engine?.start()) == nil
-                self.buildPlayers()
+                DispatchQueue.main.async { self.rebuildPlayers() }
             }
             // the system stops the engine (audio interruption, background, idle); restart on the next play
             e.stoppedHandler = { [weak self] _ in self?.hapticsStopped = true }
-            try e.start()
             engine = e
-            buildPlayers()
+            // build 65: engine start + the pack's players are made off the main thread (build 63 rule)
+            hapticsStopped = true
+            hapticWarming = true
+            let want = pack
+            warmQueue.async { [weak self] in
+                let ok = (try? e.start()) != nil
+                let made = Self.makePlayers(e, pack: want)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.hapticWarming = false
+                    self.hapticsStopped = !ok
+                    self.players = made
+                    self.playersPack = .some(want)
+                    self.reportPack()
+                    if self.pack != want { self.rebuildPlayers() }
+                }
+            }
         } catch {
             engine = nil
         }
     }
 
-    private func buildPlayers() {
-        guard let e = engine else { return }
+    /// Build 65: every camera's pack has its own haptic patterns, written by tools/make_feel_packs.py next to the
+    /// sounds (Sounds/haptics.json: pack -> feel -> [t, intensity, sharpness, duration, attack, decay]), each shaped
+    /// by the sound it goes with. Read once off the main thread; Feel.events is the fallback.
+    private static var hapticBook: [String: [String: [[Double]]]] = [:]
+    private static let bookLock = NSLock()
+    private static func loadHapticBook() {
+        bookLock.lock(); defer { bookLock.unlock() }
+        guard hapticBook.isEmpty, let u = Bundle.main.url(forResource: "haptics", withExtension: "json"),
+              let d = try? Data(contentsOf: u),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: [String: [[Double]]]] else { return }
+        hapticBook = j
+    }
+    private static func bookEvents(_ pack: String, _ f: Feel) -> [[Double]]? {
+        bookLock.lock(); defer { bookLock.unlock() }
+        return hapticBook[pack]?[f.soundFile]
+    }
+
+    static func hapticEvents(_ f: Feel, pack: String?) -> [CHHapticEvent] {
+        if let rows = bookEvents(pack ?? "coral", f), !rows.isEmpty {
+            return rows.compactMap { r in
+                guard r.count >= 4 else { return nil }
+                var params = [
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(r[1])),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: Float(r[2])),
+                ]
+                if r[3] > 0 {
+                    if r.count > 4, r[4] > 0 { params.append(CHHapticEventParameter(parameterID: .attackTime, value: Float(min(r[4], 1)))) }
+                    if r.count > 5, r[5] > 0 { params.append(CHHapticEventParameter(parameterID: .decayTime, value: Float(min(r[5], 1)))) }
+                    return CHHapticEvent(eventType: .hapticContinuous, parameters: params, relativeTime: r[0], duration: r[3])
+                }
+                return CHHapticEvent(eventType: .hapticTransient, parameters: params, relativeTime: r[0])
+            }
+        }
+        return f.events.map { ev in
+            let params = [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: ev.1),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: ev.2),
+            ]
+            if ev.3 > 0 {
+                return CHHapticEvent(eventType: .hapticContinuous, parameters: params, relativeTime: ev.0, duration: ev.3)
+            }
+            return CHHapticEvent(eventType: .hapticTransient, parameters: params, relativeTime: ev.0)
+        }
+    }
+
+    /// Pattern players for one pack, made on the calling (background) thread.
+    private static func makePlayers(_ e: CHHapticEngine, pack: String?) -> [Feel: CHHapticPatternPlayer] {
+        loadHapticBook()
         var out: [Feel: CHHapticPatternPlayer] = [:]
         for f in Feel.allCases {
-            let events: [CHHapticEvent] = f.events.map { ev in
-                let params = [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: ev.1),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: ev.2),
-                ]
-                if ev.3 > 0 {
-                    return CHHapticEvent(eventType: .hapticContinuous, parameters: params, relativeTime: ev.0, duration: ev.3)
-                }
-                return CHHapticEvent(eventType: .hapticTransient, parameters: params, relativeTime: ev.0)
-            }
-            if let pattern = try? CHHapticPattern(events: events, parameters: []),
+            if let pattern = try? CHHapticPattern(events: hapticEvents(f, pack: pack), parameters: []),
                let p = try? e.makePlayer(with: pattern) {
                 out[f] = p
             }
         }
-        players = out
+        return out
+    }
+
+    /// Build 65: (re)make the players for the current pack off the main thread; the newest pack wins.
+    private var playersPack: String??
+    private func rebuildPlayers() {
+        guard let e = engine else { return }
+        let want = pack
+        warmQueue.async { [weak self] in
+            let made = Self.makePlayers(e, pack: want)
+            DispatchQueue.main.async {
+                guard let self, self.pack == want, self.engine === e else { return }
+                self.players = made
+                self.playersPack = .some(want)
+                self.reportPack()
+            }
+        }
     }
 
     private func haptic(_ f: Feel, intensity: Float) {
@@ -320,9 +403,10 @@ final class Feedback {
 
     private func fallback(_ f: Feel) {
         switch f {
-        case .shutterFire, .toggle, .lensClunk, .leverWind, .endStop, .shutterLocked, .clack, .snap, .drawerClose, .flashPop:
+        case .shutterFire, .toggle, .lensClunk, .leverWind, .endStop, .shutterLocked, .clack, .snap, .drawerClose, .flashPop, .flip, .pin:
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        case .pop, .drawerOpen, .printSlide, .whirr: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .pop, .drawerOpen, .printSlide, .whirr, .albumOpen, .develop, .like, .share: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
         default: UISelectionFeedbackGenerator().selectionChanged()
         }
     }
@@ -393,26 +477,57 @@ final class Feedback {
         try? s.setActive(true)
     }
 
+    /// Build 65: the packs ship as small AAC files (29 cameras x 42 sounds).
+    static let ext = "m4a"
+
+    /// Reads a whole sound into memory in its processing format (float, 48 kHz mono) and drops the encoder's
+    /// leading silence (AAC priming), so a click still lands on the tap. Background threads only.
+    static func readBuffer(_ url: URL, format want: AVAudioFormat?) -> AVAudioPCMBuffer? {
+        guard let file = try? AVAudioFile(forReading: url), file.length > 0,
+              want == nil || file.processingFormat == want,
+              let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buf)) != nil, buf.frameLength > 0, let ch = buf.floatChannelData else { return nil }
+        let n = Int(buf.frameLength)
+        var peak: Float = 0
+        for i in 0..<n { peak = max(peak, abs(ch[0][i])) }
+        guard peak > 0 else { return buf }
+        let gate = peak * 0.001   // -60 dB of this sound's own peak
+        var lead = 0
+        while lead < min(n, 4800), abs(ch[0][lead]) < gate { lead += 1 }
+        lead = max(0, lead - 8)
+        guard lead > 0 else { return buf }
+        let channels = Int(buf.format.channelCount)
+        guard let out = AVAudioPCMBuffer(pcmFormat: buf.format, frameCapacity: AVAudioFrameCount(n - lead)),
+              let oc = out.floatChannelData else { return buf }
+        for c in 0..<channels { (oc[c]).update(from: ch[c] + lead, count: n - lead) }
+        out.frameLength = AVAudioFrameCount(n - lead)
+        return out
+    }
+
     private static func loadBuffers(pack: String?) -> (AVAudioFormat?, [Feel: AVAudioPCMBuffer]) {
         var format: AVAudioFormat?
         var out: [Feel: AVAudioPCMBuffer] = [:]
         for f in Feel.allCases {
-            let url = pack.flatMap { Bundle.main.url(forResource: "\($0)__\(f.soundFile)", withExtension: "wav") }
-                ?? Bundle.main.url(forResource: f.soundFile, withExtension: "wav")
-            guard let url, let file = try? AVAudioFile(forReading: url),
-                  let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { continue }
+            let url = pack.flatMap { Bundle.main.url(forResource: "\($0)__\(f.soundFile)", withExtension: Self.ext) }
+                ?? Bundle.main.url(forResource: f.soundFile, withExtension: Self.ext)
+            guard let url, let buf = readBuffer(url, format: format) else { continue }
             // Every node is connected with the first file's format; a buffer in any other format would
             // trip AVAudioPlayerNode's format assertion (a hard crash), so leave it out.
-            if (try? file.read(into: buf)) != nil, format == nil || file.processingFormat == format {
-                out[f] = buf
-                format = format ?? file.processingFormat
-            }
+            out[f] = buf
+            format = format ?? buf.format
         }
         return (format, out)
     }
 
+    /// UI tests: what is loaded right now (main thread).
+    private func reportPack() {
+        guard LaunchArgs.uiTesting else { return }
+        FeelProbe.shared.packInfo = "snd=\(buffers.count) pack=\(pack ?? "-") hap=\(players.count) hpack=\((playersPack ?? nil) ?? "-")"
+    }
+
     private func setupAudio(_ loaded: (AVAudioFormat?, [Feel: AVAudioPCMBuffer])) {
         buffers = loaded.1
+        defer { reportPack() }
         let format = loaded.0
         guard let fmt = format else { return }
         for _ in 0..<12 {
@@ -433,17 +548,19 @@ final class Feedback {
         }
     }
 
-    /// Build 15: each camera theme with a pack has its own sound set (Sounds/<pack>__<name>.wav).
+    /// Build 15: each camera theme with a pack has its own sound set. Build 65: all 29 cameras, Sounds/<pack>__<name>.m4a.
     private(set) var pack: String?
     private func soundURL(_ f: Feel) -> URL? {
-        if let p = pack, let u = Bundle.main.url(forResource: "\(p)__\(f.soundFile)", withExtension: "wav") { return u }
-        return Bundle.main.url(forResource: f.soundFile, withExtension: "wav")
+        if let p = pack, let u = Bundle.main.url(forResource: "\(p)__\(f.soundFile)", withExtension: Self.ext) { return u }
+        return Bundle.main.url(forResource: f.soundFile, withExtension: Self.ext)
     }
 
     /// Switch the sound pack (nil = Lahza's default sounds). Buffers are reloaded in the engine's format.
     func setPack(_ p: String?) {
         guard p != pack else { return }
         pack = p
+        // build 65: the camera's own haptics follow its sounds
+        if engine != nil, playersPack != nil { rebuildPlayers() }
         guard prepared, let fmt = nodes.first?.outputFormat(forBus: 0) else { return }
         // heat (owner 2026-12-11): ~40 sound files were read on the main thread on every camera change; now
         // they load in the background and swap in when ready (the newest pick wins)
@@ -452,14 +569,13 @@ final class Feedback {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var out: [Feel: AVAudioPCMBuffer] = [:]
             for f in Feel.allCases {
-                guard let url = urls[f] ?? nil, let file = try? AVAudioFile(forReading: url), file.processingFormat == fmt,
-                      let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-                      (try? file.read(into: buf)) != nil else { if let o = old[f] { out[f] = o }; continue }
+                guard let url = urls[f] ?? nil, let buf = Self.readBuffer(url, format: fmt) else { if let o = old[f] { out[f] = o }; continue }
                 out[f] = buf
             }
             DispatchQueue.main.async {
                 guard let self, self.pack == p else { return }
                 self.buffers = out
+                self.reportPack()
             }
         }
     }
@@ -497,6 +613,8 @@ final class FeelProbe: ObservableObject {
     @Published private(set) var count = 0
     @Published private(set) var last = ""
     @Published private(set) var photoAdds = 0
+    /// Build 65: "snd=<sounds loaded> pack=<pack> hap=<haptic players>" for the sound-pack test.
+    @Published var packInfo = ""
     func notePhotoAdd() {
         if Thread.isMainThread { photoAdds += 1 } else { DispatchQueue.main.async { self.photoAdds += 1 } }
     }

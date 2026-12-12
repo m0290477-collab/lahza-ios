@@ -953,7 +953,7 @@ struct BodyModeSwitch: View {
     }
 
     private func toggle() {
-        guard !engine.isRecording else { model.feel.play(.endStop); return }
+        guard !engine.isRecording else { model.feel.play(.error); return }
         MainLag.shared.mark("toggle")
         model.setMode(engine.mode == .video ? .photo : .video)
     }
@@ -1142,7 +1142,7 @@ struct PrintSlot: View {
             }
         }
         .contentShape(Capsule())
-        .onTapGesture { MainLag.shared.mark("roll"); model.feel.play(.printSlide); model.showRoll = true }
+        .onTapGesture { MainLag.shared.mark("roll"); model.feel.play(.albumOpen); model.showRoll = true }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("slot.print")
         .accessibilityLabel(Text(verbatim: "Album")) // launch build: VoiceOver

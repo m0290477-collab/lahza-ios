@@ -107,7 +107,7 @@ struct AlbumHeader: View {
                     .frame(width: 58, height: 50)
                     .shadow(color: Clay.shadow.opacity(0.3), radius: 3, y: 3)
                 }
-                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
+                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.share) })
                 .accessibilityIdentifier("roll.shareAll")
                 .accessibilityLabel(L("roll.share"))
             }
@@ -474,7 +474,7 @@ struct DetailActions: View {
                     .accessibilityLabel(L("roll.delete"))
             } else if let it = item {
                 Button { roll.toggleFavorite(it.id) } label: { Image(systemName: it.favorite ? "heart.fill" : "heart") }
-                    .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, lit: it.favorite, feel: .pop))
+                    .buttonStyle(ClayButtonStyle(size: 44, tone: .cream, lit: it.favorite, feel: .like))
                     .accessibilityIdentifier("roll.fav")
                     .accessibilityLabel(L("roll.favorites"))
                 Group {
@@ -485,7 +485,7 @@ struct DetailActions: View {
                                   preview: SharePreview(Text(verbatim: L("roll.share")), image: Image(uiImage: roll.thumbnail(it) ?? UIImage()))) { shareFace }
                     }
                 }
-                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.pop) })
+                .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.share) })
                 .accessibilityIdentifier("roll.share")
                 .accessibilityLabel(L("roll.share"))
                 if !it.isVideo && it.strip != true {

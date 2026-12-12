@@ -546,7 +546,7 @@ struct InkEditor: View {
                 nibControl
                 Spacer(minLength: 4)
                 Button {
-                    guard !strokes.isEmpty else { Feedback.shared.play(.endStop, intensity: 0.5); return }
+                    guard !strokes.isEmpty else { Feedback.shared.play(.error, intensity: 0.5); return }
                     Feedback.shared.play(.button)
                     strokes.removeLast()
                 } label: { Image(systemName: "arrow.uturn.backward") }

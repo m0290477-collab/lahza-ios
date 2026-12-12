@@ -1,4 +1,6 @@
 Lahza sounds
 ============
-All sounds are original, synthesized by tools/make_assets.py; the theme packs (luxury, funny, rage, love) are
-derived from them with ffmpeg filters (tools/make_packs.sh). No third-party samples. Same licence as the app.
+All sounds are original, synthesized from scratch by tools/make_feel_packs.py (build 65): noise bursts, modal
+resonators, plucked-string and membrane models, FM, additive bells, motors and friction models. One pack per camera
+(29), each with its own matching Core Haptics patterns (haptics.json). No samples or third-party material.
+Same licence as the app.

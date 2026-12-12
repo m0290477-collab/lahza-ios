@@ -131,7 +131,7 @@ struct PrintFlight: View {
             withAnimation(.easeOut(duration: 0.22)) { phase = .released }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.16) {
-            model.feel.play(.pop, intensity: 0.5)
+            model.feel.play(.develop, intensity: 0.7)
             withAnimation(.spring(response: 0.55, dampingFraction: 0.74)) { phase = .presented }
             if print.image != nil || model.printOut?.image != nil { startDevelop() }
             guard !hold else { return }
@@ -158,7 +158,7 @@ struct PrintFlight: View {
         guard !flown, !hold else { return }
         flown = true
         dev.stop()
-        model.feel.play(.pop)
+        model.feel.play(.pin)
         withAnimation(.easeIn(duration: 0.45)) { phase = .flying }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { model.printDone(print.id) }
     }
@@ -166,7 +166,7 @@ struct PrintFlight: View {
     private func openAlbum() {
         flown = true
         dev.stop()
-        model.feel.play(.printSlide)
+        model.feel.play(.albumOpen)
         model.printDone(print.id)
         model.showRoll = true
     }

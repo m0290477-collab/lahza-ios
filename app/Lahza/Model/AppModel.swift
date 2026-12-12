@@ -491,7 +491,7 @@ final class AppModel: ObservableObject {
     var isFront: Bool { engine.currentLens?.position == .front }
 
     func selectLens(_ i: Int) {
-        if shotMode == .dual { feel.play(.endStop); return }
+        if shotMode == .dual { feel.play(.error); return }
         guard i != engine.lensIndex || engine.macroOn else { feel.play(.lensPop, intensity: 0.5); return }
         feel.play(.lensPop)
         engine.selectLens(i)
@@ -501,9 +501,9 @@ final class AppModel: ObservableObject {
     /// The pill toggle on the body: back camera <-> selfie camera.
     func flipCamera() {
         MainLag.shared.mark("flip")
-        if shotMode == .dual { feel.play(.endStop); return }
-        guard let f = frontIndex else { feel.play(.endStop); return }
-        feel.play(.toggle)
+        if shotMode == .dual { feel.play(.error); return }
+        guard let f = frontIndex else { feel.play(.error); return }
+        feel.play(.flip)
         if isFront {
             let back = backLenses.first(where: { $0.lens.label == "1" })?.index ?? backLenses.first?.index ?? 0
             engine.selectLens(back)
@@ -514,7 +514,7 @@ final class AppModel: ObservableObject {
     }
 
     func toggleMacro() {
-        guard engine.macroSupported else { feel.play(.endStop); return }
+        guard engine.macroSupported else { feel.play(.error); return }
         feel.play(.lensPop)
         engine.setMacro(!engine.macroOn)
     }
@@ -532,7 +532,7 @@ final class AppModel: ObservableObject {
     }
 
     func tapFlash() {
-        guard engine.flashAvailable else { feel.play(.endStop); return }
+        guard engine.flashAvailable else { feel.play(.error); return }
         feel.play(.pop)
         engine.cycleFlash()
     }
@@ -604,7 +604,7 @@ final class AppModel: ObservableObject {
     private func captureDual() {
         guard !dualBusy else { return }
         guard dual.running else {
-            feel.play(.endStop)
+            feel.play(.error)
             lookToast = "Dual shot is not available right now"
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.lookToast = nil }
             return
@@ -647,7 +647,7 @@ final class AppModel: ObservableObject {
     }
 
     func cycleShotMode() {
-        guard !engine.isRecording else { feel.play(.endStop); return }
+        guard !engine.isRecording else { feel.play(.error); return }
         if countdown != nil { cancelCountdown() }
         let next = shotMode.next
         feel.play(next == .single ? .toggle : .snap, intensity: 0.8)

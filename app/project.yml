@@ -157,6 +157,7 @@ targets:
       - path: Shared
         excludes:
           - "Resources/intro_*"
+          - "Resources/Sounds/*__*"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.irqus.lahza.capture
