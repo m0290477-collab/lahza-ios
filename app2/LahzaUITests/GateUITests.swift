@@ -159,4 +159,30 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(el("pro.sheet").waitForExistence(timeout: 6), "a locked camera opens the unlock sheet when Pro is on")
         tap("pro.close")
     }
+    /// R2: long-press AE/AF lock on the glass, per-world drawer openings (lid, coin flap, curtain, pull-string)
+    /// open and close from the opener, and signature shutters still take a photo with a plain tap.
+    func testR2Signatures() {
+        launch(["-theme", "night"])
+        XCTAssertTrue(el("vf.preview").waitForExistence(timeout: 12))
+        el("vf.preview").press(forDuration: 1.0)
+        XCTAssertTrue(el("vf.aeaf").waitForExistence(timeout: 3), "AE/AF lock chip after a long press")
+        shot("r2_aeaf_night")
+        el("vf.preview").tap()
+        sleep(1)
+        XCTAssertFalse(el("vf.aeaf").exists, "a tap unlocks")
+        app.terminate()
+        for t in ["engagement", "rage", "royal", "halloween", "sunny", "coral"] {
+            launch(["-theme", t])
+            XCTAssertTrue(el("drawer.handle").waitForExistence(timeout: 12), "\(t) opener")
+            tap("drawer.handle")
+            XCTAssertTrue(el("drawer.panel").waitForExistence(timeout: 3), "\(t) drawer opens")
+            sleep(1); shot("r2_drawer_\(t)")
+            tap("drawer.handle")
+            sleep(1)
+            XCTAssertFalse(el("drawer.panel").exists, "\(t) drawer closes from the opener")
+            tap("btn.shutter")
+            XCTAssertTrue(el("print.out").waitForExistence(timeout: 8), "\(t) plain tap still shoots")
+            app.terminate()
+        }
+    }
 }
