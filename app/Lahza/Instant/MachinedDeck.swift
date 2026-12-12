@@ -198,6 +198,8 @@ struct DeckTicks: View {
                     .rotationEffect(.degrees(-135 + 270 * frac))
             }
         }
+        // the ticks sit outside the dial: give the layer the whole ring, or the flattened layer clips them away
+        .frame(width: d + 18 * u, height: d + 18 * u)
         .flattened(pad: 2 * u)
     }
 }
@@ -227,8 +229,9 @@ struct DeckToggle: View {
                         .frame(width: 3.2 * u, height: 9 * u)
                 }
                 .shadow(color: Color.black.opacity(0.6), radius: 1.2 * u, y: 1.5 * u)
-                .offset(y: on ? -6 * u : 6 * u)
+                // flip first, then move: OFF points down (ball at the bottom), ON points up
                 .scaleEffect(y: on ? 1 : -1)
+                .offset(y: on ? -6 * u : 6 * u)
             }
             .frame(width: 14 * u, height: 30 * u)
             VStack(alignment: .leading, spacing: 9 * u) {
