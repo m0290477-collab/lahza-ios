@@ -8,52 +8,45 @@ import UIKit
 // how the phone is actually held, and a still that still lands sideways is turned upright before it is saved.
 // Pure logic, no capture objects, so the UI test target compiles it and checks it on the simulator.
 enum CaptureAngle {
-    /// The rotation angle (degrees, AVCaptureConnection.videoRotationAngle) for a capture.
-    /// Upright and upside down are certain from the device orientation for both cameras (90 / 270); sideways
-    /// trusts the coordinator when it gives a right angle, else a fixed table; flat or unknown keeps the
-    /// coordinator, else portrait (the interface is locked to portrait).
-    static func capture(coordinator: CGFloat?, orientation: UIDeviceOrientation, front: Bool) -> CGFloat {
-        let coord = coordinator.flatMap { a -> CGFloat? in
-            let n = ((Int(a.rounded()) % 360) + 360) % 360
-            return n % 90 == 0 ? CGFloat(n) : nil
-        }
-        switch orientation {
-        case .portrait: return 90
-        case .portraitUpsideDown: return 270
-        case .landscapeLeft:
-            if let c = coord, c == 0 || c == 180 { return c }
-            return front ? 180 : 0
-        case .landscapeRight:
-            if let c = coord, c == 0 || c == 180 { return c }
-            return front ? 0 : 180
-        default:
-            return coord ?? 90
+    /// Build 61 (owner, build 60: "the camera doesn't work" - selfie sideways, black gaps; "do it like VISTAMP"):
+    /// the angle table VISTAMP verified on the owner's own iPhone 17 Pro Max (VISTAMP builds 88-100 + 168). The
+    /// selfie camera stands upright at 0 in portrait, not 90: at 90 its picture lies a quarter turn sideways
+    /// (what Lahza builds 57-60 showed). The back camera is 90 in portrait.
+    /// The portrait angle every live picture is delivered at (preview layer + frame feed), per camera.
+    static func delivery(front: Bool) -> CGFloat { front ? 0 : 90 }
+
+    /// The rotation angle (degrees, AVCaptureConnection.videoRotationAngle) for a capture, from how the phone is
+    /// held (VISTAMP's table, keyed by the device orientation). `mirrored`: the front picture is mirrored
+    /// (preview-like selfie photos, Lahza's videos), which turns the sideways pair the other way.
+    /// Flat / unknown = portrait (the interface is locked to portrait).
+    static func capture(orientation: UIDeviceOrientation, front: Bool, mirrored: Bool = false) -> CGFloat {
+        switch (front, orientation) {
+        case (false, .portraitUpsideDown): return 270
+        case (false, .landscapeLeft): return 0
+        case (false, .landscapeRight): return 180
+        case (false, _): return 90
+        case (true, .portraitUpsideDown): return 180
+        case (true, .landscapeLeft): return mirrored ? 270 : 90
+        case (true, .landscapeRight): return mirrored ? 90 : 270
+        case (true, _): return 0
         }
     }
 
     /// True when a captured still meant to stand upright (angle 90 or 270) would display landscape:
     /// EXIF orientations 5...8 swap width and height.
-    static func isSideways(width: Int, height: Int, exifOrientation: Int, angle: CGFloat) -> Bool {
+    static func isSideways(width: Int, height: Int, exifOrientation: Int, angle: CGFloat, front: Bool = false) -> Bool {
         let a = ((Int(angle.rounded()) % 360) + 360) % 360
-        guard a == 90 || a == 270, width > 0, height > 0, width != height else { return false }
+        // build 61: the upright angles are 90 / 270 for the back camera and 0 / 180 for the selfie camera
+        guard front ? (a == 0 || a == 180) : (a == 90 || a == 270), width > 0, height > 0, width != height else { return false }
         let swaps = (5...8).contains(exifOrientation)
         let shownWide = swaps ? height > width : width > height
         return shownWide
     }
 
     /// The turn that stands a sideways still upright: the rotation the connection should have applied.
-    static func uprightTurn(angle: CGFloat) -> CGImagePropertyOrientation {
+    static func uprightTurn(angle: CGFloat, front: Bool = false) -> CGImagePropertyOrientation {
         let a = ((Int(angle.rounded()) % 360) + 360) % 360
+        if front { return a == 180 ? .left : .right }
         return a == 270 ? .left : .right
-    }
-
-    /// Build 60: degrees (clockwise) a live frame still needs to stand upright on the portrait screen, from the
-    /// angle the preview wants, the angle its connection reports and the frame's own shape. nil = a landscape
-    /// frame whose connection claims it was turned (seen with the selfie camera): the caller drops a few such
-    /// frames, then turns them 90.
-    static func frameTurn(preview: CGFloat, connection: CGFloat, width: CGFloat, height: CGFloat) -> Int? {
-        let missing = ((Int((preview - connection).rounded()) % 360) + 360) % 360
-        if missing == 0, Int(preview.rounded()) == 90, width > height { return nil }
-        return missing
     }
 }

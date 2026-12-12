@@ -1198,6 +1198,32 @@ final class LahzaUITests: XCTestCase {
         XCTAssertEqual(st["switching"], "0", "switch cover left on after \(step)", file: file, line: line)
     }
 
+    /// Build 61 (owner, build 60: "the camera didn't work" - selfie sideways, black viewfinder on switches):
+    /// the camera opens live, flips to the selfie camera and back with no switch cover left on the glass, and
+    /// takes a photo with each camera (VISTAMP camera system; the angle table itself is CaptureAngleTests).
+    func testFlipAndShootBothCameras() {
+        launch()
+        XCTAssertTrue(el("qa.engine").waitForExistence(timeout: 6), "engine probe")
+        assertLive("launch")
+        let flip = el("toggle.flip")
+        XCTAssertTrue(flip.waitForExistence(timeout: 5), "camera flip switch")
+        for (i, side) in ["selfie", "back"].enumerated() {
+            flip.tap()
+            var settled = false
+            for _ in 0..<40 where !settled { settled = engineState()["switching"] == "0"; if !settled { usleep(100_000) } }
+            XCTAssertTrue(settled, "switch to the \(side) camera never finished")
+            assertLive("flip to \(side)")
+            XCTAssertEqual(engineState()["onscreen"], "1", "live picture on screen after flip to \(side)")
+            let shutter = el("btn.shutter")
+            XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+            shutter.tap()
+            XCTAssertTrue(el("print.out").waitForExistence(timeout: 8), "photo with the \(side) camera")
+            shot("61_flip_\(i)_\(side)")
+            sleep(3)
+        }
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     /// Photo -> video -> photo, eight times, quickly and slowly: every tap answers at once (the toggle flips
     /// within 1 s, the main thread is never blocked), the viewfinder stays live, sounds keep firing, and the app
     /// can still record a clip and take a photo afterwards.

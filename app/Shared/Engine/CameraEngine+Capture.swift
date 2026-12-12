@@ -19,8 +19,9 @@ extension CameraEngine {
         let suppress = soundsOn
         // build 58: the angle follows how the phone is held (portrait is certain for both cameras); the
         // coordinator only settles sideways / flat (selfie held upright came out landscape in build 57)
-        let angle = CaptureAngle.capture(coordinator: rotation?.videoRotationAngleForHorizonLevelCapture,
-                                         orientation: UIDevice.current.orientation, front: device?.position == .front)
+        // build 61: VISTAMP's angle table (selfie upright at 0, back at 90), from how the phone is held
+        let front = device?.position == .front
+        let angle = CaptureAngle.capture(orientation: UIDevice.current.orientation, front: front, mirrored: front && mirrorFrontPhotos)
         sessionQueue.async {
             let settings = self.makeSettings(flash: flashMode, raw: raw, heif: heif, suppressSound: suppress)
             if let c = self.photoOutput.connection(with: .video) {
@@ -35,6 +36,7 @@ extension CameraEngine {
             let id = settings.uniqueID
             let delegate = PhotoCaptureDelegate(lookID: look, heif: heif, processor: self.processor)
             delegate.angle = angle
+            delegate.front = front
             delegate.willCapture = { [weak self] in
                 DispatchQueue.main.async { self?.onShutterFired?() }
             }
@@ -100,9 +102,11 @@ extension CameraEngine {
 
     private func startRecording() {
         guard mode == .video, !isRecording else { return }
-        let angle = CaptureAngle.capture(coordinator: rotation?.videoRotationAngleForHorizonLevelCapture,
-                                         orientation: UIDevice.current.orientation, front: device?.position == .front)
-        let rad = CGFloat((angle - previewAngle) * .pi / 180)
+        // build 61: the frames arrive at the camera's delivery angle (selfie 0, back 90), mirrored for the selfie
+        // camera; the file is turned by what the phone's pose adds to that
+        let front = device?.position == .front
+        let angle = CaptureAngle.capture(orientation: UIDevice.current.orientation, front: front, mirrored: front)
+        let rad = CGFloat((angle - CaptureAngle.delivery(front: front)) * .pi / 180)
         let audio: [String: Any]? = (isDemo || audioInput == nil) ? nil
             : audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
         let rec = Recorder(context: processor.context, transform: CGAffineTransform(rotationAngle: rad), audioSettings: audio)
@@ -152,6 +156,7 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     var completion: ((CapturedMedia?) -> Void)?
     /// The rotation asked of the photo connection (a still that still lands sideways is turned upright).
     var angle: CGFloat = 90
+    var front = false
     private var processed: Data?
     private var rawURL: URL?
 
@@ -183,9 +188,10 @@ final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         let raw = self.rawURL
         let done = self.completion
         let angle = self.angle
+        let front = self.front
         DispatchQueue.global(qos: .userInitiated).async {
             guard let shot = data else { done?(nil); return }
-            let original = FrameProcessor.uprightStill(data: shot, angle: angle, context: proc.stillContext) ?? shot
+            let original = FrameProcessor.uprightStill(data: shot, angle: angle, front: front, context: proc.stillContext) ?? shot
             let baked = proc.renderStill(data: original, lookID: look, heif: useHeif) ?? original
             let ext = useHeif ? "heic" : "jpg"
             let media = CapturedMedia(kind: .photo, data: baked, fileURL: nil, rawURL: raw, fileExtension: ext,

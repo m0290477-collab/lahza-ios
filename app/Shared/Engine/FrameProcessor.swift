@@ -162,16 +162,16 @@ final class FrameProcessor {
     /// Build 58 (selfie sideways): a still meant to stand upright that would still display landscape (the
     /// connection reported the rotation but did not apply it) is turned upright and saved with orientation 1.
     /// Returns nil when the still is already right (the usual case: the camera's file is kept untouched).
-    static func uprightStill(data: Data, angle: CGFloat, context: CIContext) -> Data? {
+    static func uprightStill(data: Data, angle: CGFloat, front: Bool = false, context: CIContext) -> Data? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let type = CGImageSourceGetType(src),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any] else { return nil }
         let w = props[kCGImagePropertyPixelWidth as String] as? Int ?? 0
         let h = props[kCGImagePropertyPixelHeight as String] as? Int ?? 0
         let o = props[kCGImagePropertyOrientation as String] as? Int ?? 1
-        guard CaptureAngle.isSideways(width: w, height: h, exifOrientation: o, angle: angle),
+        guard CaptureAngle.isSideways(width: w, height: h, exifOrientation: o, angle: angle, front: front),
               let shown = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return nil }
-        var img = shown.oriented(CaptureAngle.uprightTurn(angle: angle))
+        var img = shown.oriented(CaptureAngle.uprightTurn(angle: angle, front: front))
         img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
         let cs = shown.colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
         guard let cg = context.createCGImage(img, from: img.extent, format: .RGBA8, colorSpace: cs) else { return nil }

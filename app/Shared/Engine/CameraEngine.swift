@@ -73,13 +73,25 @@ final class CameraEngine: NSObject, ObservableObject {
     /// Live frames are on the glass (false before the first frame after a start): the viewfinder shows a
     /// neutral placeholder until then, never a dark tinted frame.
     @Published var hasFrame = false
-    /// Build 60 (owner, build 59: selfie viewfinder still sideways in video mode with the phone upright): the
-    /// front camera's live picture is drawn from the checked frames (turned upright and mirrored in software,
-    /// the path selfies used before build 57) instead of AVCaptureVideoPreviewLayer, whose selfie connection
-    /// does not reliably take its rotation. The back camera keeps the native layer.
-    @Published private(set) var selfieSoft = false
-    /// Data queue mirror of `selfieSoft`.
-    private var selfieSoftQ = false
+    /// Build 61 (owner, build 60 recording: selfie sideways, black viewfinder on switches; "do it like VISTAMP"):
+    /// VISTAMP's camera system. Both cameras show on Apple's preview layer (build 60's software selfie path is
+    /// gone), every live picture is delivered at its camera's own portrait angle (VISTAMP's device-verified
+    /// table: selfie 0, back 90; Lahza used 90 for both and the selfie lay sideways) and the preview is mirrored
+    /// for the selfie camera only. The angle + mirroring are written inside the camera's one configuration and
+    /// re-asserted if the layer's connection drifts. Any thread (lock).
+    private let deliveryLock = NSLock()
+    private var deliveryState: (angle: CGFloat, mirrored: Bool) = (90, false)
+    var delivery: (angle: CGFloat, mirrored: Bool) {
+        deliveryLock.lock(); defer { deliveryLock.unlock() }
+        return deliveryState
+    }
+    /// Session queue: native preview layers to turn inside a configuration (weak, any thread under the lock).
+    private let layerLock = NSLock()
+    private var layersQ: [WeakLayer] = []
+    private struct WeakLayer { weak var l: AVCaptureVideoPreviewLayer? }
+    /// Session queue (VISTAMP build 142): device inputs are made once per camera and reused on every switch.
+    private var inputCache: [String: AVCaptureDeviceInput] = [:]
+    private var deviceCache: [String: AVCaptureDevice] = [:]
     /// Build 60 (owner: black viewfinder for 1-2 s on every front/back switch): a small copy of the last live
     /// frame, drawn blurred over the viewfinder until the new camera's first frame is on the glass.
     @Published private(set) var switchStill: UIImage?
@@ -259,6 +271,8 @@ final class CameraEngine: NSObject, ObservableObject {
     func nativeLayerMoved(_ v: NativePreviewUIView) {
         nativeViews.removeAll { $0.v == nil || $0.v === v }
         if v.window != nil, v.previewLayer.session != nil { nativeViews.append(WeakNative(v: v)) }
+        let layers = nativeViews.compactMap { $0.v?.previewLayer }
+        layerLock.lock(); layersQ = layers.map { WeakLayer(l: $0) }; layerLock.unlock()
         v.applyRotation()
     }
 
@@ -566,8 +580,11 @@ final class CameraEngine: NSObject, ObservableObject {
         let video = opts.video
         let type: AVCaptureDevice.DeviceType = macro ? .builtInUltraWideCamera : lens.deviceType
         let pos: AVCaptureDevice.Position = macro ? .back : lens.position
-        guard let dev = AVCaptureDevice.default(type, for: .video, position: pos),
-              let input = try? AVCaptureDeviceInput(device: dev) else { return }
+        let key = "\(type.rawValue)|\(pos.rawValue)"
+        guard let dev = deviceCache[key] ?? AVCaptureDevice.default(type, for: .video, position: pos) else { return }
+        deviceCache[key] = dev
+        guard let input = inputCache[dev.uniqueID] ?? (try? AVCaptureDeviceInput(device: dev)) else { return }
+        inputCache[dev.uniqueID] = input
         // no frame of the new camera reaches the screen until its rotation + mirroring are set (below)
         dataQueue.sync { self.gateFrames = true }
         renderer.setFrozen(true)
@@ -608,27 +625,29 @@ final class CameraEngine: NSObject, ObservableObject {
         if device === dev { configureControls(device: dev) }
 
         // rotation + mirroring for the new camera, inside the same configuration, before frames flow
+        // (build 61, VISTAMP): the camera's own portrait angle (selfie 0, back 90) for the frame feed AND the
+        // preview layer, mirrored for the selfie camera only
+        let front = (videoInput?.device.position ?? pos) == .front // the camera actually in the session
+        let want = CaptureAngle.delivery(front: front)
+        deliveryLock.lock(); deliveryState = (want, front); deliveryLock.unlock()
         if let c = videoOutput.connection(with: .video) {
-            // mirror first, then rotate: the selfie preview reads like a mirror and stands upright
             var mirrored = false
             if c.isVideoMirroringSupported {
                 c.automaticallyAdjustsVideoMirroring = false
-                c.isVideoMirrored = (pos == .front)
+                c.isVideoMirrored = front
                 mirrored = c.isVideoMirrored
             }
-            if c.isVideoRotationAngleSupported(previewAngle) { c.videoRotationAngle = previewAngle }
+            if c.isVideoRotationAngleSupported(want) { c.videoRotationAngle = want }
             if video, c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = Self.stabilization(for: dev) }
-            let front = pos == .front
-            // whatever rotation the connection did not take is done in software
-            let missing = Int((previewAngle - c.videoRotationAngle).rounded()) % 360
-            let soft = front && nativePreview
+            // whatever rotation the connection did not take is done in software (normally none)
+            let missing = ((Int((want - c.videoRotationAngle).rounded()) % 360) + 360) % 360
             dataQueue.sync {
                 self.frontNeedsSoftMirror = front && !mirrored
-                self.softRotation = (missing + 360) % 360
-                self.selfieSoftQ = soft
+                self.softRotation = missing
             }
-            DispatchQueue.main.async { if self.selfieSoft != soft { self.selfieSoft = soft } }
         }
+        layerLock.lock(); let layers = layersQ.compactMap { $0.l }; layerLock.unlock()
+        for l in layers { NativePreviewUIView.turn(l.connection, angle: want, mirrored: front) }
         session.commitConfiguration()
         dataQueue.sync {
             self.gateFrames = false
@@ -647,7 +666,6 @@ final class CameraEngine: NSObject, ObservableObject {
             photoOutput.isAppleProRAWEnabled = false
         }
         let rawOK = !video && (photoOutput.isAppleProRAWSupported || !photoOutput.availableRawPhotoPixelFormatTypes.isEmpty)
-        rotation = AVCaptureDevice.RotationCoordinator(device: dev, previewLayer: nil)
 
         let zoom: CGFloat = macro ? 2 : lens.zoom
         if (try? dev.lockForConfiguration()) != nil {
@@ -722,11 +740,8 @@ final class CameraEngine: NSObject, ObservableObject {
     func setPreviewAngle(_ a: CGFloat) {
         guard a != previewAngle else { return }
         previewAngle = a
+        // build 61: the UI is portrait-locked; the connections keep their camera's delivery angle (VISTAMP)
         refreshNativeRotation()
-        guard !isDemo else { return }
-        sessionQueue.async {
-            if let c = self.videoOutput.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
-        }
     }
 
     /// Re-apply the resolution choice (Settings → Capture).
@@ -763,7 +778,7 @@ final class CameraEngine: NSObject, ObservableObject {
             aidsOn = aids
             DispatchQueue.main.async { self.aidsPreview = aids }
         }
-        if nativePreview && !aids && !selfieSoftQ {
+        if nativePreview && !aids {
             // the picture is on AVCaptureVideoPreviewLayer: no per-frame rendering here; the histogram / meter
             // read a small copy a few times a second
             shownCount &+= 1
@@ -809,17 +824,9 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
         // The screen is always portrait. Rotation still missing is read from this frame's own connection (no
         // stale flag from the previous camera). If a connection ignored the rotation (seen with the selfie
         // camera), the buffer is still landscape: turn it upright here.
-        let checked = CaptureAngle.frameTurn(preview: previewAngle, connection: connection.videoRotationAngle,
-                                             width: img.extent.width, height: img.extent.height)
-        var turn = checked ?? 0
-        if checked == nil {
-            // a landscape frame right after a switch: drop a few rather than guess its rotation
-            wrongShapeRun += 1
-            if wrongShapeRun < 8 { return }
-            turn = 90
-        } else {
-            wrongShapeRun = 0
-        }
+        // build 61: the connection delivers at the camera's own upright angle (VISTAMP table); only what it could
+        // not take is turned here (normally nothing). No shape guessing, no dropped frames.
+        let turn = softRotation
         if turn != 0 {
             img = img.oriented(turn == 90 ? .right : (turn == 180 ? .down : .left))
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
@@ -833,7 +840,7 @@ extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureA
             awaitingFirstFrame = false
             renderer.setFrozen(false)
             // the native layer shows the new camera a moment after the first data frame: keep the still over it
-            let lag = (nativePreview && !selfieSoftQ) ? 0.18 : 0
+            let lag = nativePreview ? 0.12 : 0
             DispatchQueue.main.asyncAfter(deadline: .now() + lag) { [weak self] in self?.endSwitch() }
         }
         handleFrame(img, time: time)
@@ -943,7 +950,7 @@ extension CameraEngine {
             EngineProbe.shared.update(frames: frames, switching: switching, video: mode == .video,
                                       recoveries: recoveryCount, mic: Feedback.recordingAudio, asleep: asleep, fps: Int(idleFps ? 24 : 30),
                                       surfaces: renderer.surfaceCount,
-                                      onScreen: nativePreview && !aidsPreview && !selfieSoft ? nativeOnScreen : renderer.target()?.window != nil)
+                                      onScreen: nativePreview && !aidsPreview ? nativeOnScreen : renderer.target()?.window != nil)
         }
         guard watchdog != nil, !isDemo, authorized == true, !pausedForCover else { return }
         let now = CACurrentMediaTime()

@@ -143,11 +143,11 @@ struct ViewfinderView: View {
                     // build 55: Apple's preview layer on the phone (hardware path); the Core Image surface only for
                     // the simulator's demo source or while zebra / peaking are on
                     if engine.nativePreview { NativePreview(engine: engine) }
-                    if !engine.nativePreview || engine.aidsPreview || engine.selfieSoft { PreviewSurface(renderer: engine.renderer) }
+                    if !engine.nativePreview || engine.aidsPreview { PreviewSurface(renderer: engine.renderer) }
                     // the selected look as a light overlay (the full look is baked into every photo and video)
                     // (only over Apple's preview: the Core Image surface already draws the full look; UI tests can force
                     // it over the demo picture with -tintcheck <look> to check the blend)
-                    if engine.nativePreview && !engine.aidsPreview && !engine.selfieSoft { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
+                    if engine.nativePreview && !engine.aidsPreview { LookTintOverlay(tint: LookOverlayTint.of(model.look.id)) }
                     if let check = LaunchArgs.value("-tintcheck") { LookTintOverlay(tint: LookOverlayTint.of(check)) }
                     // build 60: the last frame, blurred, over a camera / mode switch (no black gap)
                     if engine.switching, let still = engine.switchStill {

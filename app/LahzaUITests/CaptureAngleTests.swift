@@ -1,56 +1,50 @@
 import XCTest
 import UIKit
 
-/// Build 58: selfie held upright came out sideways (viewfinder and photo). The simulator has no real front camera,
-/// so the rotation logic itself is checked here (CaptureAngle.swift is compiled into this target).
+/// Build 61 (owner, build 60: selfie sideways + "do it like VISTAMP"): the angle table VISTAMP verified on the
+/// owner's iPhone 17 Pro Max. The simulator has no real camera, so the rotation logic itself is checked here
+/// (CaptureAngle.swift is compiled into this target). Regression for builds 57-60, which delivered the selfie
+/// camera at 90 and showed it lying sideways.
 final class CaptureAngleTests: XCTestCase {
-    func testUprightIsPortraitForBothCameras() {
+    func testDeliveryIsPerCamera() {
+        XCTAssertEqual(CaptureAngle.delivery(front: false), 90)
+        XCTAssertEqual(CaptureAngle.delivery(front: true), 0, "selfie camera stands upright at 0 (90 = sideways, builds 57-60)")
+    }
+
+    func testPortraitCaptureMatchesDelivery() {
         for front in [false, true] {
-            // whatever the coordinator says (it gave a landscape angle for the selfie camera held upright)
-            for coord: CGFloat? in [nil, 0, 90, 180, 270, 45] {
-                XCTAssertEqual(CaptureAngle.capture(coordinator: coord, orientation: .portrait, front: front), 90)
-                XCTAssertEqual(CaptureAngle.capture(coordinator: coord, orientation: .portraitUpsideDown, front: front), 270)
-            }
+            XCTAssertEqual(CaptureAngle.capture(orientation: .portrait, front: front), CaptureAngle.delivery(front: front))
+            XCTAssertEqual(CaptureAngle.capture(orientation: .faceUp, front: front), CaptureAngle.delivery(front: front))
+            XCTAssertEqual(CaptureAngle.capture(orientation: .unknown, front: front), CaptureAngle.delivery(front: front))
         }
     }
 
-    func testSidewaysTrustsCoordinatorElseTable() {
-        XCTAssertEqual(CaptureAngle.capture(coordinator: 180, orientation: .landscapeLeft, front: false), 180)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: 90, orientation: .landscapeLeft, front: false), 0)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: nil, orientation: .landscapeLeft, front: true), 180)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: nil, orientation: .landscapeRight, front: false), 180)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: nil, orientation: .landscapeRight, front: true), 0)
-    }
-
-    func testFlatKeepsCoordinatorElsePortrait() {
-        XCTAssertEqual(CaptureAngle.capture(coordinator: 0, orientation: .faceUp, front: true), 0)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: -90, orientation: .faceDown, front: false), 270)
-        XCTAssertEqual(CaptureAngle.capture(coordinator: nil, orientation: .unknown, front: true), 90)
+    func testVistampTable() {
+        // back camera
+        XCTAssertEqual(CaptureAngle.capture(orientation: .portraitUpsideDown, front: false), 270)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .landscapeLeft, front: false), 0)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .landscapeRight, front: false), 180)
+        // selfie camera, saved unmirrored (VISTAMP build 100 + 168, device-verified)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .portraitUpsideDown, front: true), 180)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .landscapeLeft, front: true), 90)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .landscapeRight, front: true), 270)
+        // mirrored selfie: the sideways pair turns the other way; portrait unchanged
+        XCTAssertEqual(CaptureAngle.capture(orientation: .landscapeLeft, front: true, mirrored: true), 270)
+        XCTAssertEqual(CaptureAngle.capture(orientation: .portrait, front: true, mirrored: true), 0)
     }
 
     func testSidewaysStillDetection() {
-        // sensor-native 4032x3024 with orientation 6 (right) displays portrait: fine
+        // back camera, portrait (90)
         XCTAssertFalse(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 6, angle: 90))
-        XCTAssertFalse(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 5, angle: 90)) // mirrored selfie
-        // rotation reported but not applied: orientation 1 or 2 displays landscape
         XCTAssertTrue(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 1, angle: 90))
-        XCTAssertTrue(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 2, angle: 90))
-        // already rotated pixels
         XCTAssertFalse(CaptureAngle.isSideways(width: 3024, height: 4032, exifOrientation: 1, angle: 90))
-        // a landscape shot is meant to be wide
         XCTAssertFalse(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 1, angle: 0))
         XCTAssertFalse(CaptureAngle.isSideways(width: 2000, height: 2000, exifOrientation: 1, angle: 90))
+        // selfie camera, portrait (0)
+        XCTAssertFalse(CaptureAngle.isSideways(width: 3024, height: 4032, exifOrientation: 1, angle: 0, front: true))
+        XCTAssertTrue(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 1, angle: 0, front: true))
+        XCTAssertFalse(CaptureAngle.isSideways(width: 4032, height: 3024, exifOrientation: 1, angle: 90, front: true))
         XCTAssertEqual(CaptureAngle.uprightTurn(angle: 90), .right)
         XCTAssertEqual(CaptureAngle.uprightTurn(angle: 270), .left)
-    }
-
-    /// Build 60: the live frame turn behind the selfie viewfinder (drawn from the checked frames).
-    func testFrameTurn() {
-        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 90, width: 1080, height: 1920), 0)
-        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 0, width: 1920, height: 1080), 90)
-        XCTAssertNil(CaptureAngle.frameTurn(preview: 90, connection: 90, width: 1920, height: 1080)) // claimed, not done
-        XCTAssertEqual(CaptureAngle.frameTurn(preview: 270, connection: 90, width: 1080, height: 1920), 180)
-        XCTAssertEqual(CaptureAngle.frameTurn(preview: 0, connection: 0, width: 1920, height: 1080), 0)
-        XCTAssertEqual(CaptureAngle.frameTurn(preview: 90, connection: 180, width: 1080, height: 1920), 270)
     }
 }

@@ -88,15 +88,47 @@ final class NativePreviewUIView: UIView {
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     weak var engine: CameraEngine?
 
-    /// Build 58 (owner: selfie viewfinder lying sideways in build 57): a camera switch gives the layer a new
-    /// connection that starts at angle 0 (landscape), and it can form after the one turn made right after the
-    /// switch. `force` sets the angle even when the connection already reports it (a selfie connection has been
-    /// seen to report a rotation it did not apply); the engine calls it again on each sign the new camera is live.
+    /// Build 61 (VISTAMP's camera system): the layer's connection carries the camera's own portrait angle
+    /// (selfie 0, back 90; VISTAMP's device-verified table) and is mirrored for the selfie camera only. The
+    /// engine writes it inside each camera configuration; here it is re-asserted when the layer attaches, when
+    /// its connection is replaced (a camera switch) and whenever the connection's angle drifts (KVO, as VISTAMP
+    /// build 168). `force` is kept for the callers; writes are guarded no-ops when already right.
     func applyRotation(force: Bool = false) {
-        guard let c = previewLayer.connection, let e = engine else { return }
-        let a = e.previewAngle
-        guard c.isVideoRotationAngleSupported(a) else { return }
-        if force || c.videoRotationAngle != a { c.videoRotationAngle = a }
+        guard let e = engine else { return }
+        watch(previewLayer.connection)
+        let d = e.delivery
+        NativePreviewUIView.turn(previewLayer.connection, angle: d.angle, mirrored: d.mirrored)
+    }
+
+    /// Any thread: guarded writes of a preview connection's angle + mirroring.
+    static func turn(_ c: AVCaptureConnection?, angle: CGFloat, mirrored: Bool) {
+        guard let c else { return }
+        if c.isVideoMirroringSupported {
+            if c.automaticallyAdjustsVideoMirroring { c.automaticallyAdjustsVideoMirroring = false }
+            if c.isVideoMirrored != mirrored { c.isVideoMirrored = mirrored }
+        }
+        if c.isVideoRotationAngleSupported(angle), c.videoRotationAngle != angle { c.videoRotationAngle = angle }
+    }
+
+    private var layerObs: NSKeyValueObservation?
+    private var angleObs: NSKeyValueObservation?
+    private weak var watched: AVCaptureConnection?
+
+    /// Main: follow the layer's connection (it is replaced on a camera switch) and its angle.
+    private func watch(_ c: AVCaptureConnection?) {
+        if layerObs == nil {
+            layerObs = previewLayer.observe(\.connection, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.applyRotation() }
+            }
+        }
+        guard let c, c !== watched else { return }
+        watched = c
+        angleObs = c.observe(\.videoRotationAngle, options: [.new]) { [weak self] c, _ in
+            DispatchQueue.main.async {
+                guard let self, let d = self.engine?.delivery, c.videoRotationAngle != d.angle else { return }
+                NativePreviewUIView.turn(c, angle: d.angle, mirrored: d.mirrored)
+            }
+        }
     }
 
     override func layoutSubviews() {
