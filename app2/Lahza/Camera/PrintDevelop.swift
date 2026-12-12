@@ -38,6 +38,7 @@ struct PrintFlight: View {
     @State private var developStarted = false
     @State private var flown = false
     @State private var spin: Double = 0
+    @State private var flick: CGFloat = 0
     @StateObject private var dev = ShakeDeveloper()
     private var develop: Double { dev.develop }
     private var hold: Bool { LaunchArgs.has("--hold-print") }
@@ -85,7 +86,21 @@ struct PrintFlight: View {
                     .accessibilityIdentifier("print.shakeHint")
             }
         }
+        .offset(y: flick)
         .onTapGesture { openAlbum() }
+        // Coral (ejectDownFlickUp): flick the print up and it sails into the stack; a drag follows the finger
+        .simultaneousGesture(DragGesture(minimumDistance: 10)
+            .onChanged { v in if phase == .presented { flick = min(0, v.translation.height) } }
+            .onEnded { v in
+                guard phase == .presented else { return }
+                if v.predictedEndTranslation.height < -140 || v.translation.height < -90 {
+                    model.feel.play(.whoosh, intensity: 0.8)
+                    flick = 0
+                    fly()
+                } else {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { flick = 0 }
+                }
+            })
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("print.out")
         .accessibilityLabel(L("a11y.print"))

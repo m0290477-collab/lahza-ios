@@ -31,7 +31,7 @@ struct CameraScreen: View {
                             .padding(.bottom, max(4, g.size.height - (d.maxY - d.height * 0.235)))
                     }
                     .frame(width: g.size.width, height: g.size.height)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(DrawerOpening.of(store.world).transition)
                     .zIndex(5)
                 }
                 PrintStage(path: PrintPath(slot: map(places[.slot] ?? VariantGeometry.deck), album: center(map(places[.album] ?? .zero)),
@@ -41,7 +41,7 @@ struct CameraScreen: View {
             .frame(width: g.size.width, height: g.size.height)
         }
         .ignoresSafeArea()
-        .animation(W.spring, value: model.drawerOpen)
+        .animation(DrawerOpening.of(store.world).animation(store.world), value: model.drawerOpen)
         .onAppear { Sheen.shared.start() }
         .onChange(of: store.world.id) { _, _ in Sheen.shared.nudge() }
     }
@@ -88,7 +88,7 @@ struct CameraBodyView: View {
             // body shell
             MaterialSurface(slot: "body", shape: RoundedRectangle(cornerRadius: 34 * k, style: .continuous), tint: store.patch[.body], bevel: 4 * k, shadow: 1.6)
                 .frame(width: bodyR.width, height: bodyR.height).position(x: bodyR.midX, y: bodyR.midY)
-            OrnamentLayer(kind: w.parts.ornament, rect: bodyR, k: k, c: c)
+            OrnamentLayer(kind: Self.ornament(w), rect: bodyR, k: k, c: c)
             // deck plate
             MaterialSurface(slot: "deck", shape: RoundedRectangle(cornerRadius: 22 * k, style: .continuous), bevel: 3 * k, shadow: 0.8)
                 .frame(width: deckR.width, height: deckR.height).position(x: deckR.midX, y: deckR.midY)
@@ -122,12 +122,23 @@ struct CameraBodyView: View {
             part(.shutter) { ShutterPart(size: $0) }
             part(.plate) { NamePlatePart(size: $0) }
             part(.pro) { ProOpenerPart(size: $0) }
+            SignatureLayer(k: k, map: map, places: places)
+        }
+    }
+
+    /// The signature layer draws its own moving antenna (Funny) and crown (Royal), so the still one is left out.
+    static func ornament(_ w: ThemeWorld) -> Ornament {
+        switch (w.parts.signature, w.parts.ornament) {
+        case (.wobbleAntenna, .antenna), (.tiltCrown, .crown): return .none
+        default: return w.parts.ornament
         }
     }
 
     @ViewBuilder private func part<V: View>(_ ctl: Control, @ViewBuilder _ make: (CGSize) -> V) -> some View {
         if let r0 = places[ctl] {
-            let r = map(r0)
+            // Kids (bigTargets): every control is at least 72 pt each way (J5); others keep the variant's size
+            let big = store.world.parts.signature == .bigTargets && ctl.touchable && ctl != .settings
+            let r = big ? VariantGeometry.grow(map(r0), to: 72) : map(r0)
             make(r.size).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
         }
     }

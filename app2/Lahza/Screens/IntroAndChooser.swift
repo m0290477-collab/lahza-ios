@@ -5,7 +5,7 @@ import UIKit
 // MARK: - intro film (E1–E4): the camera's own 3D self-assembly film, then the chooser on the world's stage
 
 final class IntroDirector: ObservableObject {
-    enum Phase { case loading, film, choose }
+    enum Phase { case loading, film, endCard, gate, choose }
     @Published var phase: Phase = .film
     @Published var shown = false
     @Published var fade: Double = 1
@@ -90,9 +90,32 @@ final class IntroDirector: ObservableObject {
     private func ended() {
         guard phase == .film else { return }
         Feedback.shared.play(.chime, intensity: 0.6)
-        // the film's last frame cross-fades into the chooser (≤ 250 ms, SPEC §6.9)
-        withAnimation(.easeInOut(duration: 0.25)) { phase = .choose }
+        // R2 (E2, E6): the film cross-fades (250 ms) into an end card with a different sample print each time,
+        // then the ~1.5 s portal gate opens onto the chooser
+        withAnimation(.easeInOut(duration: 0.25)) { phase = .endCard }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.release() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak self] in
+            guard let self, self.phase == .endCard else { return }
+            Feedback.shared.play(.whoosh, intensity: 0.7)
+            self.phase = .gate
+        }
+    }
+
+    func gateDone() {
+        guard phase == .gate else { return }
+        withAnimation(.easeOut(duration: 0.2)) { phase = .choose }
+    }
+
+    /// The next sample print for the end card (rotates on every showing, never the same twice in a row).
+    static func nextSample() -> UIImage? {
+        let urls = (Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: nil) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("sample_") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard !urls.isEmpty else { return nil }
+        let key = "intro.endcard.index"
+        let i = (UserDefaults.standard.integer(forKey: key) + 1) % urls.count
+        UserDefaults.standard.set(i, forKey: key)
+        return UIImage(contentsOfFile: urls[i].path)
     }
 
     func release() {
@@ -146,6 +169,12 @@ struct IntroFlow: View {
                         .accessibilityIdentifier("intro.loading.skip")
                 }
                 .accessibilityIdentifier("intro.loading")
+            case .endCard:
+                IntroEndCard()
+                    .transition(.opacity)
+            case .gate:
+                PortalGate { director.gateDone() }
+                    .transition(.opacity)
             case .choose:
                 ChooserScreen(returning: router.introReturning) { id in
                     director.release()
@@ -416,5 +445,80 @@ struct CustomizeScreen: View {
         case .bezel, .lens: return .shutter
         case .dial: return .look
         }
+    }
+}
+
+
+/// E2: the film's hand-off card: the camera's own print frame holding a different sample each time, developing.
+struct IntroEndCard: View {
+    @EnvironmentObject var store: WorldStore
+    @State private var image: UIImage? = IntroDirector.nextSample()
+    @State private var develop = 0.0
+    @State private var lift = false
+
+    var body: some View {
+        ZStack {
+            WorldBackdrop()
+            PrintCard(image: image, develop: develop, width: 250, frame: PrintFrame.forWorld(store.world))
+                .rotationEffect(.degrees(lift ? -3 : 2))
+                .scaleEffect(lift ? 1 : 0.92)
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 12)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("intro.endcard")
+        .accessibilityLabel("Your first print")
+        .onAppear {
+            Feedback.shared.play(.printSlide, intensity: 0.7)
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { lift = true }
+            withAnimation(.easeOut(duration: 1.8)) { develop = 1 }
+        }
+    }
+}
+
+/// E6: the ~1.5 s portal: an iris of the camera's own colours opens from the centre onto the chooser.
+struct PortalGate: View {
+    let done: () -> Void
+    @EnvironmentObject var store: WorldStore
+    @State private var open = 0.0
+
+    var body: some View {
+        GeometryReader { g in
+            let r = hypot(g.size.width, g.size.height) / 2
+            ZStack {
+                W.backdrop
+                ForEach(0..<8, id: \.self) { i in
+                    IrisBlade()
+                        .fill(LinearGradient(colors: [W.accent.opacity(0.95), W.ink.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: r * 1.2, height: r * 1.2)
+                        .offset(x: r * 0.35 + r * open * 0.9)
+                        .rotationEffect(.degrees(Double(i) * 45 + open * 70))
+                        .position(x: g.size.width / 2, y: g.size.height / 2)
+                }
+                Circle().strokeBorder(W.accent, lineWidth: 3)
+                    .frame(width: r * 2 * open, height: r * 2 * open)
+                    .position(x: g.size.width / 2, y: g.size.height / 2)
+                    .opacity(1 - open)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityIdentifier("intro.gate")
+        .onAppear {
+            Feedback.shared.play(.lensClunk, intensity: 0.8)
+            withAnimation(.easeInOut(duration: 1.3)) { open = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.45) { done() }
+        }
+    }
+}
+
+struct IrisBlade: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.midY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.midX, y: r.minY - r.height * 0.1))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.midY), control: CGPoint(x: r.midX, y: r.maxY))
+        p.closeSubpath()
+        return p
     }
 }

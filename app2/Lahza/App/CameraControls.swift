@@ -46,6 +46,15 @@ final class CameraControls: ObservableObject {
     /// Prints shot this session (the album button's accessibility value).
     @Published var frameCount = 0
     @Published var shutterDown = false
+    /// AE/AF held (long press on the glass, or a half-press on two-stage shutters).
+    @Published var aeafLocked = false
+    /// The world's signature hold is under way (Love heartbeat, Energy burst, Chill long hold, Night half-press).
+    @Published var holding = false
+    var holdWork: DispatchWorkItem?
+    var burstTimer: Timer?
+    var burstCount = 0
+    /// Set when a signature hold already took the shot(s), so the release does not shoot again.
+    var holdConsumed = false
     /// White flash over the viewfinder when the shutter fires.
     @Published var flashBurst = 0
     /// The print currently out of the slot (nil when the slot is empty).
@@ -504,6 +513,7 @@ final class CameraControls: ObservableObject {
 
     /// The pill toggle on the body: back camera <-> selfie camera.
     func flipCamera() {
+        unlockAEAF(sound: false)
         MainLag.shared.mark("flip")
         if shotMode == .dual { feel.play(.error); return }
         guard let f = frontIndex else { feel.play(.error); return }
@@ -524,6 +534,7 @@ final class CameraControls: ObservableObject {
     }
 
     func setMode(_ m: CaptureMode) {
+        unlockAEAF(sound: false)
         guard m != engine.mode, !engine.isRecording else { return }
         if m == .video && shotMode != .single { shotMode = .single }
         // audit M5: a sound print still recording (3 s after a photo) owns the mic and the audio session; finish it
@@ -551,7 +562,8 @@ final class CameraControls: ObservableObject {
         MainLag.shared.mark("drawer")
         engine.readoutFast = open
         feel.play(open ? .drawerOpen : .drawerClose)
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { drawerOpen = open }
+        let w = WorldStore.shared.world
+        withAnimation(DrawerOpening.of(w).animation(w)) { drawerOpen = open }
     }
 
     func toggleAid(_ on: Bool) { feel.play(on ? .pop : .button, intensity: 0.8) }
@@ -562,11 +574,13 @@ final class CameraControls: ObservableObject {
         guard !shutterDown else { return }
         shutterDown = true
         feel.play(.shutterDown)
+        beginSignatureHold()
     }
 
     func releaseShutter(fire: Bool) {
         shutterDown = false
-        guard fire else { return }
+        let consumed = endSignatureHold()
+        guard fire, !consumed else { return }
         fireShutter()
     }
 
@@ -750,7 +764,7 @@ final class CameraControls: ObservableObject {
 
     func startCountdown(_ s: Int) {
         countdown = s
-        feel.play(.timerTick)
+        feel.play(timerFeel)
         countdownTimer?.invalidate()
         countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
             guard let self, let c = self.countdown else { t.invalidate(); return }
@@ -760,7 +774,7 @@ final class CameraControls: ObservableObject {
                 self.shoot()
             } else {
                 self.countdown = c - 1
-                self.feel.play(.timerTick)
+                self.feel.play(self.timerFeel, intensity: self.signature == .musicBoxTimer ? 0.55 : 1)
             }
         }
     }
