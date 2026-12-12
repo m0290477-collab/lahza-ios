@@ -26,7 +26,9 @@ struct CameraScreen: View {
                         Spacer(minLength: 0)
                         ProDrawer(size: CGSize(width: d.width + 16 * k, height: d.height))
                             .frame(width: d.width + 16 * k)
-                            .padding(.bottom, max(4, g.size.height - d.maxY - 4 * k))
+                            // the drawer stops above the deck's bottom band, so the PRO opener stays visible and
+                            // closes it with the same tap that opened it
+                            .padding(.bottom, max(4, g.size.height - (d.maxY - d.height * 0.235)))
                     }
                     .frame(width: g.size.width, height: g.size.height)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

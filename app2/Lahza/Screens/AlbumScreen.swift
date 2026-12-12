@@ -111,6 +111,8 @@ struct AlbumScreen: View {
             if router.albumRoute == "detail-video" { router.albumRoute = nil; selected = items.first(where: { $0.isVideo }) }
             if router.albumRoute == "detail-photo" { router.albumRoute = nil; selected = items.first(where: { !$0.isVideo }) }
         }
+        // a container element, so the screen's id does not replace its buttons' own ids (roll.close, roll.decorate…)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roll.screen")
     }
 }
