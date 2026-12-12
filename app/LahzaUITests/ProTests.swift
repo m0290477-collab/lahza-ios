@@ -12,7 +12,8 @@ final class ProTests: XCTestCase {
 
     func testLockUnlockRestore() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--locked", "-scene", "styles",
+        // build 66: Pro is switched off in the app (ProGate); --progate turns the gated app back on for this test
+        app.launchArguments = ["--ui-testing", "--demo", "--reset", "--onboarded", "--locked", "--progate", "-scene", "styles",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let luxury = el(app, "styles.body.luxury")
