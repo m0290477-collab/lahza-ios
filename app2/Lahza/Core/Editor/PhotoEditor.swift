@@ -1275,7 +1275,7 @@ struct DecorateView: View {
                 analysis = a
                 var r = AutoEditor.make(base: base, theme: theme, photo: photo, a: a, variation: v)
                 if isVideo {
-                    r.motion = MotionKind.forTheme(theme.id, mood: theme.mood?.rawValue)?.rawValue ?? (v % 2 == 0 ? MotionKind.sparkles.rawValue : nil)
+                    r.motion = MotionKind.forTheme(theme.id, mood: theme.group == .classic ? nil : theme.id)?.rawValue ?? (v % 2 == 0 ? MotionKind.sparkles.rawValue : nil)
                     r.develop = v % 2 == 0 ? true : nil
                     r.speed = base.speed
                 }

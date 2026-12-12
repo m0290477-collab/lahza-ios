@@ -418,7 +418,7 @@ struct SwitchPart: View {
     }
 
     private func key(_ c: PartColors, icon: String, down: Bool, kind: SwitchKind, h: CGFloat) -> some View {
-        let shape = kind == .bubble ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: kind == .tab ? 2 : 5, style: .continuous))
+        let shape = kind == .bubble ? AnyInsettableShape(Capsule()) : AnyInsettableShape(RoundedRectangle(cornerRadius: kind == .tab ? 2 : 5, style: .continuous))
         return ZStack {
             shape.fill(LinearGradient(colors: [c.buttons.tone(down ? -0.15 : 0.2).color, c.buttons.tone(down ? -0.3 : -0.12).color], startPoint: .top, endPoint: .bottom))
             shape.strokeBorder(Color.black.opacity(0.25), lineWidth: 0.8)

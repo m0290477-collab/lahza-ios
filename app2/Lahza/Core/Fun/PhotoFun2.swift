@@ -362,8 +362,8 @@ struct MemoryWall: View {
 
     var body: some View {
         GeometryReader { g in
-            let W = g.size.width, H = g.size.height
-            let w = min(W * 0.28, 150)
+            let GW = g.size.width, H = g.size.height
+            let w = min(GW * 0.28, 150)
             let shown = Array(items.prefix(Self.maxPrints))
             ZStack(alignment: .topLeading) {
                 WallSurface(fridge: fridge)
@@ -376,7 +376,7 @@ struct MemoryWall: View {
                     WallPrint(item: it, width: w, fridge: fridge, tilt: s[2], index: i)
                         .scaleEffect(dragging ? 1.06 : 1)
                         .shadow(color: .black.opacity(dragging ? 0.35 : 0), radius: 12, y: 10)
-                        .position(x: CGFloat(s[0]) * W + off.width, y: CGFloat(s[1]) * H + off.height)
+                        .position(x: CGFloat(s[0]) * GW + off.width, y: CGFloat(s[1]) * H + off.height)
                         .zIndex(dragging ? 10_000.0 : s[3])
                         .onTapGesture { open(it) }
                         .gesture(DragGesture(minimumDistance: 6)
@@ -385,8 +385,8 @@ struct MemoryWall: View {
                                 drag = (it.id, v.translation)
                             }
                             .onEnded { v in
-                                let half = Double(w / 2 / W), halfH = Double(PrintCard.height(for: w) / 2 / H)
-                                let nx: Double = min(1 - half, max(half, s[0] + Double(v.translation.width / W)))
+                                let half = Double(w / 2 / GW), halfH = Double(PrintCard.height(for: w) / 2 / H)
+                                let nx: Double = min(1 - half, max(half, s[0] + Double(v.translation.width / GW)))
                                 let ny: Double = min(1 - halfH, max(halfH, s[1] + Double(v.translation.height / H)))
                                 let top: Double = (spots.values.map { $0.count > 3 ? $0[3] : 0 }.max() ?? 0) + 1
                                 spots[it.id.uuidString] = [nx, ny, s[2], top]
@@ -415,7 +415,7 @@ struct MemoryWall: View {
                         .background(Capsule().fill(Color.black.opacity(0.55)))
                 }
                 .buttonStyle(.plain)
-                .position(x: W - 70, y: H - 30)
+                .position(x: GW - 70, y: H - 30)
                 .accessibilityIdentifier("wall.surface")
                 .accessibilityValue(fridge ? "fridge" : "cork")
                 if items.count > Self.maxPrints {
@@ -427,7 +427,7 @@ struct MemoryWall: View {
                         .allowsHitTesting(false)
                 }
             }
-            .frame(width: W, height: H)
+            .frame(width: GW, height: H)
             .clipped()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roll.wall")
