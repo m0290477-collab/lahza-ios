@@ -64,6 +64,7 @@ struct SettingsScreen: View {
                     NavRow(icon: "chart.bar.fill", title: "Stats", sub: "\(stats.shutterCount) shots, \(stats.daysUsed) days", id: "hub.stats") { go("stats") }
                     NavRow(icon: "rosette", title: "Achievements", sub: "\(stats.badges.filter(\.done).count) of \(stats.badges.count)", id: "hub.achievements") { go("achievements") }
                     NavRow(icon: "bolt.fill", title: "Shortcuts", sub: "Lock Screen, Control Center, Action button, Siri", id: "hub.shortcuts") { go("shortcuts") }
+                    NavRow(icon: "app.badge.fill", title: "App icon", sub: "One for every camera", id: "hub.appicon") { go("appicon") }
                 }
                 StorageSection()
                 ThemedSection("About") {
@@ -95,6 +96,7 @@ struct SettingsScreen: View {
                     case "stats": StatsScreen()
                     case "achievements": AchievementsScreen()
                     case "shortcuts": ShortcutsScreen()
+                    case "appicon": AppIconScreen()
                     default: LicencesScreen()
                     }
                 }
@@ -409,7 +411,7 @@ struct CaptureSettings: View {
                 ToggleRow(icon: "location.fill", title: "Embed location", sub: "Where you took a photo, stored in the photo only", isOn: Binding(get: { settings.embedLocation }, set: { v in
                     if v {
                         let loc = LocationService.shared
-                        if loc.denied { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }; return }
+                        if loc.denied { PermissionCenter.shared.show(.location); return }
                         settings.embedLocation = true
                         loc.request { ok in DispatchQueue.main.async { if !ok { settings.embedLocation = false } } }
                     } else { settings.embedLocation = false }

@@ -77,7 +77,7 @@ struct ViewfinderView: View {
                 if settings.grid { GridOverlay() }
                 if let p = model.focusPoint { FocusReticle(locked: model.aeafLocked).position(p) }
                 FlashBurst(trigger: model.flashBurst)
-                if engine.authorized == false { PermissionOverlay() }
+                if engine.authorized == false { PermissionCard(kind: .camera).scaleEffect(0.86) }
                 if engine.asleep && !showcase { SleepCover().transition(.opacity) }
             }
             .contentShape(Rectangle())

@@ -15,6 +15,7 @@ struct PrintViewer: View {
     @State private var writing = false
     @State private var flipping = false
     @State private var sealing = false
+    @State private var carding = false
 
     var body: some View {
         ZStack {
@@ -49,7 +50,7 @@ struct PrintViewer: View {
                 // build 14: the bar only shows with a print to act on (it showed as a blank cream pill when the
                 // viewer lost its print after a decorate)
                 if currentItem != nil {
-                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing, flipbook: $flipping, seal: $sealing)
+                    DetailActions(item: currentItem, confirmDelete: $confirmDelete, decorate: $decorating, write: $writing, flipbook: $flipping, seal: $sealing, card: $carding)
                 }
             }
             .padding(16)
@@ -78,6 +79,13 @@ struct PrintViewer: View {
                     .environmentObject(roll)
                     .environmentObject(settings)
                     .statusBarHidden(true)
+            }
+        }
+        .fullScreenCover(isPresented: $carding) {
+            if let it = currentItem {
+                ShareCardSheet(item: it) { carding = false }
+                    .environmentObject(roll)
+                    .environmentObject(WorldStore.shared)
             }
         }
         .sheet(isPresented: $sealing) {
@@ -243,6 +251,7 @@ struct DetailActions: View {
     @Binding var write: Bool
     @Binding var flipbook: Bool
     @Binding var seal: Bool
+    @Binding var card: Bool
     @EnvironmentObject var roll: RollStore
     @EnvironmentObject var settings: AppSettings
 
@@ -274,6 +283,13 @@ struct DetailActions: View {
                 .simultaneousGesture(TapGesture().onEnded { Feedback.shared.play(.share) })
                 .accessibilityIdentifier("roll.share")
                 .accessibilityLabel(L("roll.share"))
+                if !it.isVideo {
+                    // R4: the print on the camera's own share card (1080 x 1350)
+                    Button { card = true } label: { Image(systemName: "rectangle.portrait.on.rectangle.portrait.angled.fill") }
+                        .buttonStyle(WorldButtonStyle(size: 44, tone: .panel, feel: .pop))
+                        .accessibilityIdentifier("roll.shareCard")
+                        .accessibilityLabel("Share card")
+                }
                 if !it.isVideo && it.strip != true {
                     // photo fun: write on the print's bottom border with a marker
                     Button { write = true } label: { Image(systemName: "pencil.tip") }

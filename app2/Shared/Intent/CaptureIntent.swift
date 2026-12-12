@@ -5,6 +5,13 @@ import Foundation
 struct LahzaCaptureContext: Codable, Sendable {
     var lookID: String
     var front: Bool
+    /// R4: the current camera, so the Lock Screen camera wears its colours and name (about 100 bytes).
+    var worldName: String? = nil
+    var worldNumber: Int? = nil
+    var accent: String? = nil
+    var body: String? = nil
+    var ink: String? = nil
+    var cream: String? = nil
 }
 
 struct LahzaCaptureIntent: CameraCaptureIntent {

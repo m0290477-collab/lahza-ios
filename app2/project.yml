@@ -140,6 +140,8 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-coral AppIcon-sunny AppIcon-night AppIcon-funny AppIcon-love AppIcon-nostalgia AppIcon-luxury AppIcon-royal AppIcon-rage AppIcon-horror AppIcon-party AppIcon-chill AppIcon-mystery AppIcon-sad AppIcon-energy AppIcon-mint AppIcon-lilac AppIcon-allcream AppIcon-berry AppIcon-christmas AppIcon-halloween AppIcon-ramadan AppIcon-birthday AppIcon-eid AppIcon-wedding AppIcon-newyear AppIcon-kids AppIcon-graduation AppIcon-engagement"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
         ENABLE_ON_DEMAND_RESOURCES: YES
