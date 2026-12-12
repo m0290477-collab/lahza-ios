@@ -153,6 +153,7 @@ struct FlashBurst: View {
 /// the exposure / focus scale while you drag, and the look name when the dial turns.
 struct ViewfinderHUD: View {
     let u: CGFloat
+    @ObservedObject private var lenses = LensController.shared
     @EnvironmentObject var model: CameraControls
     @EnvironmentObject var engine: CameraEngine
     @EnvironmentObject var settings: AppSettings
@@ -221,6 +222,15 @@ struct ViewfinderHUD: View {
                 .allowsHitTesting(false)
             }
             if let s = model.scrub { ScrubScale(param: s, u: u) }
+            if !engine.isRecording || LensController.shared.lens != .none {
+                VStack {
+                    HStack { Spacer(); LensButton(u: u) }
+                    Spacer()
+                    LensToast(u: u).padding(.bottom, 6 * u)
+                    if LensController.shared.trayOpen { LensTray(u: u).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                }
+                .padding(.top, 4 * u)
+            }
             // build 15: the viewfinder's gestures are visible (they were only found by touching it)
             if !engine.isRecording && model.countdown == nil { GestureHints(u: u) }
             if let name = model.lookToast {

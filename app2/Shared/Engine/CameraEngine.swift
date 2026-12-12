@@ -860,9 +860,11 @@ final class CameraEngine: NSObject, ObservableObject {
     /// MTKView). No CGImage / UIImage per frame and no SwiftUI state per frame.
     func handleFrame(_ image: CIImage, time: CMTime) {
         frameCount &+= 1
-        if let r = recorder { r.appendVideo(processor.applyLook(image), time: time) } // full size for the file
+        let lensOn = LensEngine.shared.active
+        if lensOn { LensEngine.shared.feed(image) }
+        if let r = recorder { r.appendVideo(processor.applyLook(lensOn ? LensEngine.shared.apply(image) : image), time: time) } // full size for the file
         if frameCount % 10 == 0, recorder == nil { keepStill(image) }
-        let aids = processor.zebra || processor.peaking
+        let aids = processor.zebra || processor.peaking || lensOn
         if aids != aidsOn {
             aidsOn = aids
             DispatchQueue.main.async { self.aidsPreview = aids }
@@ -891,6 +893,7 @@ final class CameraEngine: NSObject, ObservableObject {
         // is a stall too
         // the demo (simulator) source shows raw frames like the native preview (the look is the light overlay),
         // unless the pro aids need the full Core Image picture
+        if lensOn { src = LensEngine.shared.apply(src) }
         let shown = (isDemo && !aids) ? src : processor.applyLook(src)
         if renderer.push(processor.preview(from: shown)) {
             shownCount &+= 1

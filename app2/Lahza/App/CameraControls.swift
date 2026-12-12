@@ -287,6 +287,10 @@ final class CameraControls: ObservableObject {
         }
         installIntentHandling()
         installCameraControlPicker()
+        // R3: lens colours + remembered lens follow the camera world (not while browsing the chooser)
+        WorldStore.shared.$world.map(\.id).removeDuplicates()
+            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.lensWorldChanged() }.store(in: &bag)
         // build 19: an occasion camera brings its own look
         NotificationCenter.default.addObserver(forName: WorldStore.ownLookNote, object: nil, queue: .main) { [weak self] n in
             if let tag = n.object as? String, tag.hasPrefix("leave:") {
@@ -512,6 +516,9 @@ final class CameraControls: ObservableObject {
     }
 
     /// The pill toggle on the body: back camera <-> selfie camera.
+    /// R3: the lens tray follows the camera world (colours + the lens last used with it).
+    func lensWorldChanged() { LensController.shared.worldChanged(WorldStore.shared.world) }
+
     func flipCamera() {
         unlockAEAF(sound: false)
         MainLag.shared.mark("flip")
